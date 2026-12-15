@@ -1,0 +1,7 @@
+# Uploaded photos only: never run scripts from here.
+Options -Indexes -ExecCGI
+<FilesMatch "\.(php|phtml|php[0-9]|phar|cgi|pl|py|sh)$">
+Require all denied
+</FilesMatch>
+RemoveHandler .php .phtml
+php_flag engine off

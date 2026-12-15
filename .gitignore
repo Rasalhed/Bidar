@@ -1,0 +1,9 @@
+/bidar-config.php
+/data/
+/public/uploads/*
+!/public/uploads/.htaccess
+!/public/uploads/.gitkeep
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store

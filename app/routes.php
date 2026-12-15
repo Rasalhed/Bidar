@@ -1,0 +1,96 @@
+<?php
+declare(strict_types=1);
+
+function dispatch(): void
+{
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $b = base_path();
+    if ($b !== '' && str_starts_with($path, $b)) $path = substr($path, strlen($b));
+    $path = '/' . trim(rawurldecode($path), '/');
+    if ($path !== '/' && str_ends_with($path, '/')) $path = rtrim($path, '/');
+
+    // The site needs its database; send a fresh install to the installer.
+    if ($path !== '/install' && !tables_ready()) {
+        if (cfg('install_key')) { http_response_code(503); page('Setup', '<div class="card"><h1>Setup needed</h1><p>Open <code>/install?key=…</code> once to create the database tables.</p></div>', ['noindex' => true]); return; }
+        http_response_code(503); echo 'Not configured: create bidar-config.php (see config.sample.php).'; return;
+    }
+
+    if (preg_match('#^/questions/(\d+)$#', $path, $m)) { h_question((int)$m[1]); return; }
+    if (preg_match('#^/market/(\d+)$#', $path, $m)) { h_listing((int)$m[1]); return; }
+    if (preg_match('#^/expert/(\d+)$#', $path, $m)) { h_expert((int)$m[1]); return; }
+    if (preg_match('#^/guides/([a-z0-9-]+)$#', $path, $m)) { h_guide($m[1]); return; }
+    if (preg_match('#^/lang/(ar|en)$#', $path, $m)) {
+        set_lang($m[1]);
+        $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
+        $host = parse_url($ref, PHP_URL_HOST); $rp = parse_url($ref, PHP_URL_PATH);
+        redirect($host && $host === ($_SERVER['HTTP_HOST'] ?? '') && is_string($rp) ? safe_next($rp . (($q = parse_url($ref, PHP_URL_QUERY)) ? '?' . $q : '')) : '/');
+    }
+
+    switch ($path) {
+        case '/': h_home(); break;
+        case '/signup': h_signup(); break;
+        case '/login': h_login(); break;
+        case '/logout': h_logout(); break;
+        case '/forgot': h_forgot(); break;
+        case '/reset': h_reset(); break;
+        case '/account': h_account(); break;
+        case '/questions': h_questions(); break;
+        case '/ask': h_ask(); break;
+        case '/market': h_market(); break;
+        case '/sell': h_sell(); break;
+        case '/guides': h_guides(); break;
+        case '/experts': h_experts(); break;
+        case '/report': h_report(); break;
+        case '/admin': h_admin(); break;
+        case '/terms': case '/privacy': case '/about': h_static(ltrim($path, '/')); break;
+        case '/manifest.webmanifest': h_manifest(); break;
+        case '/robots.txt': h_robots(); break;
+        case '/sitemap.xml': h_sitemap(); break;
+        case '/sw.js': h_sw(); break;
+        case '/offline': h_offline(); break;
+        case '/install': h_install(); break;
+        default: not_found();
+    }
+}
+
+function tables_ready(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try { db()->query('SELECT 1 FROM users LIMIT 1'); return $ok = true; }
+    catch (Throwable $e) { return $ok = false; }
+}
+
+/** One-time installer: creates tables and the first admin. Protected by install_key from the config file. */
+function h_install(): void
+{
+    $key = (string)cfg('install_key', '');
+    $given = qs('key', post('key'));
+    if ($key === '' || strlen($key) < 12 || !hash_equals($key, $given)) { http_response_code(403); echo 'Forbidden'; return; }
+    install_schema();
+    if (val('SELECT COUNT(*) FROM users WHERE is_admin = 1')) {
+        page('Install', '<div class="card"><h1>Installed ✔</h1><p>An admin already exists. For safety, remove <code>install_key</code> from bidar-config.php now.</p><p><a class="btn" href="' . e(url('/')) . '">Open the site</a></p></div>', ['noindex' => true]);
+        return;
+    }
+    $err = [];
+    if (is_post()) {
+        csrf_check();
+        $name = post('name'); $email = strtolower(post('email')); $pass = $_POST['password'] ?? ''; $phone = normalize_phone(post('phone'));
+        if (mb_strlen($name) < 2) $err[] = t('err_name');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $err[] = t('err_email');
+        if (!is_string($pass) || strlen($pass) < 12) $err[] = 'Admin password: at least 12 characters.';
+        if (!$err) {
+            ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,is_admin,created_at) VALUES (?,?,?,?,?,?,?,1,?)',
+                [$name, $email, $phone, 'muscat', 'hobbyist', 'ar', password_hash($pass, PASSWORD_DEFAULT), now()]);
+            flash('ok', 'Admin created. Remove install_key from bidar-config.php.');
+            redirect('/login');
+        }
+    }
+    ob_start(); ?>
+<div class="card narrow"><h1>Install Bidar</h1><p>Tables created. Create the first admin account:</p><?= errs($err) ?>
+<form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="key" value="<?= e($given) ?>">
+<label>Name<input name="name" required></label><label>Email<input type="email" name="email" required dir="ltr"></label>
+<label>Phone<input name="phone" dir="ltr"></label><label>Password (12+ characters)<input type="password" name="password" required minlength="12" autocomplete="new-password"></label>
+<button class="btn" type="submit">Create admin</button></form></div>
+<?php page('Install', ob_get_clean(), ['noindex' => true]);
+}

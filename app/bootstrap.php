@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+define('APP_DIR', __DIR__);
+define('ROOT_DIR', dirname(APP_DIR));
+mb_internal_encoding('UTF-8');
+date_default_timezone_set('Asia/Muscat');
+
+$GLOBALS['CFG'] = (static function () {
+    $f = ROOT_DIR . '/bidar-config.php';
+    return is_file($f) ? (require $f) : [];
+})();
+
+function cfg(string $k, $d = null) { return $GLOBALS['CFG'][$k] ?? $d; }
+
+foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'data', 'handlers_auth', 'handlers_qa', 'handlers_market', 'handlers_content', 'handlers_admin', 'routes'] as $f) {
+    require APP_DIR . "/$f.php";
+}
+
+if (cfg('debug')) { ini_set('display_errors', '1'); error_reporting(E_ALL); }
+else { ini_set('display_errors', '0'); }
+
+function bidar_run(): void
+{
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    session_name('bidar');
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+    session_start();
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
+    init_lang();
+    try {
+        dispatch();
+    } catch (Throwable $e) {
+        error_log('Bidar error: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+        http_response_code(500);
+        if (cfg('debug')) { echo '<pre>' . e((string)$e) . '</pre>'; return; }
+        page(t('err_500_title'), '<div class="card center"><h1>' . e(t('err_500_title')) . '</h1><p>' . e(t('err_500_body')) . '</p></div>');
+    }
+}
