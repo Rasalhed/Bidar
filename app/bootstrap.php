@@ -16,7 +16,7 @@ $GLOBALS['CFG'] = (static function () {
 
 function cfg(string $k, $d = null) { return $GLOBALS['CFG'][$k] ?? $d; }
 
-foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'data', 'handlers_auth', 'handlers_qa', 'handlers_market', 'handlers_content', 'handlers_admin', 'routes'] as $f) {
+foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'data', 'menu', 'seed', 'handlers_auth', 'handlers_qa', 'handlers_market', 'handlers_content', 'handlers_admin', 'routes'] as $f) {
     require APP_DIR . "/$f.php";
 }
 

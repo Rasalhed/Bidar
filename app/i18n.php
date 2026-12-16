@@ -12,14 +12,22 @@ function init_lang(): void
 function lang(): string { return $GLOBALS['LANG'] ?? 'ar'; }
 function dir_attr(): string { return lang() === 'ar' ? 'rtl' : 'ltr'; }
 
+/** All lang/{l}.php and lang/{l}_*.php files are merged, so features can ship their own strings. */
+function load_lang(string $l): array
+{
+    $out = require APP_DIR . "/lang/$l.php";
+    foreach (glob(APP_DIR . "/lang/{$l}_*.php") ?: [] as $f) $out = array_merge($out, require $f);
+    return $out;
+}
+
 function t(string $key): string
 {
     static $tr = [];
     $l = lang();
-    if (!isset($tr[$l])) $tr[$l] = require APP_DIR . "/lang/$l.php";
+    if (!isset($tr[$l])) $tr[$l] = load_lang($l);
     if (isset($tr[$l][$key])) return $tr[$l][$key];
     static $fallback = null;
-    if ($fallback === null) $fallback = require APP_DIR . '/lang/en.php';
+    if ($fallback === null) $fallback = load_lang('en');
     return $fallback[$key] ?? $key;
 }
 

@@ -19,16 +19,20 @@ function wilayat_name(string $slug): string { $w = wilayats()[$slug] ?? null; re
 function crops(): array
 {
     return [
-        'date' => ['نخيل التمر', 'Date palm'], 'lemon' => ['ليمون', 'Lemon'], 'mango' => ['مانجو', 'Mango'],
-        'grape' => ['عنب', 'Grape'], 'sidr' => ['سدر', 'Sidr'], 'banana' => ['موز', 'Banana'],
+        'date' => ['نخيل التمر', 'Date palm'], 'lemon' => ['ليمون', 'Lemon and lime'], 'mango' => ['مانجو', 'Mango'],
+        'grape' => ['عنب', 'Grape'], 'sidr' => ['سدر', 'Sidr'], 'banana' => ['موز', 'Banana'], 'papaya' => ['باباي', 'Papaya'],
+        'pomegranate' => ['رمان', 'Pomegranate'], 'guava' => ['جوافة', 'Guava'], 'fig' => ['تين', 'Fig'], 'bee' => ['نحل وعسل', 'Beekeeping'],
         'veg' => ['خضروات', 'Vegetables'], 'orn' => ['نباتات زينة', 'Ornamentals'], 'other' => ['أخرى', 'Other'],
     ];
 }
+/** Crops that have their own crop page and library entries (not the catch-all ones). */
+function page_crops(): array { return array_diff_key(crops(), ['veg' => 1, 'orn' => 1, 'other' => 1]); }
 function crop_name(string $slug): string { $c = crops()[$slug] ?? null; return $c ? $c[lang() === 'ar' ? 0 : 1] : ''; }
 
 function categories(): array
 {
-    return ['plants' => ['نباتات', 'Plants'], 'produce' => ['منتجات', 'Products'], 'supplies' => ['مستلزمات', 'Supplies'], 'chem' => ['مبيدات وأسمدة', 'Pesticides & fertilisers']];
+    return ['plants' => ['نباتات وشتلات', 'Plants & seedlings'], 'produce' => ['تمور وعسل ومنتجات', 'Dates, honey & produce'], 'supplies' => ['أدوات ومستلزمات', 'Tools & supplies'],
+        'fert' => ['أسمدة وتربة', 'Fertiliser & soil'], 'services' => ['خدمات', 'Services'], 'chem' => ['مبيدات زراعية (بائعون موثقون)', 'Pesticides (verified sellers)']];
 }
 function category_name(string $slug): string { $c = categories()[$slug] ?? null; return $c ? $c[lang() === 'ar' ? 0 : 1] : ''; }
 

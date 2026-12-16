@@ -1,0 +1,111 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * The agreed navigation (22 Oct 2026): Home plus five drop-down menus. Every item has an Arabic and an English label.
+ * An item with 'sub' opens a sub-menu (marked with a small arrow in the design).
+ */
+function menu_def(): array
+{
+    $u = current_user();
+    $cropSub = [['كل المحاصيل', 'All crops', '/crops']];
+    foreach (page_crops() as $slug => $c) $cropSub[] = [$c[0], $c[1], '/crops/' . $slug];
+    $groupSub = [['كل المجموعات', 'All groups', '/groups'], ['أنشئ مجموعتك', 'Create your group', '/groups/new']];
+    foreach (['date', 'grape', 'mango', 'lemon', 'sidr', 'bee'] as $c) $groupSub[] = [crops()[$c][0], crops()[$c][1], '/groups?crop=' . $c];
+    $account = $u ? [
+        ['ملفي الشخصي', 'My profile', '/account'],
+        ['مجموعاتي', 'My groups', '/my-groups'],
+        ['إعلاناتي وطلباتي', 'Listings & orders', '/my-listings'],
+        ['التنبيهات', 'Notifications', '/notifications', [['تنبيهاتي', 'My notifications', '/notifications'], ['إعدادات التنبيهات', 'Notification settings', '/notifications/settings']]],
+        ['اللغة', 'Language', '/lang/' . (lang() === 'ar' ? 'en' : 'ar')],
+        ['تسجيل الخروج', 'Sign out', '#logout'],
+    ] : [
+        ['تسجيل الدخول', 'Log in', '/login'],
+        ['إنشاء حساب', 'Sign up', '/signup'],
+        ['اللغة', 'Language', '/lang/' . (lang() === 'ar' ? 'en' : 'ar')],
+    ];
+    return [
+        ['daleeluk', 'دليلك', 'Daleeluk', [
+            ['صفحات المحاصيل', 'Crop pages', '/crops', $cropSub],
+            ['مكتبة الأمراض والآفات', 'Disease & pest library', '/library'],
+            ['تقويم العناية', 'Care calendar', '/care'],
+            ['اشرح تحليل التربة', 'Explain my soil test', '/soil'],
+            ['محاصيلي', 'My crops', '/my-crops'],
+            ['مقالات إرشادية', 'Guide articles', '/guides'],
+        ]],
+        ['heal', 'عالج نبتتك', 'Heal your plant', [
+            ['صوّر نبتتك', 'Snap a photo', '/heal'],
+            ['تشخيصاتي السابقة', 'My diagnoses', '/heal/mine'],
+            ['خيارات العلاج', 'Treatment options', '/heal/treatments'],
+            ['اسأل محلاً مرخصاً', 'Ask a licensed shop', '/heal/shops'],
+            ['تأكيد من خبير', 'Expert confirmation', '/heal/expert'],
+        ]],
+        ['community', 'المجتمع', 'Community', [
+            ['اسأل المجتمع والخبراء', 'Ask the community', '/questions'],
+            ['مجموعات المزارعين', "Growers' groups", '/groups', $groupSub],
+            ['الخبراء', 'Experts', '/experts'],
+            ['مزارعون متمرسون', 'Experienced growers', '/growers'],
+            ['الفعاليات والورش', 'Events & workshops', '/events'],
+        ]],
+        ['market', 'السوق', 'Marketplace', [
+            ['نباتات وشتلات', 'Plants & seedlings', '/market?cat=plants'],
+            ['أدوات ومستلزمات', 'Tools & supplies', '/market?cat=supplies'],
+            ['أسمدة وتربة', 'Fertiliser & soil', '/market?cat=fert'],
+            ['تمور وعسل ومنتجات', 'Dates, honey & produce', '/market?cat=produce'],
+            ['محلات موثقة', 'Verified shops', '/shops'],
+            ['أضف إعلانك', 'Post a listing', '/sell'],
+        ]],
+        ['account', 'حسابي', 'My account', $account],
+    ];
+}
+
+function mlabel(array $it): string { return $it[lang() === 'ar' ? 0 : 1]; }
+
+function menu_items_html(array $items, int $depth = 0): string
+{
+    $h = '<ul class="mi d' . $depth . '">';
+    foreach ($items as $it) {
+        $href = $it[2]; $sub = $it[3] ?? null;
+        if ($href === '#logout') {
+            $h .= '<li><form method="post" action="' . e(url('/logout')) . '">' . csrf_field() . '<button class="mlink" type="submit">' . e(mlabel($it)) . '</button></form></li>';
+        } elseif ($sub) {
+            $h .= '<li><details class="sub"><summary>' . e(mlabel($it)) . '</summary>' . menu_items_html($sub, $depth + 1) . '</details></li>';
+        } else {
+            $h .= '<li><a class="mlink" href="' . e(url($href)) . '">' . e(mlabel($it)) . '</a></li>';
+        }
+    }
+    return $h . '</ul>';
+}
+
+/** Desktop and drawer navigation: Home + five drop-downs (native <details>, so it works without JavaScript). */
+function site_nav(string $path): string
+{
+    $h = '<nav class="main" id="mainnav" aria-label="Main"><a class="mhome' . ($path === '/' ? ' on' : '') . '" href="' . e(url('/')) . '">' . icon('home') . '<span>' . e(t('nav_home')) . '</span></a>';
+    foreach (menu_def() as [$key, $ar, $en, $items]) {
+        $h .= '<details class="dd" data-key="' . e($key) . '"><summary>' . icon($key) . '<span>' . e(lang() === 'ar' ? $ar : $en) . '</span></summary><div class="panel">' . menu_items_html($items) . '</div></details>';
+    }
+    return $h . '</nav>';
+}
+
+/** Phone bottom bar: Home · Community · camera · Marketplace · My account. */
+function bottom_nav(string $path): string
+{
+    $u = current_user();
+    $items = [['/', 'home', 'nav_home'], ['/questions', 'community', 'm_community'], ['/heal', 'cam', 'm_heal'], ['/market', 'market', 'm_market'], [$u ? '/account' : '/login', 'account', 'nav_account']];
+    $h = '<nav class="bottom" aria-label="Quick">';
+    foreach ($items as [$href, $ic, $key]) {
+        $on = $href === '/' ? $path === '/' : str_starts_with($path, $href);
+        $h .= '<a href="' . e(url($href)) . '" class="' . ($ic === 'cam' ? 'camb ' : '') . ($on ? 'on' : '') . '">' . icon($ic) . '<span>' . e(t($key)) . '</span></a>';
+    }
+    return $h . '</nav>';
+}
+
+/** /menu: the whole menu as a page (also the no-JavaScript fallback for the phone menu button). */
+function h_menu(): void
+{
+    ob_start();
+    echo '<h1>' . e(t('menu')) . '</h1><div class="menupage">';
+    foreach (menu_def() as [$key, $ar, $en, $items]) echo '<section class="card"><h2>' . icon($key) . ' ' . e(lang() === 'ar' ? $ar : $en) . '</h2>' . menu_items_html($items) . '</section>';
+    echo '</div>';
+    page(t('menu'), ob_get_clean(), ['noindex' => true]);
+}

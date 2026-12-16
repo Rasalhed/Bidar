@@ -82,11 +82,142 @@ function schema_sql(): array
     return ['tables' => $t, 'indexes' => $idx];
 }
 
+/** Tables added after Release 1 (Stage 1-4 build). */
+function schema_sql2(): array
+{
+    $my = db_driver() === 'mysql';
+    $pk = $my ? 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $tail = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
+    $t = [];
+    $t[] = "CREATE TABLE IF NOT EXISTS settings ( k VARCHAR(60) NOT NULL PRIMARY KEY, v TEXT )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS user_prefs ( user_id INT NOT NULL, k VARCHAR(40) NOT NULL, v VARCHAR(120) NOT NULL DEFAULT '', PRIMARY KEY (user_id, k) )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS my_crops ( user_id INT NOT NULL, crop VARCHAR(30) NOT NULL, PRIMARY KEY (user_id, crop) )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS follows ( user_id INT NOT NULL, target_type VARCHAR(2) NOT NULL, target_id INT NOT NULL, PRIMARY KEY (user_id, target_type, target_id) )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS helpful ( answer_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (answer_id, user_id) )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS crop_sections (
+      id $pk, crop VARCHAR(30) NOT NULL, section VARCHAR(20) NOT NULL, body_ar TEXT, body_en TEXT, reviewed_by INT NOT NULL DEFAULT 0, updated_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS library (
+      id $pk, slug VARCHAR(80) NOT NULL UNIQUE, crop VARCHAR(30) NOT NULL DEFAULT '', kind VARCHAR(10) NOT NULL DEFAULT 'pest',
+      name_ar VARCHAR(160) NOT NULL DEFAULT '', name_en VARCHAR(160) NOT NULL DEFAULT '',
+      symptoms_ar TEXT, symptoms_en TEXT, causes_ar TEXT, causes_en TEXT, prevention_ar TEXT, prevention_en TEXT, treatment_ar TEXT, treatment_en TEXT,
+      reviewed_by INT NOT NULL DEFAULT 0, published INT NOT NULL DEFAULT 1, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS groups_ (
+      id $pk, slug VARCHAR(60) NOT NULL UNIQUE, name_ar VARCHAR(120) NOT NULL DEFAULT '', name_en VARCHAR(120) NOT NULL DEFAULT '',
+      crop VARCHAR(30) NOT NULL DEFAULT '', wilayat VARCHAR(30) NOT NULL DEFAULT '', admin_id INT NOT NULL DEFAULT 0,
+      status VARCHAR(10) NOT NULL DEFAULT 'active', about_ar TEXT, about_en TEXT, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS group_members ( group_id INT NOT NULL, user_id INT NOT NULL, role VARCHAR(10) NOT NULL DEFAULT 'member', created_at INT NOT NULL, PRIMARY KEY (group_id, user_id) )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS diagnoses (
+      id $pk, user_id INT NOT NULL, crop VARCHAR(30) NOT NULL DEFAULT '', note TEXT, wilayat VARCHAR(30) NOT NULL DEFAULT '',
+      result TEXT, library_slug VARCHAR(80) NOT NULL DEFAULT '', confidence VARCHAR(10) NOT NULL DEFAULT '', second_guess VARCHAR(160) NOT NULL DEFAULT '',
+      status VARCHAR(10) NOT NULL DEFAULT 'new', confirmed_by INT NOT NULL DEFAULT 0, confirm_note TEXT, followup_at INT NOT NULL DEFAULT 0, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS ai_log ( id $pk, user_id INT NOT NULL, kind VARCHAR(12) NOT NULL, ts INT NOT NULL )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS care_trees (
+      id $pk, user_id INT NOT NULL, crop VARCHAR(30) NOT NULL, qty INT NOT NULL DEFAULT 1, age VARCHAR(12) NOT NULL DEFAULT '',
+      irrigation VARCHAR(12) NOT NULL DEFAULT '', water VARCHAR(12) NOT NULL DEFAULT '', wilayat VARCHAR(30) NOT NULL DEFAULT '', created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS notifications (
+      id $pk, user_id INT NOT NULL, type VARCHAR(12) NOT NULL, title VARCHAR(200) NOT NULL, body TEXT, link VARCHAR(200) NOT NULL DEFAULT '',
+      read_at INT NOT NULL DEFAULT 0, digested INT NOT NULL DEFAULT 0, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS alerts (
+      id $pk, kind VARCHAR(10) NOT NULL DEFAULT 'ministry', wilayat VARCHAR(30) NOT NULL DEFAULT '', title_ar VARCHAR(200) NOT NULL DEFAULT '', title_en VARCHAR(200) NOT NULL DEFAULT '',
+      body_ar TEXT, body_en TEXT, starts_at INT NOT NULL DEFAULT 0, ends_at INT NOT NULL DEFAULT 0, author_id INT NOT NULL DEFAULT 0, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS orders (
+      id $pk, listing_id INT NOT NULL, buyer_id INT NOT NULL, seller_id INT NOT NULL, qty VARCHAR(40) NOT NULL DEFAULT '', note VARCHAR(300) NOT NULL DEFAULT '',
+      status VARCHAR(12) NOT NULL DEFAULT 'requested', seller_ok INT NOT NULL DEFAULT 0, buyer_ok INT NOT NULL DEFAULT 0, created_at INT NOT NULL, updated_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS expert_services ( id $pk, user_id INT NOT NULL, title VARCHAR(120) NOT NULL, price_guide VARCHAR(60) NOT NULL DEFAULT '' )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS quotes (
+      id $pk, expert_id INT NOT NULL, user_id INT NOT NULL, job TEXT NOT NULL, wilayat VARCHAR(30) NOT NULL DEFAULT '', status VARCHAR(10) NOT NULL DEFAULT 'open',
+      price_text VARCHAR(80) NOT NULL DEFAULT '', date_text VARCHAR(80) NOT NULL DEFAULT '', expert_done INT NOT NULL DEFAULT 0, client_done INT NOT NULL DEFAULT 0, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS reviews ( id $pk, quote_id INT NOT NULL UNIQUE, user_id INT NOT NULL, expert_id INT NOT NULL, rating INT NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', created_at INT NOT NULL )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS verif_requests (
+      id $pk, user_id INT NOT NULL, kind VARCHAR(10) NOT NULL, level VARCHAR(10) NOT NULL DEFAULT '', note TEXT, doc_path VARCHAR(190) NOT NULL DEFAULT '',
+      status VARCHAR(10) NOT NULL DEFAULT 'open', decided_by INT NOT NULL DEFAULT 0, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS events (
+      id $pk, title_ar VARCHAR(200) NOT NULL DEFAULT '', title_en VARCHAR(200) NOT NULL DEFAULT '', body_ar TEXT, body_en TEXT, starts_at INT NOT NULL,
+      place VARCHAR(160) NOT NULL DEFAULT '', group_id INT NOT NULL DEFAULT 0, link VARCHAR(255) NOT NULL DEFAULT '', created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS messages (
+      id $pk, listing_id INT NOT NULL, from_id INT NOT NULL, to_id INT NOT NULL, body VARCHAR(1000) NOT NULL, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS points ( id $pk, user_id INT NOT NULL, delta INT NOT NULL, reason VARCHAR(120) NOT NULL DEFAULT '', created_at INT NOT NULL )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS taps ( id $pk, listing_id INT NOT NULL, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, created_at INT NOT NULL )$tail";
+    $idx = [
+        'CREATE INDEX idx_notif_u ON notifications (user_id, read_at)',
+        'CREATE INDEX idx_diag_u ON diagnoses (user_id, created_at)',
+        'CREATE INDEX idx_cs_crop ON crop_sections (crop, section)',
+        'CREATE INDEX idx_lib_crop ON library (crop)',
+        'CREATE INDEX idx_ord_l ON orders (listing_id)',
+        'CREATE INDEX idx_ailog ON ai_log (user_id, kind, ts)',
+        'CREATE INDEX idx_alert_w ON alerts (wilayat, ends_at)',
+    ];
+    return ['tables' => $t, 'indexes' => $idx];
+}
+
+function add_column(string $table, string $col, string $def): void
+{
+    try { db()->exec("ALTER TABLE $table ADD COLUMN $col $def"); } catch (Throwable $e) { /* already there */ }
+}
+
+/** Columns added to Release 1 tables. */
+function migrate_columns(): void
+{
+    add_column('users', 'phone_ok', 'INT NOT NULL DEFAULT 0');
+    add_column('users', 'student', 'INT NOT NULL DEFAULT 0');
+    add_column('users', 'grower_ok', 'INT NOT NULL DEFAULT 0');
+    add_column('users', 'ministry', 'INT NOT NULL DEFAULT 0');
+    add_column('users', 'champion', 'INT NOT NULL DEFAULT 0');
+    add_column('questions', 'group_id', 'INT NOT NULL DEFAULT 0');
+    add_column('questions', 'tag', "VARCHAR(20) NOT NULL DEFAULT ''");
+    add_column('questions', 'route', "VARCHAR(10) NOT NULL DEFAULT ''");
+    add_column('questions', 'ai_text', 'TEXT');
+    add_column('questions', 'ai_status', "VARCHAR(10) NOT NULL DEFAULT ''");
+    add_column('questions', 'best_answer', 'INT NOT NULL DEFAULT 0');
+    add_column('answers', 'is_ai', 'INT NOT NULL DEFAULT 0');
+    add_column('answers', 'helpful_n', 'INT NOT NULL DEFAULT 0');
+    add_column('answers', 'audio', "VARCHAR(190) NOT NULL DEFAULT ''");
+    add_column('listings', 'sold_at', 'INT NOT NULL DEFAULT 0');
+}
+
+const SCHEMA_VERSION = 2;
+
 function install_schema(): void
 {
-    $s = schema_sql();
-    foreach ($s['tables'] as $sql) db()->exec($sql);
-    foreach ($s['indexes'] as $sql) {
-        try { db()->exec($sql); } catch (Throwable $e) { /* index exists */ }
+    foreach ([schema_sql(), schema_sql2()] as $s) {
+        foreach ($s['tables'] as $sql) db()->exec($sql);
+        foreach ($s['indexes'] as $sql) {
+            try { db()->exec($sql); } catch (Throwable $e) { /* index exists */ }
+        }
     }
+    migrate_columns();
+    seed_content();
+    set_setting('schema_v', (string)SCHEMA_VERSION);
+}
+
+function setting(string $k, string $d = ''): string
+{
+    static $c = [];
+    if (!array_key_exists($k, $c)) { try { $v = val('SELECT v FROM settings WHERE k = ?', [$k]); } catch (Throwable $e) { $v = null; } $c[$k] = $v === null ? $d : (string)$v; }
+    return $c[$k];
+}
+function set_setting(string $k, string $v): void
+{
+    q('DELETE FROM settings WHERE k = ?', [$k]);
+    q('INSERT INTO settings (k, v) VALUES (?, ?)', [$k, $v]);
+}
+/** Feature switch: on when the admin setting (or the config file) says so. */
+function feature(string $k): bool { return setting('f_' . $k, (string)cfg('f_' . $k, '0')) === '1'; }
+
+/** Apply schema updates automatically after a deploy: cheap version check on every request. */
+function ensure_schema(): void
+{
+    if ((int)setting('schema_v', '0') < SCHEMA_VERSION) install_schema();
 }

@@ -9,6 +9,14 @@ function icon(string $n): string
         'shop' => '<path d="M4 8h16l-1 12H5zM8 8a4 4 0 018 0"/>',
         'book' => '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11"/>',
         'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+        'account' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+        'daleeluk' => '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11M12 7v4M10 9h4"/>',
+        'heal' => '<path d="M12 21c-5-3-8-6-8-10a5 5 0 018-3 5 5 0 018 3c0 4-3 7-8 10zM12 9v6M9 12h6"/>',
+        'community' => '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5M15 14.5c3 0 6 1.5 6 4.5"/>',
+        'market' => '<path d="M4 8h16l-1 12H5zM8 8a4 4 0 018 0"/>',
+        'cam' => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+        'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+        'bell' => '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>',
     ];
     return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }
@@ -18,7 +26,6 @@ function page(string $title, string $html, array $o = []): void
     $u = current_user();
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     $path = substr($path, strlen(base_path())) ?: '/';
-    $nav = [['/', 'nav_home', 'home'], ['/questions', 'nav_questions', 'q'], ['/market', 'nav_market', 'shop'], ['/guides', 'nav_guides', 'book'], [$u ? '/account' : '/login', 'nav_account', 'user']];
     $other = lang() === 'ar' ? 'en' : 'ar';
     $desc = $o['desc'] ?? t('meta_desc');
     ?><!doctype html>
@@ -36,20 +43,19 @@ function page(string $title, string $html, array $o = []): void
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="<?= e(asset('style.css')) ?>?v=1">
+<link rel="stylesheet" href="<?= e(asset('style.css')) ?>?v=2">
 </head>
 <body>
 <header class="top">
   <div class="wrap bar">
     <a class="brand" href="<?= e(url('/')) ?>" aria-label="<?= e(t('site_name')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>"></a>
-    <nav class="main" aria-label="Main">
-      <?php foreach ($nav as [$href, $key, $ic]): $on = ($href === '/' ? $path === '/' : str_starts_with($path, $href) || ($key === 'nav_account' && in_array($path, ['/login', '/signup', '/account'], true))); ?>
-        <a href="<?= e(url($href)) ?>" class="<?= $on ? 'on' : '' ?>"><?= icon($ic) ?><span><?= e(t($key)) ?></span></a>
-      <?php endforeach; ?>
-    </nav>
+    <?= site_nav($path) ?>
+    <?php if ($u): $nn = function_exists('unread_count') ? unread_count((int)$u['id']) : 0; ?><a class="bell" href="<?= e(url('/notifications')) ?>" aria-label="<?= e(t('m_notifications')) ?>"><?= icon('bell') ?><?php if ($nn): ?><b><?= (int)$nn ?></b><?php endif; ?></a><?php endif; ?>
     <a class="lang" href="<?= e(url('/lang/' . $other)) ?>"><?= $other === 'en' ? 'English' : 'العربية' ?></a>
+    <a class="menubtn" id="menubtn" href="<?= e(url('/menu')) ?>" aria-label="<?= e(t('menu')) ?>" aria-controls="mainnav" aria-expanded="false"><?= icon('menu') ?></a>
   </div>
 </header>
+<?= function_exists('alerts_strip') ? alerts_strip($u) : '' ?>
 <main class="wrap">
 <?php foreach (flashes() as [$ty, $m]): ?><div class="flash <?= e($ty) ?>"><?= e($m) ?></div><?php endforeach; ?>
 <?= $html ?>
@@ -61,7 +67,8 @@ function page(string $title, string $html, array $o = []): void
     <p class="small"><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? cfg('owner_name_ar', '') : cfg('owner_name_en', '')) ?></p>
   </div>
 </footer>
-<script src="<?= e(asset('app.js')) ?>?v=1" defer></script>
+<?= bottom_nav($path) ?>
+<script src="<?= e(asset('app.js')) ?>?v=2" defer></script>
 </body>
 </html><?php
 }

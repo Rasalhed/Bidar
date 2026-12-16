@@ -15,6 +15,8 @@ function dispatch(): void
         http_response_code(503); echo 'Not configured: create bidar-config.php (see config.sample.php).'; return;
     }
 
+    ensure_schema();
+
     if (preg_match('#^/questions/(\d+)$#', $path, $m)) { h_question((int)$m[1]); return; }
     if (preg_match('#^/market/(\d+)$#', $path, $m)) { h_listing((int)$m[1]); return; }
     if (preg_match('#^/expert/(\d+)$#', $path, $m)) { h_expert((int)$m[1]); return; }
@@ -28,6 +30,7 @@ function dispatch(): void
 
     switch ($path) {
         case '/': h_home(); break;
+        case '/menu': h_menu(); break;
         case '/signup': h_signup(); break;
         case '/login': h_login(); break;
         case '/logout': h_logout(); break;
