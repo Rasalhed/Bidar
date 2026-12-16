@@ -9,6 +9,17 @@ function delete_question(int $id): void
     q('DELETE FROM questions WHERE id = ?', [$id]);
 }
 
+function q_tags(): array
+{
+    return ['watering' => L('الري', 'Watering'), 'soil' => L('التربة', 'Soil'), 'pruning' => L('التقليم', 'Pruning'), 'pests' => L('الآفات والأمراض', 'Pests and diseases'), 'fert' => L('التسميد', 'Fertilisers'), 'treat' => L('العلاج', 'Treatments')];
+}
+
+/** True when text mentions pesticides or a dose; used for the automatic safety note. */
+function mentions_chem(string $s): bool
+{
+    return (bool)preg_match('/(مبيد|رش\s|جرعة|مللي|جرام|غرام|لتر|pesticide|insecticide|fungicide|spray|\bdose\b|\d+\s*(ml|mg|g|gram|grams|litre|liter|l)\b)/iu', $s);
+}
+
 function question_card(array $r): string
 {
     $thumb = one('SELECT path FROM photos WHERE owner_type = \'q\' AND owner_id = ? ORDER BY id LIMIT 1', [$r['id']]);
@@ -24,7 +35,8 @@ function question_card(array $r): string
 function h_questions(): void
 {
     $crop = qs('crop'); $w = qs('w'); $s = qs('s'); $pg = page_no(); $per = 15;
-    $where = ["status = 'visible'"]; $args = [];
+    $where = ["status = 'visible'", 'group_id = 0']; $args = []; $tag = qs('tag');
+    if (isset(q_tags()[$tag])) { $where[] = 'tag = ?'; $args[] = $tag; }
     if (isset(crops()[$crop])) { $where[] = 'crop = ?'; $args[] = $crop; }
     if (isset(wilayats()[$w])) { $where[] = 'wilayat = ?'; $args[] = $w; }
     if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(title LIKE ? ESCAPE '!' OR body LIKE ? ESCAPE '!')"; $args[] = $like; $args[] = $like; }
@@ -35,22 +47,26 @@ function h_questions(): void
 <div class="head"><h1><?= e(t('nav_questions')) ?></h1><a class="btn" href="<?= e(url('/ask')) ?>"><?= e(t('ask_new')) ?></a></div>
 <form class="filters" method="get"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>">
 <select name="crop"><option value=""><?= e(t('all_crops')) ?></option><?= opts(crops(), $crop) ?></select>
+<select name="tag"><option value=""><?= e(L('كل المواضيع', 'All topics')) ?></option><?= opts(q_tags(), $tag) ?></select>
 <select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select>
 <button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
 <?php if (!$rows): ?><div class="card center"><p><?= e(t('no_questions')) ?></p></div><?php endif; ?>
 <div class="list"><?php foreach ($rows as $r) echo question_card($r); ?></div>
-<?= pager($total, $pg, $per, url('/questions') . '?' . http_build_query(array_filter(['s' => $s, 'crop' => $crop, 'w' => $w]))) ?>
+<?= pager($total, $pg, $per, url('/questions') . '?' . http_build_query(array_filter(['s' => $s, 'crop' => $crop, 'w' => $w, 'tag' => $tag]))) ?>
 <?php page(t('nav_questions'), ob_get_clean());
 }
 
 function h_ask(): void
 {
     $u = require_login();
-    $err = []; $v = ['crop' => '', 'title' => '', 'body' => '', 'wilayat' => $u['wilayat']];
+    $err = []; $v = ['crop' => qs('crop'), 'title' => '', 'body' => '', 'wilayat' => $u['wilayat'], 'tag' => '', 'group' => qs('group')];
     if (is_post()) {
         csrf_check();
         foreach ($v as $k => $_) $v[$k] = post($k);
         if (!isset(crops()[$v['crop']])) $err[] = t('err_crop');
+        $grp = $v['group'] !== '' ? one("SELECT id FROM groups_ WHERE slug = ? AND status = 'active'", [$v['group']]) : null;
+        if ($v['group'] !== '' && (!$grp || !is_member((int)$grp['id'], (int)$u['id']))) $err[] = L('انضم إلى المجموعة أولاً.', 'Join the group first.');
+        if (!isset(q_tags()[$v['tag']])) $v['tag'] = '';
         if (mb_strlen($v['title']) < 5 || mb_strlen($v['title']) > 160) $err[] = t('err_title_len');
         if (mb_strlen($v['body']) < 10 || mb_strlen($v['body']) > 5000) $err[] = t('err_body_len');
         if (!isset(wilayats()[$v['wilayat']])) $v['wilayat'] = '';
@@ -58,9 +74,11 @@ function h_ask(): void
         $photos = $err ? [] : save_photos('photos', 4, $err);
         if (!$err) {
             throttle_hit('post:' . $u['id']);
-            $id = ins('INSERT INTO questions (user_id,crop,title,body,wilayat,created_at,last_activity) VALUES (?,?,?,?,?,?,?)',
-                [$u['id'], $v['crop'], $v['title'], $v['body'], $v['wilayat'], now(), now()]);
+            $id = ins('INSERT INTO questions (user_id,crop,title,body,wilayat,tag,group_id,created_at,last_activity) VALUES (?,?,?,?,?,?,?,?,?)',
+                [$u['id'], $v['crop'], $v['title'], $v['body'], $v['wilayat'], $v['tag'], $grp ? (int)$grp['id'] : 0, now(), now()]);
+            q('INSERT INTO follows (user_id,target_type,target_id) VALUES (?,?,?)', [$u['id'], 'q', $id]);
             attach_photos('q', $id, $photos);
+            if (!empty($_FILES['lab']['name'])) { $lerr = []; $doc = save_document('lab', $lerr); if ($doc && !$lerr) { if (str_ends_with($doc, '.pdf')) q('UPDATE questions SET body = ? WHERE id = ?', [$v['body'] . "\n\n[PDF: " . url('/uploads/' . $doc) . ']', $id]); else attach_photos('q', $id, [$doc]); } }
             flash('ok', t('q_posted'));
             redirect('/questions/' . $id);
         }
@@ -70,9 +88,12 @@ function h_ask(): void
 <form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?>
 <fieldset class="chips"><legend><?= e(t('f_crop')) ?></legend>
 <?php foreach (crops() as $k => $n): ?><label class="chipopt"><input type="radio" name="crop" value="<?= e($k) ?>" <?= $v['crop'] === $k ? 'checked' : '' ?> required><span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></label><?php endforeach; ?></fieldset>
+<?php if ($v['group'] !== ''): ?><input type="hidden" name="group" value="<?= e($v['group']) ?>"><?php endif; ?>
+<label><?= e(L('الموضوع', 'Topic')) ?><select name="tag"><option value=""></option><?= opts(q_tags(), $v['tag']) ?></select></label>
 <label><?= e(t('f_q_title')) ?><input name="title" value="<?= e($v['title']) ?>" required maxlength="160"></label>
 <label><?= e(t('f_q_body')) ?><textarea name="body" rows="6" required maxlength="5000"><?= e($v['body']) ?></textarea></label>
 <label><?= e(t('f_photos')) ?><?= photo_input(4) ?></label>
+<label><?= e(L('تقرير مختبر (صورة أو PDF، اختياري)', 'Lab report (photo or PDF, optional)')) ?><input type="file" name="lab" accept="image/jpeg,image/png,application/pdf"></label>
 <label><?= e(t('f_wilayat')) ?><select name="wilayat"><option value=""></option><?= opts(wilayats(), $v['wilayat']) ?></select></label>
 <div class="notice"><?= e(t('no_doses_note')) ?></div>
 <button class="btn" type="submit"><?= e(t('post_question')) ?></button></form></div>
@@ -84,10 +105,44 @@ function h_question(int $id): void
     $r = one("SELECT q.*, u.name AS uname, u.expert_level, u.seller_verified FROM questions q JOIN users u ON u.id = q.user_id WHERE q.id = ?", [$id]);
     $me = current_user();
     if (!$r || ($r['status'] !== 'visible' && !($me && $me['is_admin']))) { not_found(); return; }
-    $err = [];
+    $err = []; $translated = '';
     if (is_post()) {
         $me = require_login(); csrf_check();
-        if (post('act') === 'answer') {
+        $act = post('act');
+        if ($act === 'follow') {
+            if (val('SELECT COUNT(*) FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id])) q('DELETE FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id]);
+            else q('INSERT INTO follows (user_id,target_type,target_id) VALUES (?,?,?)', [$me['id'], 'q', $id]);
+            redirect('/questions/' . $id);
+        }
+        if ($act === 'helpful') {
+            $aid = (int)post('aid');
+            if (val('SELECT COUNT(*) FROM answers WHERE id = ? AND question_id = ?', [$aid, $id]) && !val('SELECT COUNT(*) FROM helpful WHERE answer_id = ? AND user_id = ?', [$aid, $me['id']])) {
+                q('INSERT INTO helpful (answer_id,user_id) VALUES (?,?)', [$aid, $me['id']]); q('UPDATE answers SET helpful_n = helpful_n + 1 WHERE id = ?', [$aid]);
+            }
+            redirect('/questions/' . $id . '#a' . $aid);
+        }
+        if ($act === 'best' && (int)$r['user_id'] === (int)$me['id']) {
+            $aid = (int)post('aid');
+            if (val('SELECT COUNT(*) FROM answers WHERE id = ? AND question_id = ?', [$aid, $id])) q('UPDATE questions SET best_answer = ? WHERE id = ?', [$aid, $id]);
+            redirect('/questions/' . $id . '#a' . $aid);
+        }
+        if ($act === 'ai' && $r['ai_status'] === '') {
+            $res = ai_run($me, 'qa', 'Crop: ' . crop_name((string)$r['crop']) . '. Question: ' . $r['title'] . '. ' . $r['body']);
+            if ($res['ok']) q("UPDATE questions SET ai_text = ?, ai_status = 'ai' WHERE id = ?", [$res['text'], $id]);
+            else flash('info', ai_error_text($res['error']));
+            redirect('/questions/' . $id);
+        }
+        if ($act === 'aiconfirm' && (is_expert($me) || $me['is_admin']) && $r['ai_status'] === 'ai') {
+            q("UPDATE questions SET ai_status = 'confirmed' WHERE id = ?", [$id]);
+            notify((int)$r['user_id'], 'replies', L('خبير أكد الإجابة الآلية', 'An expert confirmed the AI answer'), $r['title'], '/questions/' . $id);
+            redirect('/questions/' . $id);
+        }
+        if ($act === 'translate') {
+            $txt = $r['title'] . "\n\n" . $r['body'];
+            $res = ai_run($me, 'qa', 'Translate to ' . (lang() === 'ar' ? 'Arabic' : 'English') . ' only, no comments: ' . $txt);
+            $translated = $res['ok'] ? $res['text'] : ai_error_text($res['error']);
+        }
+        if ($act === 'answer') {
             $body = post('body');
             if (mb_strlen($body) < 2 || mb_strlen($body) > 5000) $err[] = t('err_body_len');
             if (throttle_count('post:' . $me['id'], 3600) >= 30) $err[] = t('err_toomany');
@@ -97,24 +152,37 @@ function h_question(int $id): void
                 $aid = ins('INSERT INTO answers (question_id,user_id,body,created_at) VALUES (?,?,?,?)', [$id, $me['id'], $body, now()]);
                 attach_photos('a', $aid, $photos);
                 q('UPDATE questions SET answers_count = answers_count + 1, last_activity = ? WHERE id = ?', [now(), $id]);
+                foreach (all('SELECT user_id FROM follows WHERE target_type = ? AND target_id = ? AND user_id <> ?', ['q', $id, $me['id']]) as $f) notify((int)$f['user_id'], 'replies', L('إجابة جديدة على: ', 'New answer on: ') . $r['title'], clip($body, 120), '/questions/' . $id . '#a' . $aid);
                 flash('ok', t('a_posted'));
                 redirect('/questions/' . $id . '#a' . $aid);
             }
         }
     }
-    $ans = all("SELECT a.*, u.name AS uname, u.id AS uid, u.expert_level, u.seller_verified, u.expert_title FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' ORDER BY (u.expert_level <> '') DESC, a.id", [$id]);
+    $ans = all("SELECT a.*, u.name AS uname, u.id AS uid, u.expert_level, u.seller_verified, u.expert_title FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' ORDER BY (a.id = ?) DESC, (u.expert_level <> '') DESC, a.id", [$id, (int)$r['best_answer']]);
     ob_start(); ?>
 <article class="card">
 <h1><?= e($r['title']) ?></h1>
 <div class="muted small"><?= e($r['uname']) ?><?= user_badge($r) ?> · <?= $r['crop'] ? e(crop_name($r['crop'])) . ' · ' : '' ?><?= $r['wilayat'] ? e(wilayat_name($r['wilayat'])) . ' · ' : '' ?><?= e(ago((int)$r['created_at'])) ?></div>
 <?= nl2p($r['body']) ?><?= gallery('q', (int)$r['id']) ?>
-<div class="actions"><?= report_link('q', (int)$r['id']) ?></div></article>
+<?php if ($translated !== ''): ?><div class="notice"><strong><?= e(L('الترجمة', 'Translation')) ?>:</strong> <?= nl2p($translated) ?></div><?php endif; ?>
+<?php $following = $me && val('SELECT COUNT(*) FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id]); ?>
+<?php if ($me): ?><form method="post" class="actions"><?= csrf_field() ?>
+<button class="btn ghost small" name="act" value="follow"><?= e($following ? L('إلغاء المتابعة', 'Unfollow') : L('تابع السؤال', 'Follow')) ?></button>
+<?php if ($r['ai_status'] === '' && ai_enabled()): ?><button class="btn ghost small" name="act" value="ai"><?= e(L('اسأل المساعد الذكي', 'Ask the AI helper')) ?></button><?php endif; ?>
+<?php if (ai_enabled()): ?><button class="btn ghost small" name="act" value="translate"><?= e(L('ترجم', 'Translate')) ?></button><?php endif; ?>
+<?= report_link('q', (int)$r['id']) ?></form><?php else: ?><div class="actions"><?= report_link('q', (int)$r['id']) ?></div><?php endif; ?></article>
+<?php if ($r['ai_status'] !== ''): ?><div class="card"><span class="badge <?= $r['ai_status'] === 'confirmed' ? 'ok' : 'sand' ?>"><?= e($r['ai_status'] === 'confirmed' ? L('إجابة آلية أكدها خبير', 'AI answer confirmed by an expert') : L('إجابة آلية - لم يراجعها خبير بعد', 'AI answer - not yet reviewed by an expert')) ?></span>
+<?= nl2p((string)$r['ai_text']) ?><?php if ($me && (is_expert($me) || $me['is_admin']) && $r['ai_status'] === 'ai'): ?><form method="post"><?= csrf_field() ?><button class="btn small" name="act" value="aiconfirm"><?= e(L('أؤكد هذه الإجابة', 'I confirm this answer')) ?></button></form><?php endif; ?></div><?php endif; ?>
 <h2><?= e(sprintf(t('n_answers'), count($ans))) ?></h2>
 <?php foreach ($ans as $a): ?>
 <div class="card answer <?= $a['expert_level'] !== '' ? 'expert' : '' ?>" id="a<?= (int)$a['id'] ?>">
 <div class="small"><strong><?= $a['expert_level'] !== '' ? '<a href="' . e(url('/expert/' . $a['uid'])) . '">' . e($a['uname']) . '</a>' : e($a['uname']) ?></strong><?= user_badge($a) ?> <span class="muted"><?= e(ago((int)$a['created_at'])) ?></span></div>
+<?php if ((int)$r['best_answer'] === (int)$a['id']): ?><span class="badge ok"><?= e(L('أفضل إجابة', 'Best answer')) ?></span><?php endif; ?>
 <?= nl2p($a['body']) ?><?= gallery('a', (int)$a['id']) ?>
-<div class="actions"><?= report_link('a', (int)$a['id']) ?></div></div>
+<?php if ($a['expert_level'] === '' && (mentions_chem($a['body']))): ?><div class="notice"><?= e(L('تنبيه أمان: هذا رأي عضو غير موثق. لا تستخدم أي مبيد أو جرعة قبل قراءة ملصق المنتج واستشارة محل مرخص أو خبير موثق.', 'Safety note: this is an unverified member\'s opinion. Do not use any pesticide or dose before reading the product label and asking a licensed shop or verified expert.')) ?></div><?php endif; ?>
+<form method="post" class="actions"><?= csrf_field() ?><input type="hidden" name="aid" value="<?= (int)$a['id'] ?>">
+<?php if ($me): ?><button class="btn ghost small" name="act" value="helpful">👍 <?= e(L('مفيد', 'Helpful')) ?> (<?= (int)$a['helpful_n'] ?>)</button><?php if ($me['id'] == $r['user_id']): ?><button class="btn ghost small" name="act" value="best"><?= e(L('أفضل إجابة', 'Best answer')) ?></button><?php endif; ?><?php else: ?><span class="muted small">👍 <?= (int)$a['helpful_n'] ?></span><?php endif; ?>
+<?= report_link('a', (int)$a['id']) ?></form></div>
 <?php endforeach; ?>
 <div class="card"><h2><?= e(t('your_answer')) ?></h2><?= errs($err) ?>
 <?php if ($me): ?><form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="answer">

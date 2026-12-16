@@ -85,7 +85,7 @@ function h_expert(int $id): void
 <?php if ($x['expert_specialties']): ?><p><strong><?= e(t('f_specialties')) ?>:</strong> <?= e($x['expert_specialties']) ?></p><?php endif; ?>
 <?php if (trim((string)$x['expert_bio']) !== ''): ?><?= nl2p((string)$x['expert_bio']) ?><?php endif; ?>
 <p class="small muted"><?= e(sprintf(t('answers_given'), $n)) ?> · <?= e(t('member_since')) ?> <?= e(fmt_date((int)$x['created_at'])) ?></p>
-<a class="btn" href="<?= e(url('/ask')) ?>"><?= e(t('ask_new')) ?></a></article>
+<a class="btn" href="<?= e(url('/ask')) ?>"><?= e(t('ask_new')) ?></a> <a class="btn ghost" href="<?= e(url('/growers/' . $x['id'] . '/request')) ?>"><?= e(L('اطلب مساعدة فردية', 'Request one-to-one help')) ?></a></article>
 <?php if ($ans): ?><div class="card"><h2><?= e(t('recent_answers')) ?></h2><ul class="rows"><?php foreach ($ans as $a): ?><li><a href="<?= e(url('/questions/' . $a['question_id'] . '#a' . $a['id'])) ?>"><?= e($a['title']) ?></a></li><?php endforeach; ?></ul></div><?php endif; ?>
 <?php if ($gs): ?><div class="card"><h2><?= e(t('nav_guides')) ?></h2><ul class="rows"><?php foreach ($gs as $g): ?><li><a href="<?= e(url('/guides/' . $g['slug'])) ?>"><?= e(guide_title($g)) ?></a></li><?php endforeach; ?></ul></div><?php endif; ?>
 <?php page($x['name'], ob_get_clean());

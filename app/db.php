@@ -112,7 +112,7 @@ function schema_sql2(): array
     $t[] = "CREATE TABLE IF NOT EXISTS diagnoses (
       id $pk, user_id INT NOT NULL, crop VARCHAR(30) NOT NULL DEFAULT '', note TEXT, wilayat VARCHAR(30) NOT NULL DEFAULT '',
       result TEXT, library_slug VARCHAR(80) NOT NULL DEFAULT '', confidence VARCHAR(10) NOT NULL DEFAULT '', second_guess VARCHAR(160) NOT NULL DEFAULT '',
-      status VARCHAR(10) NOT NULL DEFAULT 'new', confirmed_by INT NOT NULL DEFAULT 0, confirm_note TEXT, followup_at INT NOT NULL DEFAULT 0, created_at INT NOT NULL
+      status VARCHAR(10) NOT NULL DEFAULT 'new', confirmed_by INT NOT NULL DEFAULT 0, confirm_note TEXT, followup_at INT NOT NULL DEFAULT 0, share_token VARCHAR(40) NOT NULL DEFAULT '', helped INT NOT NULL DEFAULT 0, created_at INT NOT NULL
     )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS ai_log ( id $pk, user_id INT NOT NULL, kind VARCHAR(12) NOT NULL, ts INT NOT NULL )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS care_trees (

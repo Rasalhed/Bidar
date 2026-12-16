@@ -118,9 +118,14 @@ function h_listing(int $id): void
 <?php if ($r['category'] === 'chem'): ?><div class="notice"><strong><?= e(t('f_ministry_reg')) ?>:</strong> <span dir="ltr"><?= e($r['ministry_reg']) ?></span><br><?= e(t('chem_label_note')) ?></div><?php endif; ?>
 <?php if ($r['pickup']): ?><p class="small"><?= e(t('f_pickup')) ?>: <?= e(implode('، ', array_map(fn($k) => pickups()[$k][lang() === 'ar' ? 0 : 1] ?? '', explode(',', $r['pickup'])))) ?></p><?php endif; ?>
 <div class="seller"><strong><?= e($r['shop_name'] !== '' ? $r['shop_name'] : $r['uname']) ?></strong><?= user_badge($r) ?>
-<?php if ($me): ?>
+<?php if ($me && $own): ?><p class="muted"><a href="<?= e(url('/my-listings')) ?>"><?= e(L('إدارة إعلاني', 'Manage my listing')) ?></a></p>
+<?php elseif ($me && $r['status'] === 'active'): ?>
+  <?php if (qs('tap') === '1'): q('INSERT INTO taps (listing_id,user_id,kind,created_at) VALUES (?,?,?,?)', [$r['id'], $me['id'], 'phone', now()]); endif; ?>
+  <?php if (qs('tap') !== '1'): ?><p><a class="btn" href="<?= e(url('/market/' . $r['id'] . '?tap=1')) ?>"><?= e(L('اعرض رقم البائع', 'Show seller\'s number')) ?></a>
+  <?php if ($r['category'] !== 'chem'): ?><a class="btn ghost" href="<?= e(url('/orders/new/' . $r['id'])) ?>"><?= e(L('اطلب عبر بيدار', 'Order through Bidar')) ?></a><?php endif; ?></p><?php else: ?>
   <p><a class="btn" href="<?= e('https://wa.me/' . $r['phone'] . '?text=' . rawurlencode(sprintf(t('wa_text'), $r['title'], (string)cfg('base_url', '') . url('/market/' . $r['id'])))) ?>" target="_blank" rel="noopener">WhatsApp</a>
-  <a class="btn ghost" href="tel:+<?= e($r['phone']) ?>" dir="ltr">+<?= e($r['phone']) ?></a></p>
+  <a class="btn ghost" href="tel:+<?= e($r['phone']) ?>" dir="ltr">+<?= e($r['phone']) ?></a></p><?php endif; ?>
+<?php elseif ($me): ?><p class="muted"><?= e(t('st_sold')) ?></p>
 <?php else: ?><p><a class="btn" href="<?= e(url('/login')) ?>"><?= e(t('login_to_contact')) ?></a></p><?php endif; ?></div>
 <div class="notice"><?= e(t('market_notice')) ?></div>
 <div class="actions"><?= report_link('l', (int)$r['id']) ?></div>

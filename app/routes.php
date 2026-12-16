@@ -16,11 +16,19 @@ function dispatch(): void
     }
 
     ensure_schema();
+    maybe_housekeeping();
 
     if (preg_match('#^/questions/(\d+)$#', $path, $m)) { h_question((int)$m[1]); return; }
     if (preg_match('#^/market/(\d+)$#', $path, $m)) { h_listing((int)$m[1]); return; }
     if (preg_match('#^/crops/([a-z]+)$#', $path, $m)) { h_crop($m[1]); return; }
     if (preg_match('#^/library/([a-z0-9-]+)$#', $path, $m)) { h_library_item($m[1]); return; }
+    if (preg_match('#^/heal/(\d+)$#', $path, $m)) { h_heal_view((int)$m[1]); return; }
+    if (preg_match('#^/share/([a-f0-9]{32})$#', $path, $m)) { h_share_view($m[1]); return; }
+    if (preg_match('#^/groups/([a-z0-9]+)$#', $path, $m) && $m[1] !== 'new') { h_group($m[1]); return; }
+    if (preg_match('#^/growers/(\d+)/request$#', $path, $m)) { h_quote_new((int)$m[1]); return; }
+    if (preg_match('#^/quotes/(\d+)$#', $path, $m)) { h_quote((int)$m[1]); return; }
+    if (preg_match('#^/orders/new/(\d+)$#', $path, $m)) { h_order_new((int)$m[1]); return; }
+    if (preg_match('#^/orders/(\d+)$#', $path, $m)) { h_order((int)$m[1]); return; }
     if (preg_match('#^/expert/(\d+)$#', $path, $m)) { h_expert((int)$m[1]); return; }
     if (preg_match('#^/guides/([a-z0-9-]+)$#', $path, $m)) { h_guide($m[1]); return; }
     if (preg_match('#^/lang/(ar|en)$#', $path, $m)) {
@@ -38,6 +46,23 @@ function dispatch(): void
         case '/care': h_care(); break;
         case '/soil': h_soil(); break;
         case '/my-crops': h_my_crops(); break;
+        case '/heal': h_heal(); break;
+        case '/heal/mine': h_heal_mine(); break;
+        case '/heal/treatments': h_heal_treatments(); break;
+        case '/heal/shops': h_heal_shops(); break;
+        case '/heal/expert': h_heal_expert(); break;
+        case '/groups': h_groups(); break;
+        case '/groups/new': h_group_new(); break;
+        case '/my-groups': h_my_groups(); break;
+        case '/events': h_events(); break;
+        case '/growers': h_growers(); break;
+        case '/quotes': h_quotes(); break;
+        case '/verify': h_verify(); break;
+        case '/shops': h_shops(); break;
+        case '/my-listings': h_my_listings(); break;
+        case '/notifications': h_notifications(); break;
+        case '/notifications/settings': h_notif_settings(); break;
+        case '/alerts': h_alerts(); break;
         case '/signup': h_signup(); break;
         case '/login': h_login(); break;
         case '/logout': h_logout(); break;

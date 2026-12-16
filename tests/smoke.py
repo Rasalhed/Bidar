@@ -2,6 +2,8 @@
 """End-to-end smoke test against a locally running Bidar (php -S 127.0.0.1:8099 -t public public/index.php).
 Uses the sqlite test config. Run: python3 -I tests/smoke.py"""
 import re, sys, io, json, uuid, urllib.request, urllib.parse, http.cookiejar, struct, zlib
+sys.path.insert(0, __import__('os').path.dirname(__file__))
+from lib import signup
 
 BASE = 'http://127.0.0.1:8099'
 KEY = 'local-test-key-123456'
@@ -100,7 +102,9 @@ s, h, hd = req(u, '/sell', {'csrf': tok, 'category': 'plants', 'title': 'Lemon s
 check('listing posted', s == 302, str(s))
 lurl = hd.get('Location')
 s, h, _ = req(client(), lurl); check('visitor sees listing but not phone', s == 200 and '91234567' not in h and 'login' in h)
-s, h, _ = req(u, lurl); check('member sees WhatsApp contact', 'wa.me/96891234567' in h)
+_o = signup('other-smoke@example.com', 'Other', '99000077')
+s, h, _ = req(_o, lurl); check('number hidden until tap', 'wa.me/96891234567' not in h)
+s, h, _ = req(_o, lurl + '?tap=1'); check('member sees WhatsApp contact after tap', 'wa.me/96891234567' in h)
 # chemical listing: pending + needs reg no
 s, h, _ = req(u, '/sell'); tok = csrf(h)
 s, h, _ = req(u, '/sell', {'csrf': tok, 'category': 'chem', 'title': 'Insecticide X', 'price': '3', 'unit': 'litre', 'wilayat': 'barka', 'description': 'Registered product for palms.', 'ministry_reg': ''})
