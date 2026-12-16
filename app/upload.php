@@ -70,3 +70,22 @@ function photo_input(int $max): string
     return '<input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple data-max="' . $max . '">'
         . '<div class="hint">' . e(sprintf(t('photos_hint'), $max)) . '</div>';
 }
+
+/** One PDF or image report (lab report, credential). PDFs are checked by their header and kept as-is; images are re-encoded. */
+function save_document(string $field, array &$errors): string
+{
+    if (empty($_FILES[$field]) || !is_string($_FILES[$field]['name'] ?? null) || ($_FILES[$field]['error'] ?? 4) === UPLOAD_ERR_NO_FILE) return '';
+    $f = $_FILES[$field];
+    if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > MAX_UPLOAD_BYTES || !is_uploaded_file($f['tmp_name'])) { $errors[] = t('err_upload'); return ''; }
+    $head = (string)@file_get_contents($f['tmp_name'], false, null, 0, 5);
+    if ($head === '%PDF-') {
+        $rel = date('Y/m') . '/' . bin2hex(random_bytes(12)) . '.pdf';
+        $abs = PUBLIC_DIR . '/uploads/' . $rel;
+        if (!is_dir(dirname($abs))) mkdir(dirname($abs), 0775, true);
+        move_uploaded_file($f['tmp_name'], $abs);
+        return $rel;
+    }
+    $_FILES['__doc'] = ['name' => [$f['name']], 'type' => [$f['type']], 'tmp_name' => [$f['tmp_name']], 'error' => [$f['error']], 'size' => [$f['size']]];
+    $r = save_photos('__doc', 1, $errors);
+    return $r[0] ?? '';
+}

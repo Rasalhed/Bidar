@@ -9,6 +9,8 @@ function init_lang(): void
     $u = current_user();
     if ($u && in_array($u['lang'], ['ar', 'en'], true) && !isset($_COOKIE['lang'])) $GLOBALS['LANG'] = $u['lang'];
 }
+/** Inline bilingual text: L('عربي', 'English'). */
+function L(string $ar, string $en): string { return (($GLOBALS['LANG'] ?? 'ar') === 'ar') ? $ar : $en; }
 function lang(): string { return $GLOBALS['LANG'] ?? 'ar'; }
 function dir_attr(): string { return lang() === 'ar' ? 'rtl' : 'ltr'; }
 

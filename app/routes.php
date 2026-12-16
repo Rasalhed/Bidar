@@ -19,6 +19,8 @@ function dispatch(): void
 
     if (preg_match('#^/questions/(\d+)$#', $path, $m)) { h_question((int)$m[1]); return; }
     if (preg_match('#^/market/(\d+)$#', $path, $m)) { h_listing((int)$m[1]); return; }
+    if (preg_match('#^/crops/([a-z]+)$#', $path, $m)) { h_crop($m[1]); return; }
+    if (preg_match('#^/library/([a-z0-9-]+)$#', $path, $m)) { h_library_item($m[1]); return; }
     if (preg_match('#^/expert/(\d+)$#', $path, $m)) { h_expert((int)$m[1]); return; }
     if (preg_match('#^/guides/([a-z0-9-]+)$#', $path, $m)) { h_guide($m[1]); return; }
     if (preg_match('#^/lang/(ar|en)$#', $path, $m)) {
@@ -31,6 +33,11 @@ function dispatch(): void
     switch ($path) {
         case '/': h_home(); break;
         case '/menu': h_menu(); break;
+        case '/crops': h_crops(); break;
+        case '/library': h_library(); break;
+        case '/care': h_care(); break;
+        case '/soil': h_soil(); break;
+        case '/my-crops': h_my_crops(); break;
         case '/signup': h_signup(); break;
         case '/login': h_login(); break;
         case '/logout': h_logout(); break;
