@@ -6,6 +6,7 @@ function listing_card(array $r): string
     $thumb = one('SELECT path FROM photos WHERE owner_type = \'l\' AND owner_id = ? ORDER BY id LIMIT 1', [$r['id']]);
     ob_start(); ?>
 <a class="lcard" href="<?= e(url('/market/' . $r['id'])) ?>">
+<?php if (!empty($r['trusted'])): ?><span class="badge ok trust"><?= e(L('بائع موثّق','Verified seller')) ?></span><?php endif; ?>
 <?php if ($thumb): ?><img src="<?= e(photo_url($thumb['path'])) ?>" alt="" loading="lazy"><?php else: ?><div class="noimg"><?= icon('store') ?></div><?php endif; ?>
 <div class="lbody"><strong><?= e($r['title']) ?></strong>
 <div class="price"><?= price_text($r) ?></div>
@@ -23,25 +24,36 @@ function price_text(array $r): string
 function h_market(): void
 {
     $cat = qs('cat'); $w = qs('w'); $s = qs('s'); $pg = page_no(); $per = 12;
-    $where = ["status = 'active'"]; $args = [];
+    $sort = qs('sort'); $verified = qs('verified') === '1';
+    $order = match ($sort) {
+        'low' => 'price IS NULL, price ASC, id DESC',
+        'high' => 'price IS NULL, price DESC, id DESC',
+        default => 'id DESC',
+    };
+    $where = ["status = 'active'"];
+    if ($verified) $where[] = "user_id IN (SELECT id FROM users WHERE seller_verified=1 AND banned=0)"; $args = [];
     if (isset(categories()[$cat])) { $where[] = 'category = ?'; $args[] = $cat; }
     if (isset(wilayats()[$w])) { $where[] = 'wilayat = ?'; $args[] = $w; }
     if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')"; $args[] = $like; $args[] = $like; }
     $W = implode(' AND ', $where);
     $total = (int)val("SELECT COUNT(*) FROM listings WHERE $W", $args);
-    $rows = all("SELECT * FROM listings WHERE $W ORDER BY id DESC LIMIT $per OFFSET " . (($pg - 1) * $per), $args);
+    $rows = all("SELECT listings.*, (SELECT seller_verified FROM users WHERE users.id=listings.user_id AND banned=0) AS trusted FROM listings WHERE $W ORDER BY $order LIMIT $per OFFSET " . (($pg - 1) * $per), $args);
     ob_start(); ?>
 <div class="head"><h1><?= e(t('nav_market')) ?></h1><a class="btn" href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a></div>
 <p class="notice"><?= e(t('market_notice')) ?></p>
 <div class="chips tabs"><a class="chipopt <?= $cat === '' ? 'on' : '' ?>" href="<?= e(url('/market')) ?>"><span><?= e(t('all')) ?></span></a>
-<?php foreach (categories() as $k => $n): ?><a class="chipopt <?= $cat === $k ? 'on' : '' ?>" href="<?= e(url('/market?' . http_build_query(['cat'=>$k,'s'=>$s,'w'=>$w]))) ?>"><span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></a><?php endforeach; ?></div>
+<?php foreach (categories() as $k => $n): ?><a class="chipopt <?= $cat === $k ? 'on' : '' ?>" href="<?= e(url('/market?' . http_build_query(array_filter(['cat'=>$k,'s'=>$s,'w'=>$w,'sort'=>$sort,'verified'=>$verified])))) ?>"><span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></a><?php endforeach; ?></div>
 <form class="filters" method="get"><input type="hidden" name="cat" value="<?= e($cat) ?>"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>">
-<select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
+<select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select><select aria-label="<?= e(L('الترتيب','Sort')) ?>" name="sort"><option value=""><?= e(L('الأحدث','Newest first')) ?></option>
+<option value="low" <?= $sort === 'low' ? 'selected' : '' ?>><?= e(L('السعر من الأقل','Lowest price')) ?></option>
+<option value="high" <?= $sort === 'high' ? 'selected' : '' ?>><?= e(L('السعر من الأعلى','Highest price')) ?></option></select>
+<label class="filter-check"><input type="checkbox" name="verified" value="1" <?= $verified ? 'checked' : '' ?>><?= e(L('بائعون موثّقون','Verified sellers')) ?></label>
+<button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
 <?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('no_listings')) ?></h2>
-<?php if ($s || $cat || $w): ?><a class="btn ghost" href="<?= e(url('/market')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
+<?php if ($s || $cat || $w || $verified): ?><a class="btn ghost" href="<?= e(url('/market')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
 <?php else: ?><p><?= e(L('شارك محصولك أو شتلاتك مع المشترين في ولايتك.','Offer your harvest or seedlings to people in your wilayat.')) ?></p><a href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a><?php endif; ?></div><?= botanical('produce') ?></div><?php endif; ?>
 <div class="lgrid"><?php foreach ($rows as $r) echo listing_card($r); ?></div>
-<?= pager($total, $pg, $per, url('/market') . '?' . http_build_query(array_filter(['cat' => $cat, 's' => $s, 'w' => $w]))) ?>
+<?= pager($total, $pg, $per, url('/market') . '?' . http_build_query(array_filter(['cat'=>$cat,'s'=>$s,'w'=>$w,'sort'=>$sort,'verified'=>$verified]))) ?>
 <?php page(t('nav_market'), ob_get_clean());
 }
 

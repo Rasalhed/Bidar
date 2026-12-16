@@ -50,7 +50,10 @@ guest = client()
 for path, fragment in [('/', 'dir="rtl"'), ('/?plan=mango', 'value="mango" selected'),
                        ('/crops', '/crops/sidr'), ('/crops/fig', 'id="save-current"'),
                        ('/heal', 'action="/library"'), ('/search?s=mango', '/crops/mango'),
-                       ('/questions','name="tag"'), ('/market','name="cat"')]:
+                       ('/questions?waiting=1','name="waiting" value="1" checked'),
+                       ('/groups?crop=mango','value="mango" selected'),
+                       ('/market?verified=1&sort=low','name="verified" value="1" checked'),
+                       ('/market?sort=high','value="high" selected')]:
     s, h, _ = req(guest,path)
     check('visitor ' + path, s == 200 and fragment in h, s)
 req(guest,'/lang/en')

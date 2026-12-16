@@ -42,6 +42,18 @@
     var on = document.body.classList.toggle('menu-open');
     mb.setAttribute('aria-expanded', on ? 'true' : 'false');
   });
+  document.querySelectorAll('.lcard img,.qcard img').forEach(img => {
+    const fallback = () => {
+      if (img.parentNode?.classList.contains('lcard')) {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'noimg';
+        placeholder.textContent = document.documentElement.lang === 'ar' ? 'الصورة غير متاحة' : 'Photo unavailable';
+        img.replaceWith(placeholder);
+      } else img.remove();
+    };
+    img.addEventListener('error', fallback, {once:true});
+    if (img.complete && img.naturalWidth === 0) fallback();
+  });
   const ar = document.documentElement.lang === 'ar';
   const say = (a, b) => ar ? a : b;
   const drawer = document.getElementById('mainnav');
@@ -56,7 +68,7 @@
     }
   });
   document.querySelectorAll('.filters [name]').forEach(field => {
-    if (!field.hasAttribute('aria-label')) field.setAttribute('aria-label',
+    if (!field.closest('label') && !field.hasAttribute('aria-label')) field.setAttribute('aria-label',
       field.placeholder || field.options?.[0]?.text || field.name);
   });
 

@@ -13,8 +13,10 @@ function h_groups(): void
     ob_start(); ?>
 <div class="head"><h1><?= e(L('مجموعات المزارعين', 'Growers\' groups')) ?></h1><a class="btn" href="<?= e(url('/groups/new')) ?>"><?= e(L('اقترح مجموعة', 'Suggest a group')) ?></a></div>
 <p class="muted"><?= e(L('انضم إلى مجموعة محصولك أو ولايتك لتتبادل الخبرة. لا سياسة ولا جرعات مبيدات.', 'Join a group for your crop or wilayat to share experience. No politics and no pesticide doses.')) ?></p>
-<div class="list"><?php foreach ($rows as $g): ?><a class="qcard" href="<?= e(url('/groups/' . $g['slug'])) ?>"><div><strong><?= e(gname($g)) ?></strong><div class="muted small"><?= $g['crop'] ? e(crop_name($g['crop'])) . ' · ' : '' ?><?= $g['wilayat'] ? e(wilayat_name($g['wilayat'])) . ' · ' : '' ?><?= e(sprintf(L('%d عضو', '%d members'), (int)$g['n'])) ?></div></div></a><?php endforeach; ?>
-<?php if (!$rows): ?><div class="card center"><p><?= e(t('none_yet')) ?></p></div><?php endif; ?></div>
+<form class="filters" method="get"><select name="crop"><option value=""><?= e(t('all_crops')) ?></option><?= opts(crops(),$crop) ?></select>
+<button class="btn"><?= e(t('filter')) ?></button></form>
+<div class="list"><?php foreach ($rows as $g): ?><a class="qcard" href="<?= e(url('/groups/' . $g['slug'])) ?>"><?= botanical($g['crop'] ?: 'people') ?><div><strong><?= e(gname($g)) ?></strong><div class="muted small"><?= $g['crop'] ? e(crop_name($g['crop'])) . ' · ' : '' ?><?= $g['wilayat'] ? e(wilayat_name($g['wilayat'])) . ' · ' : '' ?><?= e(sprintf(L('%d عضو', '%d members'), (int)$g['n'])) ?></div></div></a><?php endforeach; ?>
+<?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('none_yet')) ?></h2><p><?= e(L('ابدأ بسؤال أو اقترح مجموعة في ولايتك.','Start with a question or suggest a local group.')) ?></p><a href="<?= e(url('/questions')) ?>"><?= e(t('nav_questions')) ?></a></div><?= botanical('people') ?></div><?php endif; ?></div>
 <?php page(L('المجموعات', 'Groups'), ob_get_clean());
 }
 

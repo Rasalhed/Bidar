@@ -28,7 +28,7 @@ function question_card(array $r): string
 <?php if ($thumb): ?><img src="<?= e(photo_url($thumb['path'])) ?>" alt="" loading="lazy"><?php else: echo botanical($r['crop'] ?? ''); endif; ?>
 <div><strong><?= e($r['title']) ?></strong>
 <div class="muted small"><?= $r['crop'] ? e(crop_name($r['crop'])) . ' · ' : '' ?><?= $r['wilayat'] ? e(wilayat_name($r['wilayat'])) . ' · ' : '' ?><?= e(ago((int)$r['created_at'])) ?></div>
-<div class="small"><?= e(sprintf(t('n_answers'), (int)$r['answers_count'])) ?></div></div></a>
+<div class="small"><?= e(sprintf(t('n_answers'), (int)$r['answers_count'])) ?> <?php if (!empty($r['best_answer'])): ?><span class="badge ok"><?= e(L('تم اختيار أفضل إجابة','Best answer selected')) ?></span><?php endif; ?></div></div></a>
 <?php return ob_get_clean();
 }
 
@@ -36,6 +36,8 @@ function h_questions(): void
 {
     $crop = qs('crop'); $w = qs('w'); $s = qs('s'); $pg = page_no(); $per = 15;
     $where = ["status = 'visible'", 'group_id = 0']; $args = []; $tag = qs('tag');
+    $waiting = qs('waiting') === '1';
+    if ($waiting) $where[] = 'answers_count=0';
     if (isset(q_tags()[$tag])) { $where[] = 'tag = ?'; $args[] = $tag; }
     if (isset(crops()[$crop])) { $where[] = 'crop = ?'; $args[] = $crop; }
     if (isset(wilayats()[$w])) { $where[] = 'wilayat = ?'; $args[] = $w; }
@@ -49,12 +51,12 @@ function h_questions(): void
 <select name="crop"><option value=""><?= e(t('all_crops')) ?></option><?= opts(crops(), $crop) ?></select>
 <select name="tag"><option value=""><?= e(L('كل المواضيع', 'All topics')) ?></option><?= opts(q_tags(), $tag) ?></select>
 <select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select>
-<button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
+<label class="filter-check"><input type="checkbox" name="waiting" value="1" <?= $waiting ? 'checked' : '' ?>><?= e(L('بانتظار إجابة','Unanswered')) ?></label><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
 <?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('no_questions')) ?></h2>
-<?php if ($s || $crop || $w || $tag): ?><a class="btn ghost" href="<?= e(url('/questions')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
+<?php if ($s || $crop || $w || $tag || $waiting): ?><a class="btn ghost" href="<?= e(url('/questions')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
 <?php else: ?><p><?= e(L('اذكر نوع النبتة وولايتك وما تغيّر في الأوراق أو الثمار.','Tell growers your crop, wilayat and what changed in the leaves or fruit.')) ?></p><a href="<?= e(url('/groups')) ?>"><?= e(L('تصفّح المجموعات','Explore grower groups')) ?></a><?php endif; ?></div><?= botanical('people') ?></div><?php endif; ?>
 <div class="list"><?php foreach ($rows as $r) echo question_card($r); ?></div>
-<?= pager($total, $pg, $per, url('/questions') . '?' . http_build_query(array_filter(['s' => $s, 'crop' => $crop, 'w' => $w, 'tag' => $tag]))) ?>
+<?= pager($total, $pg, $per, url('/questions') . '?' . http_build_query(array_filter(['s' => $s, 'crop' => $crop, 'w' => $w, 'tag' => $tag,'waiting'=>$waiting]))) ?>
 <?php page(t('nav_questions'), ob_get_clean());
 }
 
