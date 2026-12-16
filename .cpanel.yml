@@ -2,13 +2,13 @@
 # cPanel "Git Version Control" deployment. EDIT the two paths below before the first deploy:
 #   CPANELUSER = your Krystal cPanel username
 #   WEB        = the document root of the domain that will show Bidar
-#                (main domain: /home/CPANELUSER/public_html — a subdomain gets its own folder, see cPanel > Domains)
+#                (main domain: /home/adfbface/public_html — a subdomain gets its own folder, see cPanel > Domains)
 # The application code goes OUTSIDE the web folder (bidar_app); only /public is exposed.
 # Uploaded photos (WEB/uploads) and the config file (~/bidar-config.php) are never touched by a deploy.
 deployment:
   tasks:
-    - export APP=/home/CPANELUSER/bidar_app
-    - export WEB=/home/CPANELUSER/public_html
+    - export APP=/home/adfbface/bidar_app
+    - export WEB=/home/adfbface/public_html
     - /bin/mkdir -p $APP $WEB
     - /bin/rm -rf $APP/*
     - /bin/cp -R app/. $APP/
