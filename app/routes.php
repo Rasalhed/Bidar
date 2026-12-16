@@ -63,6 +63,7 @@ function dispatch(): void
         case '/notifications': h_notifications(); break;
         case '/notifications/settings': h_notif_settings(); break;
         case '/alerts': h_alerts(); break;
+        case '/search': h_search(); break;
         case '/signup': h_signup(); break;
         case '/login': h_login(); break;
         case '/logout': h_logout(); break;

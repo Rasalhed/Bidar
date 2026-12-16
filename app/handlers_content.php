@@ -11,9 +11,12 @@ function h_home(): void
     $gs = all('SELECT slug, topic, title_ar, title_en FROM guides WHERE published = 1 ORDER BY id DESC LIMIT 4');
     $experts = all("SELECT id, name, expert_level, expert_title FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY id LIMIT 4");
     ob_start(); ?>
-<section class="hero"><h1><?= e(t('tagline')) ?></h1><p><?= e(t('hero_sub')) ?></p>
+<section class="hero"><h1><?= e(setting('tagline_' . lang(), '') !== '' ? setting('tagline_' . lang()) : t('tagline')) ?></h1><p><?= e(t('hero_sub')) ?></p>
 <div class="cta"><a class="btn" href="<?= e(url('/ask')) ?>"><?= e(t('ask_new')) ?></a><a class="btn ghost" href="<?= e(url('/market')) ?>"><?= e(t('nav_market')) ?></a>
 <?php if (!$u): ?><a class="btn ghost" href="<?= e(url('/signup')) ?>"><?= e(t('signup_btn')) ?></a><?php endif; ?></div></section>
+<form class="filters" method="get" action="<?= e(url('/search')) ?>"><input name="s" placeholder="<?= e(L('ابحث في المحاصيل والآفات والأسئلة…', 'Search crops, pests and questions…')) ?>"><button class="btn small"><?= e(t('search')) ?></button></form>
+<?php $tip = setting('tip_' . lang(), ''); if ($tip !== ''): ?><div class="notice"><strong><?= e(L('نصيحة الموسم', 'Seasonal tip')) ?>:</strong> <?= e($tip) ?></div><?php endif; ?>
+<?php if ($u): $mine = all('SELECT crop FROM my_crops WHERE user_id = ?', [$u['id']]); if ($mine): ?><section><div class="head"><h2><?= e(L('محاصيلي', 'My crops')) ?></h2><a href="<?= e(url('/my-crops')) ?>"><?= e(t('see_all')) ?></a></div><div class="chips"><?php foreach ($mine as $m): ?><a class="chipopt" href="<?= e(url('/crops/' . $m['crop'])) ?>"><span><?= e(crop_name($m['crop'])) ?></span></a><?php endforeach; ?></div></section><?php endif; endif; ?>
 <section><div class="head"><h2><?= e(t('latest_questions')) ?></h2><a href="<?= e(url('/questions')) ?>"><?= e(t('see_all')) ?></a></div>
 <?php if (!$qs): ?><div class="card center"><p><?= e(t('no_questions')) ?></p></div><?php endif; ?>
 <div class="list"><?php foreach ($qs as $r) echo question_card($r); ?></div></section>
@@ -127,7 +130,9 @@ function h_sitemap(): void
 {
     header('Content-Type: application/xml; charset=utf-8');
     $b = rtrim((string)cfg('base_url', ''), '/') . base_path();
-    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/experts'];
+    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/experts', $b . '/crops', $b . '/library', $b . '/groups', $b . '/events', $b . '/growers', $b . '/shops'];
+    foreach (all('SELECT slug FROM library WHERE published = 1') as $r) $u[] = $b . '/library/' . $r['slug'];
+    foreach (page_crops() as $k => $_) $u[] = $b . '/crops/' . $k;
     foreach (all("SELECT id FROM questions WHERE status='visible' ORDER BY id DESC LIMIT 2000") as $r) $u[] = $b . '/questions/' . $r['id'];
     foreach (all("SELECT id FROM listings WHERE status='active' ORDER BY id DESC LIMIT 2000") as $r) $u[] = $b . '/market/' . $r['id'];
     foreach (all('SELECT slug FROM guides WHERE published = 1') as $r) $u[] = $b . '/guides/' . $r['slug'];

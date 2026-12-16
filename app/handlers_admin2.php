@@ -1,0 +1,143 @@
+<?php
+declare(strict_types=1);
+
+/* Extra admin tabs: dashboard (KPIs + CSV), verification queue, groups, alerts, events, content review, switches. Spec #50, #51, #44. */
+
+function admin_extra_tabs(): array
+{
+    return ['dashboard' => L('اللوحة', 'Dashboard'), 'verify' => L('التوثيق', 'Verification'), 'groups' => L('المجموعات', 'Groups'), 'alerts' => L('التنبيهات', 'Alerts'), 'events' => L('الفعاليات', 'Events'), 'review' => L('مراجعة المحتوى', 'Content review'), 'switches' => L('الإعدادات', 'Settings')];
+}
+
+function admin_nav(string $tab): string
+{
+    $all = ['reports' => t('adm_reports'), 'listings' => t('adm_listings'), 'users' => t('adm_users'), 'guides' => t('adm_guides'), 'content' => t('adm_content')] + admin_extra_tabs();
+    $h = '<h1>' . e(t('admin')) . '</h1><div class="chips tabs">';
+    foreach ($all as $k => $n) $h .= '<a class="chipopt ' . ($tab === $k ? 'on' : '') . '" href="' . e(url('/admin?tab=' . $k)) . '"><span>' . e($n) . '</span></a>';
+    return $h . '</div>';
+}
+
+function csv_out(string $name, array $rows): void
+{
+    header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="' . $name . '.csv"');
+    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+    if ($rows) fputcsv($o, array_keys($rows[0]));
+    foreach ($rows as $r) fputcsv($o, array_map(fn($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v, $r));
+    fclose($o);
+}
+
+function admin_extra(string $tab, array $me): void
+{
+    if ($tab === 'dashboard' && ($x = qs('csv')) !== '') {
+        $map = ['users' => 'SELECT id,name,email,wilayat,kind,expert_level,seller_verified,banned,created_at FROM users', 'questions' => 'SELECT id,user_id,crop,tag,wilayat,answers_count,status,created_at FROM questions', 'listings' => 'SELECT id,user_id,category,title,price,wilayat,status,created_at FROM listings', 'orders' => 'SELECT id,listing_id,buyer_id,seller_id,status,created_at FROM orders'];
+        if (isset($map[$x])) { csv_out('bidar-' . $x, all($map[$x] . ' ORDER BY id DESC LIMIT 20000')); return; }
+    }
+    if (is_post()) {
+        csrf_check(); $act = post('act'); $id = (int)post('id');
+        switch ($act) {
+            case 'verif_ok': case 'verif_no':
+                $v = one("SELECT * FROM verif_requests WHERE id = ? AND status = 'open'", [$id]);
+                if ($v) {
+                    q('UPDATE verif_requests SET status = ?, decided_by = ? WHERE id = ?', [$act === 'verif_ok' ? 'approved' : 'rejected', $me['id'], $id]);
+                    if ($act === 'verif_ok') {
+                        if ($v['kind'] === 'seller') q('UPDATE users SET seller_verified = 1 WHERE id = ?', [$v['user_id']]);
+                        else q('UPDATE users SET expert_level = ? WHERE id = ?', [isset(expert_levels()[$v['level']]) ? $v['level'] : array_key_first(expert_levels()), $v['user_id']]);
+                    }
+                    notify((int)$v['user_id'], 'replies', $act === 'verif_ok' ? L('تم قبول طلب التوثيق', 'Your verification was approved') : L('لم يُقبل طلب التوثيق', 'Your verification request was not approved'), '', '/account');
+                }
+                break;
+            case 'group_ok': q("UPDATE groups_ SET status = 'active' WHERE id = ?", [$id]); $g = one('SELECT admin_id FROM groups_ WHERE id = ?', [$id]); if ($g) q('INSERT INTO group_members (group_id,user_id,role,created_at) VALUES (?,?,?,?)', [$id, $g['admin_id'], 'admin', now()]); break;
+            case 'group_no': q("UPDATE groups_ SET status = 'hidden' WHERE id = ?", [$id]); break;
+            case 'group_new':
+                $n = clip(post('name_ar'), 100); $e = clip(post('name_en'), 100);
+                if ($n !== '' || $e !== '') ins("INSERT INTO groups_ (slug,name_ar,name_en,crop,wilayat,admin_id,status,about_ar,about_en,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", [slugify(post('slug')) ?: 'g' . substr(bin2hex(random_bytes(3)), 0, 6), $n ?: $e, $e ?: $n, isset(crops()[post('crop')]) ? post('crop') : '', isset(wilayats()[post('wilayat')]) ? post('wilayat') : '', $me['id'], 'active', clip(post('about_ar'), 500), clip(post('about_en'), 500), now()]);
+                break;
+            case 'alert_new':
+                $ta = clip(post('title_ar'), 200); $te = clip(post('title_en'), 200);
+                if ($ta !== '' || $te !== '') ins('INSERT INTO alerts (kind,wilayat,title_ar,title_en,body_ar,body_en,starts_at,ends_at,author_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                    [post('kind') === 'weather' ? 'weather' : 'ministry', isset(wilayats()[post('wilayat')]) ? post('wilayat') : '', $ta ?: $te, $te ?: $ta, clip(post('body_ar'), 1500), clip(post('body_en'), 1500), now(), ctype_digit(post('days')) && (int)post('days') > 0 ? now() + (int)post('days') * 86400 : 0, $me['id'], now()]);
+                break;
+            case 'alert_del': q('DELETE FROM alerts WHERE id = ?', [$id]); break;
+            case 'event_new':
+                $ts = strtotime(post('date') . ' 00:00:00');
+                if ($ts && (post('title_ar') !== '' || post('title_en') !== '')) ins('INSERT INTO events (title_ar,title_en,body_ar,body_en,starts_at,place,link,created_at) VALUES (?,?,?,?,?,?,?,?)', [clip(post('title_ar'), 200) ?: clip(post('title_en'), 200), clip(post('title_en'), 200) ?: clip(post('title_ar'), 200), clip(post('body_ar'), 1500), clip(post('body_en'), 1500), $ts, clip(post('place'), 160), clip(post('link'), 255), now()]);
+                break;
+            case 'event_del': q('DELETE FROM events WHERE id = ?', [$id]); break;
+            case 'rev_sec': q('UPDATE crop_sections SET reviewed_by = ? WHERE id = ?', [$me['id'], $id]); break;
+            case 'rev_lib': q('UPDATE library SET reviewed_by = ? WHERE id = ?', [$me['id'], $id]); break;
+            case 'rev_all': q('UPDATE crop_sections SET reviewed_by = ? WHERE reviewed_by = 0', [$me['id']]); q('UPDATE library SET reviewed_by = ? WHERE reviewed_by = 0', [$me['id']]); break;
+            case 'switches':
+                foreach (['ministry_on', 'voice_on', 'messaging_on'] as $f) set_setting('f_' . $f, post($f) === '1' ? '1' : '0');
+                set_setting('ai_limit_visitor', (string)max(0, (int)post('ai_limit_visitor'))); set_setting('ai_limit_member', (string)max(0, (int)post('ai_limit_member')));
+                set_setting('tip_ar', clip(post('tip_ar'), 400)); set_setting('tip_en', clip(post('tip_en'), 400));
+                set_setting('tagline_ar', clip(post('tagline_ar'), 160)); set_setting('tagline_en', clip(post('tagline_en'), 160));
+                break;
+        }
+        flash('ok', t('saved')); redirect('/admin?tab=' . urlencode($tab));
+    }
+    ob_start();
+    echo admin_nav($tab);
+    $del = fn(string $a, int $id) => '<form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><button class="link danger" name="act" value="' . $a . '">' . e(t('delete')) . '</button></form>';
+    if ($tab === 'dashboard') {
+        $wk = now() - 7 * 86400; $n = fn(string $sql, array $a = []) => (int)val($sql, $a);
+        $k = [
+            [L('الأعضاء', 'Members'), $n('SELECT COUNT(*) FROM users'), $n('SELECT COUNT(*) FROM users WHERE created_at > ?', [$wk])],
+            [L('الأسئلة', 'Questions'), $n('SELECT COUNT(*) FROM questions'), $n('SELECT COUNT(*) FROM questions WHERE created_at > ?', [$wk])],
+            [L('الإجابات', 'Answers'), $n('SELECT COUNT(*) FROM answers'), $n('SELECT COUNT(*) FROM answers WHERE created_at > ?', [$wk])],
+            [L('إعلانات نشطة', 'Active listings'), $n("SELECT COUNT(*) FROM listings WHERE status = 'active'"), $n('SELECT COUNT(*) FROM listings WHERE created_at > ?', [$wk])],
+            [L('طلبات (Bidar Order)', 'Bidar Orders'), $n('SELECT COUNT(*) FROM orders'), $n('SELECT COUNT(*) FROM orders WHERE created_at > ?', [$wk])],
+            [L('تشخيصات', 'Diagnoses'), $n('SELECT COUNT(*) FROM diagnoses'), $n('SELECT COUNT(*) FROM diagnoses WHERE created_at > ?', [$wk])],
+            [L('أعمال خبراء منجزة', 'Expert jobs done'), $n("SELECT COUNT(*) FROM quotes WHERE status = 'done'"), 0],
+            [L('استخدام المساعد الذكي (هذا الشهر)', 'AI uses (this month)'), $n('SELECT COUNT(*) FROM ai_log WHERE ts > ?', [now() - 30 * 86400]), 0],
+        ];
+        echo '<div class="grid2">'; foreach ($k as [$l, $a, $b]) echo '<div class="card"><div class="muted small">' . e($l) . '</div><div class="price big">' . $a . '</div>' . ($b ? '<div class="small">+' . $b . ' ' . e(L('آخر 7 أيام', 'last 7 days')) . '</div>' : '') . '</div>'; echo '</div>';
+        echo '<div class="card"><h2>' . e(L('تصدير CSV', 'Export CSV')) . '</h2><p>';
+        foreach (['users' => L('الأعضاء', 'Members'), 'questions' => L('الأسئلة', 'Questions'), 'listings' => L('الإعلانات', 'Listings'), 'orders' => L('الطلبات', 'Orders')] as $x => $l) echo '<a class="btn ghost small" href="' . e(url('/admin?tab=dashboard&csv=' . $x)) . '">' . e($l) . '</a> ';
+        echo '</p><p class="small muted">' . e(L('أرقام التقدم حتى 10% من الإعلانات مباعة وغيرها تُقرأ من هنا.', 'Use these numbers to track progress against the launch targets.')) . '</p></div>';
+        $top = all("SELECT crop, COUNT(*) c FROM questions WHERE crop <> '' GROUP BY crop ORDER BY c DESC LIMIT 5");
+        if ($top) { echo '<div class="card"><h2>' . e(L('أكثر المحاصيل سؤالاً', 'Most asked crops')) . '</h2><ul class="rows">'; foreach ($top as $t) echo '<li>' . e(crop_name($t['crop'])) . ' · ' . (int)$t['c'] . '</li>'; echo '</ul></div>'; }
+    } elseif ($tab === 'verify') {
+        $rows = all("SELECT v.*, u.name, u.email FROM verif_requests v JOIN users u ON u.id = v.user_id WHERE v.status = 'open' ORDER BY v.id");
+        if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
+        foreach ($rows as $v) { echo '<div class="card"><strong>' . e($v['name']) . '</strong> <span class="muted small" dir="ltr">' . e($v['email']) . '</span> <span class="badge sand">' . e($v['kind'] === 'seller' ? L('بائع مبيدات', 'Pesticide seller') : L('خبير', 'Expert') . ($v['level'] !== '' ? ' · ' . expert_level_name($v['level']) : '')) . '</span>' . nl2p((string)$v['note']);
+            if ($v['doc_path'] !== '') echo '<p><a href="' . e(url('/uploads/' . $v['doc_path'])) . '" target="_blank" rel="noopener">' . e(L('المستند', 'Document')) . '</a></p>';
+            echo '<form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$v['id'] . '"><button class="btn small" name="act" value="verif_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="verif_no">' . e(L('رفض', 'Reject')) . '</button></form></div>'; }
+    } elseif ($tab === 'groups') {
+        foreach (all("SELECT * FROM groups_ WHERE status = 'pending' ORDER BY id") as $g) echo '<div class="card"><strong>' . e(gname($g)) . '</strong> <span class="badge sand">' . e(L('بانتظار الموافقة', 'Pending')) . '</span><form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$g['id'] . '"><button class="btn small" name="act" value="group_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="group_no">' . e(L('رفض', 'Reject')) . '</button></form></div>';
+        ?><div class="card"><h2><?= e(L('مجموعة جديدة', 'New group')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="group_new">
+<div class="row2"><label>slug<input name="slug" dir="ltr"></label><label><?= e(t('f_crop')) ?><select name="crop"><option value=""></option><?= opts(crops(), '') ?></select></label></div>
+<div class="row2"><label>العنوان<input name="name_ar"></label><label>Name<input name="name_en" dir="ltr"></label></div>
+<label><?= e(t('f_wilayat')) ?><select name="wilayat"><option value=""></option><?= opts(wilayats(), '') ?></select></label>
+<label>عن المجموعة<textarea name="about_ar" rows="2"></textarea></label><label>About<textarea name="about_en" rows="2" dir="ltr"></textarea></label><button class="btn"><?= e(t('save')) ?></button></form></div>
+<?php } elseif ($tab === 'alerts') { ?>
+<div class="card"><h2><?= e(L('تنبيه جديد (وزارة أو طقس)', 'New alert (Ministry or weather)')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="alert_new">
+<div class="row2"><label><?= e(L('النوع', 'Type')) ?><select name="kind"><option value="ministry"><?= e(L('وزارة', 'Ministry')) ?></option><option value="weather"><?= e(L('طقس', 'Weather')) ?></option></select></label><label><?= e(t('f_wilayat')) ?> (<?= e(L('فارغ = كل عُمان', 'blank = all Oman')) ?>)<select name="wilayat"><option value=""></option><?= opts(wilayats(), '') ?></select></label></div>
+<label>العنوان<input name="title_ar"></label><label>Title<input name="title_en" dir="ltr"></label><label>التفاصيل<textarea name="body_ar" rows="3"></textarea></label><label>Details<textarea name="body_en" rows="3" dir="ltr"></textarea></label>
+<label><?= e(L('عدد أيام العرض (فارغ = حتى الحذف)', 'Days to show (blank = until deleted)')) ?><input name="days" inputmode="numeric" dir="ltr"></label><button class="btn"><?= e(t('save')) ?></button></form></div>
+<ul class="rows card"><?php foreach (all('SELECT * FROM alerts ORDER BY id DESC LIMIT 30') as $a): ?><li><span class="badge sand"><?= e($a['kind']) ?></span> <?= e(pick($a, 'title')) ?> <?= $del('alert_del', (int)$a['id']) ?></li><?php endforeach; ?></ul>
+<?php } elseif ($tab === 'events') { ?>
+<div class="card"><h2><?= e(L('فعالية جديدة', 'New event')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="event_new">
+<label>العنوان<input name="title_ar"></label><label>Title<input name="title_en" dir="ltr"></label><div class="row2"><label><?= e(L('التاريخ', 'Date')) ?><input type="date" name="date" required></label><label><?= e(L('المكان', 'Place')) ?><input name="place"></label></div>
+<label>التفاصيل<textarea name="body_ar" rows="2"></textarea></label><label>Details<textarea name="body_en" rows="2" dir="ltr"></textarea></label><label>Link<input name="link" dir="ltr" placeholder="https://"></label><button class="btn"><?= e(t('save')) ?></button></form></div>
+<ul class="rows card"><?php foreach (all('SELECT * FROM events ORDER BY starts_at DESC LIMIT 30') as $x): ?><li><?= e(fmt_date((int)$x['starts_at'])) ?> · <?= e(pick($x, 'title')) ?> <?= $del('event_del', (int)$x['id']) ?></li><?php endforeach; ?></ul>
+<?php } elseif ($tab === 'review') {
+        $secs = all('SELECT id, crop, section FROM crop_sections WHERE reviewed_by = 0 ORDER BY crop, id'); $libs = all('SELECT id, name_ar, name_en FROM library WHERE reviewed_by = 0 ORDER BY id');
+        echo '<div class="notice">' . e(L('المحتوى الأولي مسوّدة. اضغط «تمت المراجعة» بعد أن يراجعه خبير، فتختفي ملاحظة «مسودة بانتظار مراجعة خبير» عنه.', 'Starter content is a draft. Press "Reviewed" once an expert has checked it; the "draft awaiting expert review" note then disappears.')) . '</div>';
+        if ($secs || $libs) echo '<form method="post">' . csrf_field() . '<button class="btn small" name="act" value="rev_all" onclick="return confirm(\'?\')">' . e(L('تعليم كل المسودات كمراجَعة', 'Mark all drafts reviewed')) . '</button></form>';
+        echo '<ul class="rows card">';
+        foreach ($secs as $s) echo '<li>' . e(crop_name($s['crop']) . ' / ' . $s['section']) . ' <form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$s['id'] . '"><button class="link" name="act" value="rev_sec">' . e(L('تمت المراجعة', 'Reviewed')) . '</button></form></li>';
+        foreach ($libs as $s) echo '<li>' . e(L($s['name_ar'], $s['name_en'])) . ' <form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$s['id'] . '"><button class="link" name="act" value="rev_lib">' . e(L('تمت المراجعة', 'Reviewed')) . '</button></form></li>';
+        if (!$secs && !$libs) echo '<li>' . e(L('كل المحتوى مراجَع.', 'All content is reviewed.')) . '</li>';
+        echo '</ul>';
+    } else { ?>
+<form method="post" class="card form"><?= csrf_field() ?><input type="hidden" name="act" value="switches">
+<h2><?= e(L('مفاتيح الميزات (تُفعَّل عند الجاهزية)', 'Feature switches (turn on when ready)')) ?></h2>
+<?php foreach (['ministry_on' => L('مسار سؤال الوزارة', 'Ask-the-Ministry route'), 'voice_on' => L('الملاحظات الصوتية', 'Voice notes'), 'messaging_on' => L('الرسائل داخل التطبيق', 'In-app messaging')] as $k => $n): ?><label class="check"><input type="checkbox" name="<?= e($k) ?>" value="1" <?= feature($k) ? 'checked' : '' ?>> <span><?= e($n) ?></span></label><?php endforeach; ?>
+<div class="row2"><label><?= e(L('حد المساعد الذكي شهرياً: الزائر', 'AI monthly limit: visitor')) ?><input name="ai_limit_visitor" value="<?= e(setting('ai_limit_visitor', '1')) ?>" inputmode="numeric"></label><label><?= e(L('العضو', 'Member')) ?><input name="ai_limit_member" value="<?= e(setting('ai_limit_member', '5')) ?>" inputmode="numeric"></label></div>
+<h2><?= e(L('نصيحة الموسم على الصفحة الرئيسية', 'Seasonal tip on the home page')) ?></h2>
+<label>بالعربية<textarea name="tip_ar" rows="2"><?= e(setting('tip_ar', '')) ?></textarea></label><label>English<textarea name="tip_en" rows="2" dir="ltr"><?= e(setting('tip_en', '')) ?></textarea></label>
+<h2><?= e(L('الشعار النصي (للتوسع لدول أخرى)', 'Tagline (for other countries)')) ?></h2>
+<label>بالعربية<input name="tagline_ar" value="<?= e(setting('tagline_ar', '')) ?>"></label><label>English<input name="tagline_en" value="<?= e(setting('tagline_en', '')) ?>" dir="ltr"></label>
+<button class="btn"><?= e(t('save')) ?></button></form>
+<?php }
+    page(t('admin'), ob_get_clean(), ['noindex' => true]);
+}

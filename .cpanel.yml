@@ -12,4 +12,6 @@ deployment:
     - /bin/mkdir -p $APP $WEB
     - /bin/rm -rf $APP/*
     - /bin/cp -R app/. $APP/
+    - /bin/mkdir -p $APP/bin
+    - /bin/cp -R bin/. $APP/bin/
     - /bin/cp -R public/. $WEB/

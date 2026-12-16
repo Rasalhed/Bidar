@@ -24,7 +24,8 @@ Owner: Future Foods LLC (CR 1315594). Built from the Bidar strategy and the 14-s
 ```
 cp tests/ci-config.php bidar-config.php
 php -S 127.0.0.1:8099 -t public tests/router.php
-python3 -I tests/smoke.py        # runs 37 end-to-end checks
+python3 -I tests/smoke.py        # base end-to-end checks
+python3 tests/stage2.py; python3 tests/stage3.py; python3 tests/stage4.py   # Daleeluk, Heal/community/orders, admin/search
 ```
 Then open http://127.0.0.1:8099/install?key=local-test-key-123456
 
@@ -69,3 +70,14 @@ git push -u origin main
 - No automated email verification of addresses and no SMS: login is by email or mobile + password.
 - Google Fonts (Almarai) are loaded from Google; self-host the font later if you want zero third-party requests.
 - This is a first release built to the strategy; expect to refine wording, screens and rules after the founding-member test group.
+
+
+## Daily reminders (cPanel Cron Jobs)
+
+Care reminders, shop follow-ups and the weekly summary are sent by one script. In cPanel > Cron Jobs add, once a day:
+
+    /usr/local/bin/php /home/<cpanel-user>/bidar_app/bin/cron.php
+
+## AI helper
+
+Photo diagnosis, lab-report reading, Ask-AI and Translate need `ai_key` in `~/bidar-config.php` (Anthropic API key). Without it these buttons are hidden and photos go to the experts' review queue instead. AI never gives pesticide doses or fertiliser amounts (enforced in the prompt and by a scrubber).

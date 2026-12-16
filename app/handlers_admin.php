@@ -12,7 +12,8 @@ function target_url(string $type, int $id): string
 function h_admin(): void
 {
     $me = require_admin();
-    $tab = qs('tab', 'reports');
+    $tab = qs('tab', post('tab_') ?: 'reports');
+    if (isset(admin_extra_tabs()[$tab])) { admin_extra($tab, $me); return; }
     if (is_post()) {
         csrf_check();
         $act = post('act'); $id = (int)post('id');
@@ -49,11 +50,8 @@ function h_admin(): void
         }
         redirect('/admin?tab=' . urlencode($tab));
     }
-    $tabs = ['reports' => t('adm_reports'), 'listings' => t('adm_listings'), 'users' => t('adm_users'), 'guides' => t('adm_guides'), 'content' => t('adm_content')];
-    ob_start(); ?>
-<h1><?= e(t('admin')) ?></h1>
-<div class="chips tabs"><?php foreach ($tabs as $k => $n): ?><a class="chipopt <?= $tab === $k ? 'on' : '' ?>" href="<?= e(url('/admin?tab=' . $k)) ?>"><span><?= e($n) ?></span></a><?php endforeach; ?></div>
-<?php
+    ob_start(); echo admin_nav($tab);
+
     if ($tab === 'reports') {
         $rows = all('SELECT r.*, u.name AS uname FROM reports r JOIN users u ON u.id = r.user_id WHERE r.resolved = 0 ORDER BY r.id DESC LIMIT 100');
         if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
