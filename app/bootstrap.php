@@ -7,7 +7,11 @@ date_default_timezone_set('Asia/Muscat');
 
 $GLOBALS['CFG'] = (static function () {
     $f = ROOT_DIR . '/bidar-config.php';
-    return is_file($f) ? (require $f) : [];
+    if (is_file($f)) return require $f;
+    // Private database-only settings for setup before the public launch.
+    $dbFile = ROOT_DIR . '/bidar-db.php';
+    if (!is_file($dbFile)) return [];
+    return ['setup_only' => true] + (require $dbFile);
 })();
 
 function cfg(string $k, $d = null) { return $GLOBALS['CFG'][$k] ?? $d; }
@@ -21,6 +25,12 @@ else { ini_set('display_errors', '0'); }
 
 function bidar_run(): void
 {
+    if (cfg('setup_only')) {
+        http_response_code(503);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Bidar is coming soon.';
+        return;
+    }
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     session_name('bidar');
     session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
