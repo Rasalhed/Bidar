@@ -56,4 +56,14 @@ for path, fragment in [('/', 'dir="rtl"'), ('/?plan=mango', 'value="mango" selec
 req(guest,'/lang/en')
 s,h,_ = req(guest,'/')
 check('English home and planner', s == 200 and 'dir="ltr"' in h and 'id="plan-crop"' in h)
+# Local CI data only. Capture anonymous public page markup for browser layout tests.
+import gzip, base64
+pages=client()
+for locale in ['ar','en']:
+    req(pages,'/lang/'+locale)
+    for route in ['/','/heal','/questions','/market','/crops/date','/library','/groups','/crops']:
+        status, markup, _ = req(pages,route)
+        markup=re.sub(r'<input[^>]*type="hidden"[^>]*>', '', markup)
+        assert 'csrf' not in markup
+        print('SAMPLE_UI',locale,route,base64.b64encode(gzip.compress(markup.encode())).decode())
 done()
