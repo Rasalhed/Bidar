@@ -25,7 +25,7 @@ function question_card(array $r): string
     $thumb = one('SELECT path FROM photos WHERE owner_type = \'q\' AND owner_id = ? ORDER BY id LIMIT 1', [$r['id']]);
     ob_start(); ?>
 <a class="qcard" href="<?= e(url('/questions/' . $r['id'])) ?>">
-<?php if ($thumb): ?><img src="<?= e(photo_url($thumb['path'])) ?>" alt="" loading="lazy"><?php endif; ?>
+<?php if ($thumb): ?><img src="<?= e(photo_url($thumb['path'])) ?>" alt="" loading="lazy"><?php else: echo botanical($r['crop'] ?? ''); endif; ?>
 <div><strong><?= e($r['title']) ?></strong>
 <div class="muted small"><?= $r['crop'] ? e(crop_name($r['crop'])) . ' · ' : '' ?><?= $r['wilayat'] ? e(wilayat_name($r['wilayat'])) . ' · ' : '' ?><?= e(ago((int)$r['created_at'])) ?></div>
 <div class="small"><?= e(sprintf(t('n_answers'), (int)$r['answers_count'])) ?></div></div></a>
@@ -50,7 +50,9 @@ function h_questions(): void
 <select name="tag"><option value=""><?= e(L('كل المواضيع', 'All topics')) ?></option><?= opts(q_tags(), $tag) ?></select>
 <select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select>
 <button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
-<?php if (!$rows): ?><div class="card center"><p><?= e(t('no_questions')) ?></p></div><?php endif; ?>
+<?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('no_questions')) ?></h2>
+<?php if ($s || $crop || $w || $tag): ?><a class="btn ghost" href="<?= e(url('/questions')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
+<?php else: ?><p><?= e(L('اذكر نوع النبتة وولايتك وما تغيّر في الأوراق أو الثمار.','Tell growers your crop, wilayat and what changed in the leaves or fruit.')) ?></p><a href="<?= e(url('/groups')) ?>"><?= e(L('تصفّح المجموعات','Explore grower groups')) ?></a><?php endif; ?></div><?= botanical('people') ?></div><?php endif; ?>
 <div class="list"><?php foreach ($rows as $r) echo question_card($r); ?></div>
 <?= pager($total, $pg, $per, url('/questions') . '?' . http_build_query(array_filter(['s' => $s, 'crop' => $crop, 'w' => $w, 'tag' => $tag]))) ?>
 <?php page(t('nav_questions'), ob_get_clean());

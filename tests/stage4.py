@@ -45,4 +45,15 @@ s, h, _ = req(client(), '/search?s=' + urllib.parse.quote('سوسة')); check('w
 for p in ['/sitemap.xml', '/menu', '/crops', '/library']:
     s, h, _ = req(client(), p); check('GET ' + p, s == 200)
 s, h, _ = req(client(), '/sitemap.xml'); check('sitemap has crops and library', '/crops/date' in h and '/library/red-palm-weevil' in h)
+# Public orchard and cross-language discovery
+guest = client()
+for path, fragment in [('/', 'dir="rtl"'), ('/?plan=mango', 'value="mango" selected'),
+                       ('/crops', '/crops/sidr'), ('/crops/fig', 'id="save-current"'),
+                       ('/heal', 'action="/library"'), ('/search?s=mango', '/crops/mango'),
+                       ('/questions','name="tag"'), ('/market','name="cat"')]:
+    s, h, _ = req(guest,path)
+    check('visitor ' + path, s == 200 and fragment in h, s)
+req(guest,'/lang/en')
+s,h,_ = req(guest,'/')
+check('English home and planner', s == 200 and 'dir="ltr"' in h and 'id="plan-crop"' in h)
 done()

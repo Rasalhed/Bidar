@@ -38,12 +38,8 @@ function crop_row(string $base, string $sel = ''): string
 function h_crops(): void
 {
     ob_start();
-    echo '<h1>' . e(L('صفحات المحاصيل', 'Crop pages')) . '</h1><p class="muted">' . e(L('اختر محصولك لترى مهام هذا الشهر والآفات الشائعة وأسئلة المجتمع.', 'Pick your crop to see this month\'s tasks, common pests and community questions.')) . '</p><div class="lgrid">';
-    foreach (page_crops() as $slug => $c) {
-        $n = (int)val("SELECT COUNT(*) FROM questions WHERE crop = ? AND status = 'visible'", [$slug]);
-        echo '<a class="lcard" href="' . e(url('/crops/' . $slug)) . '"><div class="lbody"><strong>' . e($c[lang() === 'ar' ? 0 : 1]) . '</strong><div class="muted small">' . e(sprintf(L('%d سؤال', '%d questions'), $n)) . '</div></div></a>';
-    }
-    echo '</div>';
+    echo '<h1>' . e(L('صفحات المحاصيل', 'Crop pages')) . '</h1><p class="muted">' . e(L('اختر محصولك لترى مهام هذا الشهر والآفات الشائعة وأسئلة المجتمع.', 'Pick your crop to see this month\'s tasks, common pests and community questions.')) . '</p>';
+    crop_tiles(array_keys(page_crops()),true);
     page(L('صفحات المحاصيل', 'Crop pages'), ob_get_clean());
 }
 
@@ -68,14 +64,14 @@ function h_crop(string $slug): void
     $wil = $u['wilayat'] ?? '';
     $alerts = function_exists('alerts_for') ? alerts_for($wil) : [];
     $lib = all("SELECT slug,name_ar,name_en,kind FROM library WHERE published = 1 AND (crop = ? OR crop = '') ORDER BY (crop = '') , id LIMIT 8", [$slug]);
-    $qs = all("SELECT * FROM questions WHERE crop = ? AND status = 'visible' ORDER BY last_activity DESC LIMIT 4", [$slug]);
+    $qs = all("SELECT * FROM questions WHERE crop = ? AND group_id=0 AND status = 'visible' ORDER BY last_activity DESC LIMIT 4", [$slug]);
     $name = crop_name($slug);
     $ex = all("SELECT id,name,expert_level,expert_title FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY (wilayat = ?) DESC, id LIMIT 3", [$wil]);
     $ls = all("SELECT * FROM listings WHERE status = 'active' AND (title LIKE ? OR title LIKE ?) ORDER BY id DESC LIMIT 4", ['%' . crops()[$slug][0] . '%', '%' . crops()[$slug][1] . '%']);
     $grp = one('SELECT slug,name_ar,name_en FROM groups_ WHERE crop = ? AND status = ? LIMIT 1', [$slug, 'active']);
     $mine = $u ? (bool)val('SELECT COUNT(*) FROM my_crops WHERE user_id = ? AND crop = ?', [$u['id'], $slug]) : false;
     ob_start(); ?>
-<div class="head"><h1><?= e($name) ?></h1>
+<div class="head crop-heading"><h1><?= botanical($slug) ?><?= e($name) ?></h1>
 <?php if ($u): ?><form method="post" action="<?= e(url('/my-crops')) ?>"><?= csrf_field() ?><input type="hidden" name="toggle" value="<?= e($slug) ?>"><input type="hidden" name="back" value="/crops/<?= e($slug) ?>"><button class="btn small <?= $mine ? '' : 'ghost' ?>" type="submit"><?= e($mine ? L('✓ في محاصيلي', '✓ In my crops') : L('+ أضف إلى محاصيلي', '+ Add to my crops')) ?></button></form><?php endif; ?></div>
 <?= draft_notice($reviewed) ?>
 <?php foreach ($alerts as $a): ?><div class="notice"><strong><?= e(pick($a, 'title')) ?></strong> <?= e(clip(pick($a, 'body'), 160)) ?></div><?php endforeach; ?>
@@ -109,7 +105,7 @@ function h_library(): void
 <select name="kind"><option value=""><?= e(t('all')) ?></option><?php foreach (['pest' => L('آفات', 'Pests'), 'disease' => L('أمراض', 'Diseases'), 'disorder' => L('اضطرابات', 'Disorders')] as $k => $n): ?><option value="<?= $k ?>" <?= $kind === $k ? 'selected' : '' ?>><?= e($n) ?></option><?php endforeach; ?></select>
 <button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
 <?php if (!$rows): ?><div class="card center"><p><?= e(L('لا نتائج.', 'No results.')) ?></p></div><?php endif; ?>
-<div class="list"><?php foreach ($rows as $r): $ph = photos_of('LB', (int)$r['id']); ?><a class="qcard" href="<?= e(url('/library/' . $r['slug'])) ?>"><?php if ($ph): ?><img src="<?= e(photo_url($ph[0]['path'])) ?>" alt=""><?php endif; ?><div><strong><?= e(L($r['name_ar'], $r['name_en'])) ?></strong> <span class="badge sand"><?= e(kind_label($r['kind'])) ?></span><div class="muted small"><?= e($r['crop'] !== '' ? crop_name($r['crop']) : L('عدة محاصيل', 'Several crops')) ?></div></div></a><?php endforeach; ?></div>
+<div class="list"><?php foreach ($rows as $r): $ph = photos_of('LB', (int)$r['id']); ?><a class="qcard" href="<?= e(url('/library/' . $r['slug'])) ?>"><?php if ($ph): ?><img src="<?= e(photo_url($ph[0]['path'])) ?>" alt=""><?php else: echo botanical($r['crop']); endif; ?><div><strong><?= e(L($r['name_ar'], $r['name_en'])) ?></strong> <span class="badge sand"><?= e(kind_label($r['kind'])) ?></span><div class="muted small"><?= e($r['crop'] !== '' ? crop_name($r['crop']) : L('عدة محاصيل', 'Several crops')) ?></div></div></a><?php endforeach; ?></div>
 <p class="notice"><?= e(L('مواد عامة للتعريف بالمشكلة فقط. لا جرعات للمبيدات في بيدار.', 'General information to help you recognise a problem. Bidar never gives pesticide doses.')) ?></p>
 <?php page(L('مكتبة الأمراض والآفات', 'Disease & pest library'), ob_get_clean());
 }

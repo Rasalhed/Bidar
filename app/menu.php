@@ -24,6 +24,7 @@ function menu_def(): array
         ['إنشاء حساب', 'Sign up', '/signup'],
         ['اللغة', 'Language', '/lang/' . (lang() === 'ar' ? 'en' : 'ar')],
     ];
+    if ($u && $u['is_admin']) array_unshift($account, ['الإدارة','Admin','/admin']);
     return [
         ['daleeluk', 'دليلك', 'Daleeluk', [
             ['صفحات المحاصيل', 'Crop pages', '/crops', $cropSub],
@@ -47,7 +48,8 @@ function menu_def(): array
             ['مزارعون متمرسون', 'Experienced growers', '/growers'],
             ['الفعاليات والورش', 'Events & workshops', '/events'],
         ]],
-        ['market', 'السوق', 'Marketplace', [
+        ['market', 'السوق', 'Market', [
+            ['كل الإعلانات', 'All listings', '/market'],
             ['نباتات وشتلات', 'Plants & seedlings', '/market?cat=plants'],
             ['أدوات ومستلزمات', 'Tools & supplies', '/market?cat=supplies'],
             ['أسمدة وتربة', 'Fertiliser & soil', '/market?cat=fert'],
@@ -82,7 +84,9 @@ function site_nav(string $path): string
 {
     $h = '<nav class="main" id="mainnav" aria-label="Main"><a class="mhome' . ($path === '/' ? ' on' : '') . '" href="' . e(url('/')) . '">' . icon('home') . '<span>' . e(t('nav_home')) . '</span></a>';
     foreach (menu_def() as [$key, $ar, $en, $items]) {
-        $h .= '<details class="dd" data-key="' . e($key) . '"><summary>' . icon($key) . '<span>' . e(lang() === 'ar' ? $ar : $en) . '</span></summary><div class="panel">' . menu_items_html($items) . '</div></details>';
+        $section = explode('/',trim($path,'/'))[0];
+        $match = ['daleeluk'=>['crops','my-crops','soil','library','guides','care'],'heal'=>['heal'],'market'=>['market','sell','shops','orders'],'community'=>['questions','ask','groups','growers','experts','events'],'account'=>['login','signup','account','notifications']];
+        $h .= '<details class="dd' . (in_array($section,$match[$key],true) ? ' current' : '') . '" data-key="' . e($key) . '"><summary>' . icon($key) . '<span>' . e($key === 'account' && !current_user() ? L('دخول','Sign in') : (lang() === 'ar' ? $ar : $en)) . '</span></summary><div class="panel">' . menu_items_html($items) . '</div></details>';
     }
     return $h . '</nav>';
 }

@@ -6,7 +6,7 @@ function listing_card(array $r): string
     $thumb = one('SELECT path FROM photos WHERE owner_type = \'l\' AND owner_id = ? ORDER BY id LIMIT 1', [$r['id']]);
     ob_start(); ?>
 <a class="lcard" href="<?= e(url('/market/' . $r['id'])) ?>">
-<?php if ($thumb): ?><img src="<?= e(photo_url($thumb['path'])) ?>" alt="" loading="lazy"><?php else: ?><div class="noimg"></div><?php endif; ?>
+<?php if ($thumb): ?><img src="<?= e(photo_url($thumb['path'])) ?>" alt="" loading="lazy"><?php else: ?><div class="noimg"><?= icon('store') ?></div><?php endif; ?>
 <div class="lbody"><strong><?= e($r['title']) ?></strong>
 <div class="price"><?= price_text($r) ?></div>
 <div class="muted small"><?= e(category_name($r['category'])) ?><?= $r['wilayat'] ? ' · ' . e(wilayat_name($r['wilayat'])) : '' ?></div></div></a>
@@ -34,10 +34,12 @@ function h_market(): void
 <div class="head"><h1><?= e(t('nav_market')) ?></h1><a class="btn" href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a></div>
 <p class="notice"><?= e(t('market_notice')) ?></p>
 <div class="chips tabs"><a class="chipopt <?= $cat === '' ? 'on' : '' ?>" href="<?= e(url('/market')) ?>"><span><?= e(t('all')) ?></span></a>
-<?php foreach (categories() as $k => $n): ?><a class="chipopt <?= $cat === $k ? 'on' : '' ?>" href="<?= e(url('/market?cat=' . $k)) ?>"><span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></a><?php endforeach; ?></div>
+<?php foreach (categories() as $k => $n): ?><a class="chipopt <?= $cat === $k ? 'on' : '' ?>" href="<?= e(url('/market?' . http_build_query(['cat'=>$k,'s'=>$s,'w'=>$w]))) ?>"><span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></a><?php endforeach; ?></div>
 <form class="filters" method="get"><input type="hidden" name="cat" value="<?= e($cat) ?>"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>">
 <select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
-<?php if (!$rows): ?><div class="card center"><p><?= e(t('no_listings')) ?></p></div><?php endif; ?>
+<?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('no_listings')) ?></h2>
+<?php if ($s || $cat || $w): ?><a class="btn ghost" href="<?= e(url('/market')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
+<?php else: ?><p><?= e(L('شارك محصولك أو شتلاتك مع المشترين في ولايتك.','Offer your harvest or seedlings to people in your wilayat.')) ?></p><a href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a><?php endif; ?></div><?= botanical('produce') ?></div><?php endif; ?>
 <div class="lgrid"><?php foreach ($rows as $r) echo listing_card($r); ?></div>
 <?= pager($total, $pg, $per, url('/market') . '?' . http_build_query(array_filter(['cat' => $cat, 's' => $s, 'w' => $w]))) ?>
 <?php page(t('nav_market'), ob_get_clean());

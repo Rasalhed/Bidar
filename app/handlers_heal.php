@@ -43,15 +43,19 @@ function h_heal(): void
     }
     ob_start(); ?>
 <h1><?= e(L('عالج نبتتك', 'Heal your plant')) ?></h1>
-<p class="muted"><?= e(L('صوّر الجزء المصاب بوضوح (ورقة أو ثمرة أو جذع) لنقترح التشخيص ونرشدك إلى المكتبة وخيارات العلاج.', 'Take a clear photo of the affected part (leaf, fruit or trunk) and we suggest a diagnosis and point you to the library and treatment options.')) ?></p>
-<?php if (!$u): ?><div class="card center"><p><?= e(L('سجّل دخولك لتحفظ تشخيصاتك وتستفيد من المساعد.', 'Log in to save your diagnoses and use the helper.')) ?></p><a class="btn" href="<?= e(url('/login')) ?>"><?= e(t('login')) ?></a> <a class="btn ghost" href="<?= e(url('/signup')) ?>"><?= e(t('signup_btn')) ?></a></div><?php else: ?>
+<div class="heal-frame"><div><?= icon('cam') ?><p><?= e(L('صوّر الجزء المصاب بوضوح (ورقة أو ثمرة أو جذع) لنقترح التشخيص ونرشدك إلى المكتبة وخيارات العلاج.', 'Take a clear photo of the affected part (leaf, fruit or trunk) and we suggest a diagnosis and point you to the library and treatment options.')) ?></p></div><?= botanical('lemon') ?></div>
+<form class="filters" action="<?= e(url('/library')) ?>" method="get">
+<select name="crop" aria-label="<?= e(t('f_crop')) ?>"><option value=""><?= e(t('all_crops')) ?></option><?= opts(page_crops(),$crop) ?></select>
+<input name="s" placeholder="<?= e(L('ما الأعراض التي لاحظتها؟','What symptoms do you see?')) ?>" aria-label="<?= e(t('search')) ?>">
+<button class="btn"><?= e(L('ابحث في المكتبة','Search symptoms')) ?></button></form>
+<?php if (!$u): ?><div class="card center"><p><?= e(L('يمكنك تصفّح المكتبة بحرية. لإرفاق صورة ومتابعة حالتها، سجّل دخولك.', 'Browse the library freely. Sign in to submit photos and follow your case.')) ?></p><a class="btn" href="<?= e(url('/login')) ?>"><?= e(t('login')) ?></a> <a class="btn ghost" href="<?= e(url('/signup')) ?>"><?= e(t('signup_btn')) ?></a></div><?php else: ?>
 <?= errs($err) ?>
 <form method="post" enctype="multipart/form-data" class="card form"><?= csrf_field() ?>
 <label><?= e(t('f_crop')) ?><select name="crop" required><option value=""></option><?= opts(crops(), $crop) ?></select></label>
-<label><?= e(t('f_photos')) ?><input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" capture="environment" multiple data-max="4" required><div class="hint"><?= e(sprintf(t('photos_hint'), 4)) ?></div></label>
+<label><?= e(t('f_photos')) ?><input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple data-max="4" required><div class="hint"><?= e(sprintf(t('photos_hint'), 4)) ?></div></label>
 <label><?= e(L('ماذا تلاحظ؟ منذ متى؟', 'What do you see, and since when?')) ?><textarea name="note" rows="3" maxlength="1000"></textarea></label>
 <div class="notice"><?= e(t('no_doses_note')) ?> <?= e(ai_enabled() ? L('التشخيص اقتراح من الذكاء الاصطناعي وقد يخطئ.', 'The diagnosis is an AI suggestion and can be wrong.') : L('المساعد الذكي غير مفعّل بعد: ستُرسل صورتك إلى خبرائنا للمراجعة.', 'The AI helper is not connected yet: your photo goes to our experts for review.')) ?></div>
-<button class="btn" type="submit"><?= e(L('حلّل الصورة', 'Analyse the photo')) ?></button></form>
+<button class="btn" type="submit"><?= e(ai_enabled() ? L('حلّل الصورة','Analyse photo') : L('أرسل للمراجعة','Submit for review')) ?></button></form>
 <?php endif; ?>
 <p class="small"><a href="<?= e(url('/heal/mine')) ?>"><?= e(L('تشخيصاتي السابقة', 'My past diagnoses')) ?></a> · <a href="<?= e(url('/heal/treatments')) ?>"><?= e(L('خيارات العلاج', 'Treatment options')) ?></a></p>
 <?php page(L('عالج نبتتك', 'Heal your plant'), ob_get_clean(), ['noindex' => true]);

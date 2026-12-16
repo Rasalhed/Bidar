@@ -18,7 +18,7 @@ function expand_terms(string $s): array
 {
     $s = mb_strtolower(trim($s)); $out = [$s];
     foreach (synonym_groups() as $g) {
-        foreach ($g as $w) if ($w !== '' && mb_strpos($s, mb_strtolower($w)) !== false) { foreach ($g as $x) $out[] = mb_strtolower($x); break; }
+        foreach ($g as $w) if ($w !== '' && preg_match('~(?<![a-z])'.preg_quote(mb_strtolower($w),'~').'(?![a-z])~u',$s)) { foreach ($g as $x) $out[] = mb_strtolower($x); break; }
     }
     return array_slice(array_values(array_unique(array_filter($out, fn($x) => $x !== ''))), 0, 12);
 }
@@ -44,7 +44,7 @@ function h_search(): void
         $a = []; $res['x'] = all("SELECT id,name,expert_title FROM users WHERE expert_level <> '' AND banned = 0 AND " . like_any(['name', 'expert_title', 'expert_specialties'], $terms, $a) . ' LIMIT 6', $a);
         $a = []; $res['b'] = all('SELECT slug,name_ar,name_en FROM library WHERE published = 1 AND ' . like_any(['name_ar', 'name_en', 'symptoms_ar', 'symptoms_en'], $terms, $a) . ' LIMIT 8', $a);
         $res['c'] = [];
-        foreach (crops() as $k => $n) foreach ($terms as $t) if (mb_stripos($n[0], $t) !== false || mb_stripos($n[1], $t) !== false) { $res['c'][$k] = $n; break; }
+        foreach (page_crops() as $k => $n) foreach ($terms as $t) if (mb_stripos($n[0], $t) !== false || mb_stripos($n[1], $t) !== false) { $res['c'][$k] = $n; break; }
     }
     $total = 0; foreach ($res as $r) $total += count($r);
     ob_start(); ?>
