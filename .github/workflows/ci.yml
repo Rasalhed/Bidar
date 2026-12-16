@@ -13,6 +13,7 @@ jobs:
         run: find app public tests bin -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Smoke test (sqlite)
         run: |
+          mkdir -p data
           cp tests/ci-config.php bidar-config.php
           php -S 127.0.0.1:8099 -t public tests/router.php &
           sleep 2
