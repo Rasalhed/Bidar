@@ -9,15 +9,21 @@ function is_member(int $gid, int $uid): bool { return (bool)val('SELECT COUNT(*)
 function h_groups(): void
 {
     $u = current_user(); $crop = qs('crop');
-    $rows = all('SELECT g.*, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS n FROM groups_ g WHERE g.status = \'active\'' . (isset(crops()[$crop]) ? ' AND g.crop = ?' : '') . ' ORDER BY n DESC, g.id', isset(crops()[$crop]) ? [$crop] : []);
+    $rows = all('SELECT g.*, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS n, (SELECT COUNT(*) FROM questions q WHERE q.group_id = g.id AND q.status = \'visible\' AND q.created_at > ?) AS fresh' . ($u ? ', (SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id AND m2.user_id = ' . (int)$u['id'] . ') AS mine' : ', 0 AS mine') . ' FROM groups_ g WHERE g.status = \'active\'' . (isset(crops()[$crop]) ? ' AND g.crop = ?' : '') . ' ORDER BY mine DESC, n DESC, g.id', isset(crops()[$crop]) ? [now() - 7 * 86400, $crop] : [now() - 7 * 86400]);
+    $tints = ['', 'y', 't', 'b', 'p'];
     ob_start(); ?>
-<div class="head"><h1><?= e(L('مجموعات المزارعين', 'Growers\' groups')) ?></h1><a class="btn" href="<?= e(url('/groups/new')) ?>"><?= e(L('اقترح مجموعة', 'Suggest a group')) ?></a></div>
-<p class="muted"><?= e(L('انضم إلى مجموعة محصولك أو ولايتك لتتبادل الخبرة. لا سياسة ولا جرعات مبيدات.', 'Join a group for your crop or wilayat to share experience. No politics and no pesticide doses.')) ?></p>
-<form class="filters" method="get"><select name="crop"><option value=""><?= e(t('all_crops')) ?></option><?= opts(crops(),$crop) ?></select>
-<button class="btn"><?= e(t('filter')) ?></button></form>
-<div class="list"><?php foreach ($rows as $g): ?><a class="qcard" href="<?= e(url('/groups/' . $g['slug'])) ?>"><?= botanical($g['crop'] ?: 'people') ?><div><strong><?= e(gname($g)) ?></strong><div class="muted small"><?= $g['crop'] ? e(crop_name($g['crop'])) . ' · ' : '' ?><?= $g['wilayat'] ? e(wilayat_name($g['wilayat'])) . ' · ' : '' ?><?= e(sprintf(L('%d عضو', '%d members'), (int)$g['n'])) ?></div></div></a><?php endforeach; ?>
-<?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('none_yet')) ?></h2><p><?= e(L('ابدأ بسؤال أو اقترح مجموعة في ولايتك.','Start with a question or suggest a local group.')) ?></p><a href="<?= e(url('/questions')) ?>"><?= e(t('nav_questions')) ?></a></div><?= botanical('people') ?></div><?php endif; ?></div>
-<?php page(L('المجموعات', 'Groups'), ob_get_clean());
+<div class="stack">
+<?= community_top('groups') ?>
+<?php if ($crop !== ''): ?><p class="small"><?= e(crop_name($crop)) ?> · <a href="<?= e(url('/groups')) ?>"><?= e(L('كل المجموعات', 'All groups')) ?></a></p><?php endif; ?>
+<?php if ($rows): ?><div class="lc">
+<?php foreach ($rows as $i => $g): ?><a href="<?= e(url('/groups/' . $g['slug'])) ?>"><span class="ico <?= $tints[$i % 5] ?>"><?= botanical($g['crop'] ?: 'people') ?: icon('community') ?></span><span class="grow"><b><?= e(gname($g)) ?></b><span class="sub"><?= $g['wilayat'] ? e(wilayat_name($g['wilayat'])) . ' · ' : '' ?><?= e(sprintf(L('%d عضو', '%d members'), (int)$g['n'])) ?><?= $g['mine'] ? ' · ' . e(L('مجموعتي', 'My group')) : '' ?></span></span><?php if ((int)$g['fresh'] > 0): ?><span class="count" title="<?= e(L('منشورات هذا الأسبوع', 'Posts this week')) ?>"><?= (int)$g['fresh'] ?></span><?php endif; ?></a>
+<?php endforeach; ?></div>
+<?php else: ?><div class="card center"><p><?= e(L('لا مجموعات بعد. اقترح مجموعة لمحصولك أو ولايتك.', 'No groups yet. Suggest one for your crop or wilayat.')) ?></p></div><?php endif; ?>
+<p class="muted small"><?= e(L('انضم إلى مجموعة محصولك أو ولايتك لتتبادل الخبرة. لا سياسة ولا جرعات مبيدات.', 'Join a group for your crop or wilayat to share experience. No politics and no pesticide doses.')) ?></p>
+<a class="center-link" href="<?= e(url('/groups/new')) ?>"><?= e(L('أنشئ مجموعتك · لمشرفي المجموعات', 'Create your group (group admins)')) ?></a>
+</div>
+<?= fab_ask() ?>
+<?php page(L('المجموعات', 'Groups'), ob_get_clean(), ['head' => community_head()]);
 }
 
 function h_group(string $slug): void

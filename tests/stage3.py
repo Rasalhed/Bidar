@@ -31,8 +31,8 @@ s, h, _ = req(buyer, '/notifications'); check('asker notified of answer', 'Publi
 aid = re.search(r'name="aid" value="(\d+)"', h) or re.search(r'name="aid" value="(\d+)"', req(buyer, qurl)[1]); aid = aid.group(1)
 s, h, _ = req(buyer, qurl); s, _, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'helpful', 'aid': aid}); s, _, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'best', 'aid': aid})
 s, h, _ = req(buyer, qurl); check('helpful counted and best answer shown', '(1)' in h and ('Best answer' in h or 'أفضل إجابة' in h))
-s, _, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'ai'}); s, h, _ = req(buyer, qurl); check('AI answer labelled not reviewed', 'not yet reviewed' in h or 'لم يراجعها' in h)
-s, h, _ = req(adm, qurl); s, _, _ = req(adm, qurl, {'csrf': csrf(h), 'act': 'aiconfirm'}); s, h, _ = req(buyer, qurl); check('expert/admin confirms AI answer', 'confirmed by an expert' in h or 'أكدها خبير' in h)
+s, _, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'ai'}); s, h, _ = req(buyer, qurl); check('AI answer labelled not reviewed', 'not yet reviewed' in h or 'لم يراجعه' in h)
+s, h, _ = req(adm, qurl); s, _, _ = req(adm, qurl, {'csrf': csrf(h), 'act': 'aiconfirm'}); s, h, _ = req(buyer, qurl); check('expert/admin confirms AI answer', 'confirmed by an expert' in h or 'أكّده خبير' in h)
 s, h, _ = req(buyer, qurl); s, h2, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'translate'}); check('translate works', s == 200 and ('Translation' in h2 or 'الترجمة' in h2))
 
 # --- heal your plant

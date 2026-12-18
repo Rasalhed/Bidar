@@ -38,23 +38,30 @@ function h_market(): void
     $W = implode(' AND ', $where);
     $total = (int)val("SELECT COUNT(*) FROM listings WHERE $W", $args);
     $rows = all("SELECT listings.*, (SELECT seller_verified FROM users WHERE users.id=listings.user_id AND banned=0) AS trusted FROM listings WHERE $W ORDER BY $order LIMIT $per OFFSET " . (($pg - 1) * $per), $args);
+    $qsKeep = fn(array $x) => http_build_query(array_filter(array_merge(['cat' => $cat, 's' => $s, 'w' => $w, 'sort' => $sort, 'verified' => $verified], $x)));
     ob_start(); ?>
-<div class="head"><h1><?= e(t('nav_market')) ?></h1><a class="btn" href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a></div>
-<p class="notice"><?= e(t('market_notice')) ?></p>
-<div class="chips tabs"><a class="chipopt <?= $cat === '' ? 'on' : '' ?>" href="<?= e(url('/market')) ?>"><span><?= e(t('all')) ?></span></a>
-<?php foreach (categories() as $k => $n): ?><a class="chipopt <?= $cat === $k ? 'on' : '' ?>" href="<?= e(url('/market?' . http_build_query(array_filter(['cat'=>$k,'s'=>$s,'w'=>$w,'sort'=>$sort,'verified'=>$verified])))) ?>"><span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></a><?php endforeach; ?></div>
-<form class="filters" method="get"><input type="hidden" name="cat" value="<?= e($cat) ?>"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>">
-<select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select><select aria-label="<?= e(L('الترتيب','Sort')) ?>" name="sort"><option value=""><?= e(L('الأحدث','Newest first')) ?></option>
+<div class="stack">
+<div class="head deskonly"><h1><?= e(t('nav_market')) ?></h1><a class="btn accent" href="<?= e(url('/sell')) ?>"><?= icon('plus') ?><?= e(L('أضف إعلان', 'Add a listing')) ?></a></div>
+<form class="sbox" method="get"><?= icon('search') ?><input type="search" name="s" value="<?= e($s) ?>" placeholder="<?= e(L('ابحث في السوق', 'Search the marketplace')) ?>" aria-label="<?= e(t('search')) ?>">
+<?php if ($cat !== ''): ?><input type="hidden" name="cat" value="<?= e($cat) ?>"><?php endif; ?>
+<select name="w" aria-label="<?= e(t('f_wilayat')) ?>" data-autosubmit><option value=""><?= e(L('كل الولايات', 'All wilayats')) ?></option><?= opts(wilayats(), $w) ?></select></form>
+<nav class="pills" aria-label="<?= e(L('الفئات', 'Categories')) ?>"><a class="<?= $cat === '' ? 'on' : '' ?>" href="<?= e(url('/market?' . $qsKeep(['cat' => '']))) ?>"><?= e(t('all')) ?></a>
+<?php foreach (categories() as $k => $n): ?><a class="<?= $cat === $k ? 'on' : '' ?>" href="<?= e(url('/market?' . $qsKeep(['cat' => $k]))) ?>"><?= e($n[lang() === 'ar' ? 0 : 1]) ?></a><?php endforeach; ?></nav>
+<details class="morefilters"<?= ($sort || $verified) ? ' open' : '' ?>><summary><?= e(L('الترتيب والبائعون الموثّقون', 'Sort and verified sellers')) ?></summary>
+<form method="get"><input type="hidden" name="cat" value="<?= e($cat) ?>"><input type="hidden" name="s" value="<?= e($s) ?>"><input type="hidden" name="w" value="<?= e($w) ?>">
+<select aria-label="<?= e(L('الترتيب','Sort')) ?>" name="sort"><option value=""><?= e(L('الأحدث','Newest first')) ?></option>
 <option value="low" <?= $sort === 'low' ? 'selected' : '' ?>><?= e(L('السعر من الأقل','Lowest price')) ?></option>
 <option value="high" <?= $sort === 'high' ? 'selected' : '' ?>><?= e(L('السعر من الأعلى','Highest price')) ?></option></select>
 <label class="filter-check"><input type="checkbox" name="verified" value="1" <?= $verified ? 'checked' : '' ?>><?= e(L('بائعون موثّقون','Verified sellers')) ?></label>
-<button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
-<?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('no_listings')) ?></h2>
+<button class="btn small" type="submit"><?= e(t('filter')) ?></button></form></details>
+<?php if (!$rows): ?><div class="card center"><h2><?= e(t('no_listings')) ?></h2>
 <?php if ($s || $cat || $w || $verified): ?><a class="btn ghost" href="<?= e(url('/market')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
-<?php else: ?><p><?= e(L('شارك محصولك أو شتلاتك مع المشترين في ولايتك.','Offer your harvest or seedlings to people in your wilayat.')) ?></p><a href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a><?php endif; ?></div><?= botanical('produce') ?></div><?php endif; ?>
-<div class="lgrid"><?php foreach ($rows as $r) echo listing_card($r); ?></div>
-<?= pager($total, $pg, $per, url('/market') . '?' . http_build_query(array_filter(['cat'=>$cat,'s'=>$s,'w'=>$w,'sort'=>$sort,'verified'=>$verified]))) ?>
-<?php page(t('nav_market'), ob_get_clean());
+<?php else: ?><p><?= e(L('شارك محصولك أو شتلاتك مع المشترين في ولايتك.','Offer your harvest or seedlings to people in your wilayat.')) ?></p><a class="btn accent" href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a><?php endif; ?></div><?php endif; ?>
+<div class="pgrid"><?php foreach ($rows as $r) echo product_card($r); ?></div>
+<?= pager($total, $pg, $per, url('/market') . '?' . $qsKeep([])) ?>
+<p class="muted small"><?= e(t('market_notice')) ?></p>
+</div>
+<?php page(t('nav_market'), ob_get_clean(), ['head' => ['tab' => true, 'title' => t('nav_market'), 'action' => '<a class="act" href="' . e(url('/sell')) . '">' . icon('plus') . e(L('أضف إعلان', 'Add a listing')) . '</a>']]);
 }
 
 function h_sell(): void
@@ -110,7 +117,7 @@ function h_sell(): void
 <fieldset><legend><?= e(t('f_pickup')) ?></legend>
 <?php foreach (pickups() as $k => $n): ?><label class="check"><input type="checkbox" name="pickup[]" value="<?= e($k) ?>" <?= in_array($k, $pk, true) ? 'checked' : '' ?>> <span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></label><?php endforeach; ?></fieldset>
 <div class="notice"><?= e(t('listing_free_note')) ?></div>
-<button class="btn" type="submit"><?= e(t('publish_listing')) ?></button></form></div>
+<button class="btn accent block" type="submit"><?= e(t('publish_listing')) ?></button></form></div>
 <?php page(t('add_listing'), ob_get_clean(), ['noindex' => true]);
 }
 
@@ -120,29 +127,34 @@ function h_listing(int $id): void
     $me = current_user();
     $own = $me && $me['id'] == ($r['user_id'] ?? 0);
     if (!$r || (!in_array($r['status'], ['active', 'sold'], true) && !$own && !($me && $me['is_admin']))) { not_found(); return; }
+    $ph = photos_of('l', (int)$r['id']);
+    $seller = $r['shop_name'] !== '' ? $r['shop_name'] : $r['uname'];
     ob_start(); ?>
-<article class="card">
-<?php if ($r['status'] === 'sold'): ?><span class="badge sand"><?= e(t('st_sold')) ?></span><?php endif; ?>
-<?php if ($r['status'] === 'pending'): ?><span class="badge sand"><?= e(t('st_pending')) ?></span><?php endif; ?>
-<h1><?= e($r['title']) ?></h1>
-<div class="price big"><?= price_text($r) ?></div>
-<div class="muted small"><?= e(category_name($r['category'])) ?><?= $r['wilayat'] ? ' · ' . e(wilayat_name($r['wilayat'])) : '' ?> · <?= e(ago((int)$r['created_at'])) ?></div>
-<?= gallery('l', (int)$r['id']) ?>
-<?= nl2p($r['description']) ?>
+<div class="lhero"><?php if ($ph): ?><a href="<?= e(photo_url($ph[0]['path'])) ?>" target="_blank" rel="noopener" style="display:contents"><img src="<?= e(photo_url($ph[0]['path'])) ?>" alt=""></a><?php else: ?><?= listing_art($r) ?: icon('image') ?><?php endif; ?></div>
+<?php if (count($ph) > 1): ?><div class="gallery"><?php foreach (array_slice($ph, 1) as $p): ?><a href="<?= e(photo_url($p['path'])) ?>" target="_blank" rel="noopener"><img src="<?= e(photo_url($p['path'])) ?>" alt="" loading="lazy"></a><?php endforeach; ?></div><?php endif; ?>
+<div class="stack" style="margin-top:18px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<?php if ($r['status'] === 'sold'): ?><span class="badge sand" style="align-self:flex-start"><?= e(t('st_sold')) ?></span><?php endif; ?>
+<?php if ($r['status'] === 'pending'): ?><span class="badge sand" style="align-self:flex-start"><?= e(t('st_pending')) ?></span><?php endif; ?>
+<h1 style="margin:0;font-size:20px;line-height:1.6"><?= e($r['title']) ?></h1>
+<span class="price" style="font-size:22px"><?= price_text($r) ?></span>
+<span class="muted small"><?= e(category_name($r['category'])) ?><?= $r['wilayat'] ? ' · ' . e(wilayat_name($r['wilayat'])) : '' ?><?php if ($r['pickup']): ?> · <?= e(implode('، ', array_map(fn($k) => pickups()[$k][lang() === 'ar' ? 0 : 1] ?? '', explode(',', $r['pickup'])))) ?><?php endif; ?> · <?= e(ago((int)$r['created_at'])) ?></span>
+</div>
+<div class="prose" style="font-size:15px"><?= nl2p($r['description']) ?></div>
 <?php if ($r['category'] === 'chem'): ?><div class="notice"><strong><?= e(t('f_ministry_reg')) ?>:</strong> <span dir="ltr"><?= e($r['ministry_reg']) ?></span><br><?= e(t('chem_label_note')) ?></div><?php endif; ?>
-<?php if ($r['pickup']): ?><p class="small"><?= e(t('f_pickup')) ?>: <?= e(implode('، ', array_map(fn($k) => pickups()[$k][lang() === 'ar' ? 0 : 1] ?? '', explode(',', $r['pickup'])))) ?></p><?php endif; ?>
-<div class="seller"><strong><?= e($r['shop_name'] !== '' ? $r['shop_name'] : $r['uname']) ?></strong><?= user_badge($r) ?>
-<?php if ($me && $own): ?><p class="muted"><a href="<?= e(url('/my-listings')) ?>"><?= e(L('إدارة إعلاني', 'Manage my listing')) ?></a></p>
+<div class="sellerbox"><span class="av"><?= e(initial($seller)) ?></span><span style="flex:1;display:flex;flex-direction:column;gap:4px"><b><?= e($seller) ?></b><?php if (!empty($r['seller_verified'])): ?><span class="vline"><?= icon('shield') ?><?= e(L('بائع موثّق', 'Verified seller')) ?></span><?php elseif ($r['expert_level'] !== ''): ?><span class="vline"><?= icon('shield') ?><?= e(expert_level_name($r['expert_level'])) ?></span><?php endif; ?></span></div>
+<p class="muted small" style="margin:0"><?= e(t('market_notice')) ?> <?= report_link('l', (int)$r['id']) ?></p>
+</div>
+<div class="actionbar">
+<?php if ($me && $own): ?><a class="btn" href="<?= e(url('/my-listings')) ?>"><?= e(L('إدارة إعلاني', 'Manage my listing')) ?></a>
 <?php elseif ($me && $r['status'] === 'active'): ?>
   <?php if (qs('tap') === '1'): q('INSERT INTO taps (listing_id,user_id,kind,created_at) VALUES (?,?,?,?)', [$r['id'], $me['id'], 'phone', now()]); endif; ?>
-  <?php if (qs('tap') !== '1'): ?><p><a class="btn" href="<?= e(url('/market/' . $r['id'] . '?tap=1')) ?>"><?= e(L('اعرض رقم البائع', 'Show seller\'s number')) ?></a>
-  <?php if ($r['category'] !== 'chem'): ?><a class="btn ghost" href="<?= e(url('/orders/new/' . $r['id'])) ?>"><?= e(L('اطلب عبر بيدار', 'Order through Bidar')) ?></a><?php endif; ?></p><?php else: ?>
-  <p><a class="btn" href="<?= e('https://wa.me/' . $r['phone'] . '?text=' . rawurlencode(sprintf(t('wa_text'), $r['title'], (string)cfg('base_url', '') . url('/market/' . $r['id'])))) ?>" target="_blank" rel="noopener">WhatsApp</a>
-  <a class="btn ghost" href="tel:+<?= e($r['phone']) ?>" dir="ltr">+<?= e($r['phone']) ?></a></p><?php endif; ?>
-<?php elseif ($me): ?><p class="muted"><?= e(t('st_sold')) ?></p>
-<?php else: ?><p><a class="btn" href="<?= e(url('/login')) ?>"><?= e(t('login_to_contact')) ?></a></p><?php endif; ?></div>
-<div class="notice"><?= e(t('market_notice')) ?></div>
-<div class="actions"><?= report_link('l', (int)$r['id']) ?></div>
-</article>
-<?php page($r['title'], ob_get_clean(), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['description']) ?? '', 150)]);
+  <?php if (qs('tap') !== '1'): ?><a class="btn" href="<?= e(url('/market/' . $r['id'] . '?tap=1')) ?>"><?= icon('chat') ?><?= e(L('اعرض رقم البائع', 'Show seller\'s number')) ?></a>
+  <?php if ($r['category'] !== 'chem'): ?><a class="btn ghost" href="<?= e(url('/orders/new/' . $r['id'])) ?>"><?= e(L('اطلب عبر بيدار', 'Order through Bidar')) ?></a><?php endif; ?>
+  <?php else: ?><a class="btn" href="<?= e('https://wa.me/' . $r['phone'] . '?text=' . rawurlencode(sprintf(t('wa_text'), $r['title'], (string)cfg('base_url', '') . url('/market/' . $r['id'])))) ?>" target="_blank" rel="noopener"><?= icon('chat') ?><?= e(L('مراسلة البائع عبر واتساب', 'Message the seller on WhatsApp')) ?></a>
+  <a class="btn ghost sq" href="tel:+<?= e($r['phone']) ?>" aria-label="<?= e(L('اتصال بالبائع', 'Call the seller')) ?> +<?= e($r['phone']) ?>" title="+<?= e($r['phone']) ?>"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a><?php endif; ?>
+<?php elseif ($me): ?><span class="muted"><?= e(t('st_sold')) ?></span>
+<?php else: ?><a class="btn" href="<?= e(url('/login')) ?>"><?= e(t('login_to_contact')) ?></a><?php endif; ?>
+</div>
+<?php page($r['title'], ob_get_clean(), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['description']) ?? '', 150), 'head' => ['title' => L('الإعلان', 'Listing'), 'back' => '/market']]);
 }

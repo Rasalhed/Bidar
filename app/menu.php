@@ -108,15 +108,26 @@ function site_nav(string $path): string
     return $h . '</nav>';
 }
 
-/** Phone bottom bar: Home · Community · camera · Marketplace · My account. */
+/** Phone bottom bar, as in the prototype: Home · Community · camera (Heal your plant) · Marketplace · My account. */
 function bottom_nav(string $path): string
 {
     $u = current_user();
-    $items = [['/', 'home', 'nav_home'], ['/questions', 'community', 'm_community'], ['/heal', 'cam', 'm_heal'], ['/market', 'market', 'm_market'], [$u ? '/account' : '/login', 'account', 'nav_account']];
-    $h = '<nav class="bottom" aria-label="Quick">';
-    foreach ($items as [$href, $ic, $key]) {
-        $on = $href === '/' ? $path === '/' : str_starts_with($path, $href);
-        $h .= '<a href="' . e(url($href)) . '" class="' . ($ic === 'cam' ? 'camb ' : '') . ($on ? 'on' : '') . '">' . icon($ic) . '<span>' . e(t($key)) . '</span></a>';
+    $items = [
+        ['/', 'home', 'nav_home', ['/']],
+        ['/groups', 'community', 'm_community', ['/groups', '/questions', '/experts', '/ask', '/growers', '/events', '/expert']],
+        ['/heal', 'cam', 'm_heal', ['/heal']],
+        ['/market', 'market', 'm_market', ['/market', '/sell', '/shops', '/orders']],
+        [$u ? '/account' : '/login', 'account', 'nav_account', ['/account', '/login', '/signup', '/notifications', '/my-', '/quotes']],
+    ];
+    $h = '<nav class="bottom" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
+    foreach ($items as [$href, $ic, $key, $pre]) {
+        $on = false;
+        foreach ($pre as $p) if ($p === '/' ? $path === '/' : str_starts_with($path, $p)) $on = true;
+        if ($ic === 'cam') {
+            $h .= '<a href="' . e(url($href)) . '" class="camb' . ($on ? ' on' : '') . '" aria-label="' . e(L('عالج نبتتك', 'Heal your plant')) . '"><span>' . icon('cam') . '</span>' . e(t($key)) . '</a>';
+        } else {
+            $h .= '<a href="' . e(url($href)) . '"' . ($on ? ' class="on" aria-current="page"' : '') . '>' . icon($ic) . '<span>' . e(t($key)) . '</span></a>';
+        }
     }
     return $h . '</nav>';
 }

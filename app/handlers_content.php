@@ -62,56 +62,54 @@ foreach ($tasks as [$type,$task]): ?>
 
 function h_home(): void {
     $user = current_user();
-    $mine = $user ? array_column(all('SELECT crop FROM my_crops WHERE user_id = ?',[$user['id']]),'crop') : [];
-    $mine = array_values(array_intersect($mine,array_keys(page_crops())));
-    $featured = $mine ?: ['date','lemon','mango','grape','pomegranate','banana'];
-    $questions = all("SELECT * FROM questions WHERE status='visible' AND group_id=0 ORDER BY last_activity DESC LIMIT 4");
-    $items = all("SELECT * FROM listings WHERE status='active' ORDER BY id DESC LIMIT 4");
-    $tip = setting('tip_'.lang(),'');
-    $tag = setting('tagline_'.lang(),'');
-    $prompt = L('ابحث عن محصول أو آفة أو سؤال…','Search crops, pests or questions…');
+    $mine = $user ? array_column(all('SELECT crop FROM my_crops WHERE user_id = ?', [$user['id']]), 'crop') : [];
+    $mine = array_values(array_intersect($mine, array_keys(page_crops())));
+    $featured = $mine ?: ['date', 'lemon', 'mango', 'grape', 'sidr', 'bee'];
+    $wil = (string)($user['wilayat'] ?? '');
+    $alerts = alerts_for($wil, 3);
+    if ($user) $alerts = array_values(array_filter($alerts, fn($a) => pref((int)$user['id'], 'mute_all') !== '1' && pref((int)$user['id'], 'n_' . $a['kind'], '1') !== '0'));
+    $answers = all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 AND answers_count > 0 ORDER BY last_activity DESC LIMIT 3");
+    if (!$answers) $answers = all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 ORDER BY last_activity DESC LIMIT 3");
+    $tip = setting('tip_' . lang(), '');
+    $month = (int)date('n');
+    $tipCrop = $featured[0];
+    $task = tasks_for($tipCrop, $month)[0] ?? null;
+    $hour = (int)date('G');
+    $prompt = L('ابحث عن محصول أو آفة أو سؤال…', 'Search crops, pests or questions…');
     ob_start(); ?>
-<section class="oasis">
-<div class="intro">
-<span class="eyebrow"><?= icon('leaf') ?><?= e(L('مجتمع الزراعة في عُمان','Oman’s growing community')) ?></span>
-<h1><?= e($tag ?: L('ماذا تزرع اليوم؟','What are you growing?')) ?></h1>
-<p><?= e(L('اكتشف طرق العناية بمحاصيلك وتبادل الخبرات مع مزارعي عُمان.','Find local advice for your crops and learn from growers across Oman.')) ?></p>
-<form class="finder" method="get" role="search" action="<?= e(url('/search')) ?>">
-<?= icon('search') ?><input type="search" maxlength="80" minlength="2" required name="s" aria-label="<?= e($prompt) ?>" placeholder="<?= e($prompt) ?>" list="suggestions">
-<datalist id="suggestions"><?php foreach (page_crops() as $slug=>$c): ?><option value="<?= e(crop_name($slug)) ?>"></option><?php endforeach; ?></datalist>
-<button><?= e(t('search')) ?></button></form>
-<div class="suggest"><span><?= e(L('جرّب','Try')) ?></span><?php foreach ([L('سوسة النخيل','Palm weevil'),L('ري الليمون','Watering lime'),L('المانجو','Mango')] as $term): ?><a href="<?= e(url('/search?s='.rawurlencode($term))) ?>"><?= e($term) ?></a><?php endforeach; ?></div>
+<div class="stack">
+<?php if ($user): ?>
+<div><h1 class="greet"><?= e(sprintf($hour < 12 ? L('صباح الخير، %s', 'Good morning, %s') : L('مساء الخير، %s', 'Good evening, %s'), first_name((string)$user['name']))) ?></h1></div>
+<?php else: ?>
+<div><h1 class="greet"><?= e(L('أهلاً بك في بيدار', 'Welcome to Bidar')) ?></h1><p><?= e(setting('tagline_' . lang(), '') ?: L('منصة المزارعين ومحبي الزراعة في عُمان', 'The platform for Oman’s farmers and gardening lovers')) ?></p></div>
+<?php endif; ?>
+<?php foreach (array_slice($alerts, 0, 1) as $a): ?>
+<a class="alertcard" href="<?= e(url('/alerts')) ?>"><span class="k"><?= icon('megaphone') ?><?= e(($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) . ($a['wilayat'] !== '' ? ' · ' . wilayat_name($a['wilayat']) : '')) ?></span><strong><?= e(pick($a, 'title')) ?></strong><?php if (pick($a, 'body') !== ''): ?><span class="b"><?= e(clip(pick($a, 'body'), 160)) ?></span><?php endif; ?></a>
+<?php endforeach; ?>
+<section>
+<?= $mine ? sh(L('محاصيلي', 'My crops'), '/my-crops', L('تعديل', 'Edit')) : sh(L('محاصيل شائعة', 'Popular crops'), '/crops', L('كل المحاصيل', 'All crops')) ?>
+<div class="mycrops">
+<?php foreach (array_slice($featured, 0, 6) as $slug): ?><a href="<?= e(url('/crops/' . $slug)) ?>"><span><?= botanical($slug) ?></span><?= e(crop_name($slug)) ?></a><?php endforeach; ?>
+<a class="add" href="<?= e(url($user ? '/my-crops' : '/crops')) ?>" aria-label="<?= e(L('إضافة محصول', 'Add a crop')) ?>"><span><?= icon('plus') ?></span><?= e(L('إضافة', 'Add')) ?></a>
 </div></section>
-<?php home_tools(); ?>
-<?php if ($tip !== ''): ?><p class="notice"><?= e($tip) ?></p><?php endif; ?>
-<section class="shelf">
-<?php garden_heading($mine ? L('محاصيلي','My crops') : L('استكشف المحاصيل','Explore crops'),'/crops',L('كل المحاصيل','All crops')); ?>
-<?php crop_tiles(array_slice($featured,0,6)); ?>
-<?php if ($mine): ?><a href="<?= e(url('/my-crops')) ?>"><?= e(L('إدارة محاصيلي','Manage my crops')) ?></a><?php endif; ?>
-</section>
-<div class="field-grid">
-<?php care_preview(qs('plan',$featured[0])); ?>
-<section class="field-notes">
-<?php garden_heading(L('مكتبة الأمراض والآفات','Pest & disease library'),'/library');
-foreach (all("SELECT slug,crop,name_ar,name_en FROM library WHERE published=1 ORDER BY id LIMIT 3") as $row): ?>
-<a class="library-row" href="<?= e(url('/library/'.$row['slug'])) ?>"><?= botanical($row['crop']) ?><span><?= e(pick($row,'name')) ?><small><?= e(crop_name($row['crop'])) ?></small></span><?= icon('forward') ?></a>
-<?php endforeach; ?>
-</section></div>
-<?php if ($questions): ?><section><?php garden_heading(t('latest_questions'),'/questions') ?><div class="grid2"><?php foreach ($questions as $r) echo question_card($r); ?></div></section><?php endif; ?>
-<?php if ($items): ?><section><?php garden_heading(t('latest_listings'),'/market') ?><div class="lgrid"><?php foreach ($items as $r) echo listing_card($r); ?></div></section><?php endif; ?>
-<div class="field-grid invitations">
-<?php foreach ([
- ['people','/groups',L('مجموعات المزارعين','Grower groups'),L('تعرّف على مزارعين يزرعون محاصيلك أو يعيشون في ولايتك.','Meet people who grow the same crops or farm in your wilayat.'),L('استكشف المجموعات','Explore groups')],
- ['produce','/market',L('سوق بيدار','Bidar market'),L('اعرض شتلاتك أو إنتاج مزرعتك مجاناً وتواصل مباشرة مع المشترين.','List seedlings and farm produce for free and connect directly with buyers.'),L('تصفّح السوق','Browse market')]
-] as [$art,$href,$heading,$desc,$link]): ?>
-<a href="<?= e(url($href)) ?>"><div><h2><?= e($heading) ?></h2><p><?= e($desc) ?></p><strong><?= e($link) ?><?= icon('forward') ?></strong></div><?= botanical($art) ?></a>
-<?php endforeach; ?>
+<a class="healcard" href="<?= e(url('/heal')) ?>"><div class="row"><div><strong><?= e(L('عالج نبتتك', 'Heal your plant')) ?></strong><small><?= e(L('صوّر الورقة أو الثمرة المصابة واحصل على التشخيص وطرق العلاج', 'Photograph the affected leaf or fruit and get a diagnosis and treatment options')) ?></small></div><span class="cam"><?= icon('cam') ?></span></div>
+<div class="steps"><span><?= e(L('١ صوّر', '1 Snap')) ?></span><?= icon('chev') ?><span><?= e(L('٢ شخّص', '2 Diagnose')) ?></span><?= icon('chev') ?><span><?= e(L('٣ عالج', '3 Treat')) ?></span></div></a>
+<div class="tiles2">
+<a href="<?= e(url('/library')) ?>"><span class="ico t"><?= icon('book') ?></span><?= e(L('الأدلة ومكتبة الآفات', 'Guides and pest library')) ?></a>
+<a href="<?= e(url('/questions')) ?>"><span class="ico"><?= icon('q') ?></span><?= e(L('اسأل المجتمع والخبراء', 'Ask the community and experts')) ?></a>
 </div>
-<?php $guides=all('SELECT slug,title_ar,title_en FROM guides WHERE published=1 ORDER BY id DESC LIMIT 4');
-if ($guides): garden_heading(t('nav_guides'),'/guides'); ?><ul class="card rows"><?php foreach($guides as $g): ?><li><a href="<?= e(url('/guides/'.$g['slug'])) ?>"><?= e(guide_title($g)) ?></a></li><?php endforeach; ?></ul><?php endif;
-$experts=all("SELECT id,name,expert_title FROM users WHERE banned=0 AND expert_level<>'' ORDER BY id LIMIT 4");
-if ($experts): garden_heading(t('nav_experts'),'/experts'); ?><div class="grid2"><?php foreach($experts as $x): ?><a class="qcard" href="<?= e(url('/expert/'.$x['id'])) ?>"><?= icon('user') ?><?= e($x['name'].' · '.$x['expert_title']) ?></a><?php endforeach; ?></div><?php endif;
-page(t('site_name'),ob_get_clean());
+<?php if ($task): ?>
+<a class="tipcard" href="<?= e(url('/care?crop=' . $tipCrop)) ?>"><span class="ico"><?= icon('palm') ?></span><span><small><?= e(sprintf(L('%s هذا الشهر', 'Your %s this month'), crop_name($tipCrop))) ?></small><strong><?= e($task[1]) ?></strong></span></a>
+<?php endif; ?>
+<?php if ($tip !== ''): ?><p class="notice"><?= e($tip) ?></p><?php endif; ?>
+<form class="sbox" method="get" role="search" action="<?= e(url('/search')) ?>"><?= icon('search') ?><input type="search" name="s" minlength="2" maxlength="80" required placeholder="<?= e($prompt) ?>" aria-label="<?= e($prompt) ?>"><button type="submit"><?= e(t('search')) ?></button></form>
+<?php if ($answers): ?><section><?= sh(L('أحدث الإجابات', 'Latest answers'), '/questions') ?><?php foreach ($answers as $r) echo q_row($r); ?></section><?php endif; ?>
+<?php if (!$user): ?>
+<div class="joincard"><h2><?= e(L('انضم مجاناً', 'Join for free')) ?></h2><p><?= e(L('اسأل الخبراء، تابع محاصيلك، وانشر إعلاناتك مجاناً. أنت من يقرر مشاركة معلوماتك.', 'Ask experts, follow your crops and post free listings. Nothing about you is shared unless you choose to share it.')) ?></p>
+<a class="btn block" href="<?= e(url('/signup')) ?>"><?= e(L('إنشاء حساب', 'Create an account')) ?></a><a class="small" href="<?= e(url('/login')) ?>"><?= e(L('لديك حساب؟ سجّل الدخول', 'Already a member? Log in')) ?></a></div>
+<?php endif; ?>
+</div>
+<?php page(t('site_name'), ob_get_clean(), ['head' => ['home' => true]]);
 }
 
 function guide_title(array $g): string { $a = lang() === 'ar' ? 'title_ar' : 'title_en'; $b = lang() === 'ar' ? 'title_en' : 'title_ar'; return $g[$a] !== '' ? $g[$a] : $g[$b]; }
@@ -125,13 +123,16 @@ function h_guides(): void
     if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(title_ar LIKE ? ESCAPE '!' OR title_en LIKE ? ESCAPE '!')"; $args[] = $like; $args[] = $like; }
     $rows = all('SELECT * FROM guides WHERE ' . implode(' AND ', $where) . ' ORDER BY id DESC LIMIT 100', $args);
     ob_start(); ?>
-<h1><?= e(t('nav_guides')) ?></h1>
-<form class="filters" method="get"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>"><input type="hidden" name="topic" value="<?= e($topic) ?>"><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
-<div class="chips tabs"><a class="chipopt <?= $topic === '' ? 'on' : '' ?>" href="<?= e(url('/guides')) ?>"><span><?= e(t('all')) ?></span></a>
-<?php foreach (guide_topics() as $k => $n): ?><a class="chipopt <?= $topic === $k ? 'on' : '' ?>" href="<?= e(url('/guides?topic=' . $k)) ?>"><span><?= e($n[lang() === 'ar' ? 0 : 1]) ?></span></a><?php endforeach; ?></div>
-<?php if (!$rows): ?><div class="card center"><p><?= e(t('guides_soon')) ?></p></div><?php endif; ?>
-<ul class="rows card"><?php foreach ($rows as $g): ?><li><a href="<?= e(url('/guides/' . $g['slug'])) ?>"><?= e(guide_title($g)) ?></a> <span class="badge sand"><?= e(topic_name($g['topic'])) ?></span></li><?php endforeach; ?></ul>
-<p class="notice"><?= e(t('guides_note')) ?></p>
+<div class="stack">
+<h1 class="deskonly"><?= e(t('nav_guides')) ?></h1>
+<form class="sbox" method="get"><?= icon('search') ?><input name="s" value="<?= e($s) ?>" placeholder="<?= e(L('ابحث في الأدلة', 'Search guides')) ?>" aria-label="<?= e(t('search')) ?>"><input type="hidden" name="topic" value="<?= e($topic) ?>"><button type="submit"><?= e(t('search')) ?></button></form>
+<nav class="pills green" aria-label="<?= e(L('المواضيع', 'Topics')) ?>"><a class="<?= $topic === '' ? 'on' : '' ?>" href="<?= e(url('/guides')) ?>"><?= e(t('all')) ?></a>
+<?php foreach (guide_topics() as $k => $n): ?><a class="<?= $topic === $k ? 'on' : '' ?>" href="<?= e(url('/guides?topic=' . $k)) ?>"><?= e($n[lang() === 'ar' ? 0 : 1]) ?></a><?php endforeach; ?></nav>
+<?php if (!$rows): ?><div class="card center"><p><?= e(t('guides_soon')) ?></p></div><?php else: ?>
+<div class="lc"><?php foreach ($rows as $g): ?><a href="<?= e(url('/guides/' . $g['slug'])) ?>"><span class="ico t"><?= icon('book') ?></span><span class="grow"><b><?= e(guide_title($g)) ?></b><span class="sub"><?= e(topic_name($g['topic'])) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div><?php endif; ?>
+<a class="tipcard" href="<?= e(url('/library')) ?>"><span class="ico t"><?= icon('leaf') ?></span><span><small><?= e(L('دليلك', 'Daleeluk')) ?></small><strong><?= e(L('مكتبة الأمراض والآفات', 'Disease & pest library')) ?></strong></span></a>
+<p class="muted small"><?= e(t('guides_note')) ?></p>
+</div>
 <?php page(t('nav_guides'), ob_get_clean());
 }
 
@@ -149,13 +150,18 @@ function h_guide(string $slug): void
 
 function h_experts(): void
 {
-    $rows = all("SELECT id,name,expert_level,expert_title,expert_specialties FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY (expert_level = 'certified') DESC, id");
+    $rows = all("SELECT id,name,expert_level,expert_title,expert_specialties,wilayat FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY (expert_level = 'certified') DESC, id");
     ob_start(); ?>
-<h1><?= e(t('nav_experts')) ?></h1><p class="muted"><?= e(t('experts_note')) ?></p>
-<?php if (!$rows): ?><div class="card center"><p><?= e(t('experts_soon')) ?></p></div><?php endif; ?>
-<div class="list"><?php foreach ($rows as $x): ?><a class="qcard" href="<?= e(url('/expert/' . $x['id'])) ?>"><div><strong><?= e($x['name']) ?></strong> <span class="badge ok"><?= e(expert_level_name($x['expert_level'])) ?></span>
-<div class="muted small"><?= e($x['expert_title']) ?></div><div class="small"><?= e($x['expert_specialties']) ?></div></div></a><?php endforeach; ?></div>
-<?php page(t('nav_experts'), ob_get_clean());
+<div class="stack">
+<?= community_top('experts') ?>
+<?php if (!$rows): ?><div class="card center"><p><?= e(t('experts_soon')) ?></p></div><?php else: ?>
+<div class="lc"><?php foreach ($rows as $i => $x): ?><a href="<?= e(url('/expert/' . $x['id'])) ?>"><span class="av <?= $i % 2 ? 't' : 'g' ?>"><?= e(initial((string)$x['name'])) ?></span><span class="grow"><b><?= e($x['name']) ?></b><span class="sub"><span class="badge ok"><?= e(expert_level_name($x['expert_level'])) ?></span><?= $x['expert_title'] ? ' ' . e($x['expert_title']) : '' ?></span><?php if ($x['expert_specialties']): ?><span class="sub"><?= e($x['expert_specialties']) ?></span><?php endif; ?></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div>
+<?php endif; ?>
+<p class="muted small"><?= e(t('experts_note')) ?></p>
+<a class="center-link" href="<?= e(url('/growers')) ?>"><?= e(L('مزارعون متمرسون', 'Experienced growers')) ?></a>
+</div>
+<?= fab_ask() ?>
+<?php page(t('nav_experts'), ob_get_clean(), ['head' => community_head()]);
 }
 
 function h_expert(int $id): void
@@ -165,16 +171,23 @@ function h_expert(int $id): void
     $n = (int)val('SELECT COUNT(*) FROM answers WHERE user_id = ? AND status = \'visible\'', [$id]);
     $ans = all("SELECT a.id, a.question_id, a.body, q.title FROM answers a JOIN questions q ON q.id = a.question_id WHERE a.user_id = ? AND a.status = 'visible' AND q.status = 'visible' ORDER BY a.id DESC LIMIT 5", [$id]);
     $gs = all('SELECT slug,title_ar,title_en FROM guides WHERE author_id = ? AND published = 1 ORDER BY id DESC LIMIT 10', [$id]);
+    $best = (int)val("SELECT COUNT(*) FROM questions q JOIN answers a ON a.id = q.best_answer WHERE a.user_id = ?", [$id]);
+    $tags = array_values(array_filter(array_map('trim', preg_split('/[,،]/u', (string)$x['expert_specialties']) ?: [])));
     ob_start(); ?>
-<article class="card"><h1><?= e($x['name']) ?> <span class="badge ok"><?= e(expert_level_name($x['expert_level'])) ?></span></h1>
-<p class="muted"><?= e($x['expert_title']) ?></p>
-<?php if ($x['expert_specialties']): ?><p><strong><?= e(t('f_specialties')) ?>:</strong> <?= e($x['expert_specialties']) ?></p><?php endif; ?>
-<?php if (trim((string)$x['expert_bio']) !== ''): ?><?= nl2p((string)$x['expert_bio']) ?><?php endif; ?>
-<p class="small muted"><?= e(sprintf(t('answers_given'), $n)) ?> · <?= e(t('member_since')) ?> <?= e(fmt_date((int)$x['created_at'])) ?></p>
-<a class="btn" href="<?= e(url('/ask')) ?>"><?= e(t('ask_new')) ?></a> <a class="btn ghost" href="<?= e(url('/growers/' . $x['id'] . '/request')) ?>"><?= e(L('اطلب مساعدة فردية', 'Request one-to-one help')) ?></a></article>
-<?php if ($ans): ?><div class="card"><h2><?= e(t('recent_answers')) ?></h2><ul class="rows"><?php foreach ($ans as $a): ?><li><a href="<?= e(url('/questions/' . $a['question_id'] . '#a' . $a['id'])) ?>"><?= e($a['title']) ?></a></li><?php endforeach; ?></ul></div><?php endif; ?>
-<?php if ($gs): ?><div class="card"><h2><?= e(t('nav_guides')) ?></h2><ul class="rows"><?php foreach ($gs as $g): ?><li><a href="<?= e(url('/guides/' . $g['slug'])) ?>"><?= e(guide_title($g)) ?></a></li><?php endforeach; ?></ul></div><?php endif; ?>
-<?php page($x['name'], ob_get_clean());
+<div class="stack">
+<section class="xhero"><span class="av g xl"><?= e(initial((string)$x['name'])) ?></span><h1><?= e($x['name']) ?></h1>
+<span class="lvl"><?= icon('shield') ?><?= e(expert_level_name($x['expert_level'])) ?></span>
+<?php if ($x['expert_title']): ?><span class="muted small"><?= e($x['expert_title']) ?></span><?php endif; ?>
+<?php if ($tags): ?><div class="tags"><?php foreach (array_slice($tags, 0, 5) as $tg): ?><span><?= e($tg) ?></span><?php endforeach; ?></div><?php endif; ?></section>
+<div class="stats"><div><b><?= $n ?></b><small><?= e(L('إجابة', 'Answers')) ?></small></div><div><b><?= $best ?></b><small><?= e(L('أفضل إجابة', 'Best answers')) ?></small></div><div><b><?= count($gs) ?></b><small><?= e(t('nav_guides')) ?></small></div></div>
+<?php if (trim((string)$x['expert_bio']) !== ''): ?><section><h2 style="margin:0;font-size:16px"><?= e(L('نبذة', 'About')) ?></h2><div class="prose" style="font-size:14px"><?= nl2p((string)$x['expert_bio']) ?></div></section><?php endif; ?>
+<div class="lc"><div><span class="grow muted"><?= e(L('عضو منذ', 'Member since')) ?></span><b><?= e(fmt_date((int)$x['created_at'])) ?></b></div><div><span class="grow muted"><?= e(L('التوثيق', 'Verification')) ?></span><b><?= e(L('راجع فريق بيدار مؤهلاته', 'Credentials checked by the Bidar team')) ?></b></div></div>
+<?php if ($ans): ?><section><h2 style="margin:0;font-size:16px"><?= e(L('من إجاباته', 'From their answers')) ?></h2><?php foreach ($ans as $a): ?><a class="qrow" href="<?= e(url('/questions/' . $a['question_id'] . '#a' . $a['id'])) ?>"><strong><?= e($a['title']) ?></strong><span class="meta"><?= e(clip((string)$a['body'], 90)) ?></span></a><?php endforeach; ?></section><?php endif; ?>
+<?php if ($gs): ?><section><h2 style="margin:0;font-size:16px"><?= e(L('من أدلته', 'From their guides')) ?></h2><div class="lc"><?php foreach ($gs as $g): ?><a href="<?= e(url('/guides/' . $g['slug'])) ?>"><span class="ico"><?= icon('book') ?></span><span class="grow"><?= e(guide_title($g)) ?></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div></section><?php endif; ?>
+<a class="btn block" href="<?= e(url('/ask')) ?>"><?= icon('q') ?><?= e(sprintf(L('اسأل %s', 'Ask %s'), first_name((string)$x['name']))) ?></a>
+<a class="btn ghost block" href="<?= e(url('/growers/' . $x['id'] . '/request')) ?>"><?= e(L('اطلب مساعدة فردية', 'Request one-to-one help')) ?></a>
+</div>
+<?php page($x['name'], ob_get_clean(), ['head' => ['title' => L('ملف الخبير', 'Expert profile'), 'back' => '/experts']]);
 }
 
 function h_static(string $which): void

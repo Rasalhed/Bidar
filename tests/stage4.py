@@ -47,16 +47,16 @@ for p in ['/sitemap.xml', '/menu', '/crops', '/library']:
 s, h, _ = req(client(), '/sitemap.xml'); check('sitemap has crops and library', '/crops/date' in h and '/library/red-palm-weevil' in h)
 # Public orchard and cross-language discovery
 guest = client()
-for path, fragment in [('/', 'dir="rtl"'), ('/?plan=mango', 'value="mango" selected'),
+for path, fragment in [('/', 'dir="rtl"'), ('/', 'class="healcard"'),
                        ('/crops', '/crops/sidr'), ('/crops/fig', 'id="save-current"'),
                        ('/heal', 'action="/library"'), ('/search?s=mango', '/crops/mango'),
                        ('/questions?waiting=1','name="waiting" value="1" checked'),
-                       ('/groups?crop=mango','value="mango" selected'),
+                       ('/groups?crop=mango','class="seg"'),
                        ('/market?verified=1&sort=low','name="verified" value="1" checked'),
                        ('/market?sort=high','value="high" selected')]:
     s, h, _ = req(guest,path)
     check('visitor ' + path, s == 200 and fragment in h, s)
 req(guest,'/lang/en')
 s,h,_ = req(guest,'/')
-check('English home and planner', s == 200 and 'dir="ltr"' in h and 'id="plan-crop"' in h)
+check('English home', s == 200 and 'dir="ltr"' in h and 'Heal your plant' in h and 'class="healcard"' in h)
 done()

@@ -45,19 +45,27 @@ function h_questions(): void
     $W = implode(' AND ', $where);
     $total = (int)val("SELECT COUNT(*) FROM questions WHERE $W", $args);
     $rows = all("SELECT * FROM questions WHERE $W ORDER BY last_activity DESC LIMIT $per OFFSET " . (($pg - 1) * $per), $args);
+    $filtered = $s || $crop || $w || $tag || $waiting;
     ob_start(); ?>
-<div class="head"><h1><?= e(t('nav_questions')) ?></h1><a class="btn" href="<?= e(url('/ask')) ?>"><?= e(t('ask_new')) ?></a></div>
-<form class="filters" method="get"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>">
-<select name="crop"><option value=""><?= e(t('all_crops')) ?></option><?= opts(crops(), $crop) ?></select>
-<select name="tag"><option value=""><?= e(L('كل المواضيع', 'All topics')) ?></option><?= opts(q_tags(), $tag) ?></select>
-<select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select>
-<label class="filter-check"><input type="checkbox" name="waiting" value="1" <?= $waiting ? 'checked' : '' ?>><?= e(L('بانتظار إجابة','Unanswered')) ?></label><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
-<?php if (!$rows): ?><div class="empty"><div><h2><?= e(t('no_questions')) ?></h2>
-<?php if ($s || $crop || $w || $tag || $waiting): ?><a class="btn ghost" href="<?= e(url('/questions')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
-<?php else: ?><p><?= e(L('اذكر نوع النبتة وولايتك وما تغيّر في الأوراق أو الثمار.','Tell growers your crop, wilayat and what changed in the leaves or fruit.')) ?></p><a href="<?= e(url('/groups')) ?>"><?= e(L('تصفّح المجموعات','Explore grower groups')) ?></a><?php endif; ?></div><?= botanical('people') ?></div><?php endif; ?>
-<div class="list"><?php foreach ($rows as $r) echo question_card($r); ?></div>
+<div class="stack">
+<?= community_top('questions') ?>
+<form class="sbox" method="get"><?= icon('search') ?><input type="search" name="s" value="<?= e($s) ?>" placeholder="<?= e(L('ابحث في الأسئلة', 'Search questions')) ?>" aria-label="<?= e(t('search')) ?>"><?php foreach (['crop' => $crop, 'tag' => $tag, 'w' => $w] as $k => $vv) if ($vv !== '') echo '<input type="hidden" name="' . $k . '" value="' . e($vv) . '">'; ?><button type="submit"><?= e(t('search')) ?></button></form>
+<nav class="pills green" aria-label="<?= e(t('f_crop')) ?>"><a href="<?= e(url('/questions')) ?>" class="<?= !$filtered ? 'on' : '' ?>"><?= e(t('all')) ?></a><a href="<?= e(url('/questions?waiting=1')) ?>" class="<?= $waiting ? 'on' : '' ?>"><?= e(L('بانتظار إجابة', 'Unanswered')) ?></a>
+<?php foreach (['date', 'lemon', 'mango', 'grape', 'sidr', 'bee'] as $c): ?><a href="<?= e(url('/questions?crop=' . $c)) ?>" class="<?= $crop === $c ? 'on' : '' ?>"><?= e(crop_name($c)) ?></a><?php endforeach; ?></nav>
+<details class="morefilters"<?= ($tag || $w) ? ' open' : '' ?>><summary><?= e(L('تصفية أدق', 'More filters')) ?></summary>
+<form method="get"><input type="hidden" name="s" value="<?= e($s) ?>">
+<select name="crop" aria-label="<?= e(t('f_crop')) ?>"><option value=""><?= e(t('all_crops')) ?></option><?= opts(crops(), $crop) ?></select>
+<select name="tag" aria-label="<?= e(L('الموضوع', 'Topic')) ?>"><option value=""><?= e(L('كل المواضيع', 'All topics')) ?></option><?= opts(q_tags(), $tag) ?></select>
+<select name="w" aria-label="<?= e(t('f_wilayat')) ?>"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select>
+<label class="filter-check"><input type="checkbox" name="waiting" value="1" <?= $waiting ? 'checked' : '' ?>><?= e(L('بانتظار إجابة','Unanswered')) ?></label><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form></details>
+<?php if (!$rows): ?><div class="card center"><h2><?= e(t('no_questions')) ?></h2>
+<?php if ($filtered): ?><a class="btn ghost" href="<?= e(url('/questions')) ?>"><?= e(L('مسح الفلاتر','Clear filters')) ?></a>
+<?php else: ?><p><?= e(L('اذكر نوع النبتة وولايتك وما تغيّر في الأوراق أو الثمار.','Tell growers your crop, wilayat and what changed in the leaves or fruit.')) ?></p><?php endif; ?></div><?php endif; ?>
+<section><?php foreach ($rows as $r) echo q_row($r); ?></section>
 <?= pager($total, $pg, $per, url('/questions') . '?' . http_build_query(array_filter(['s' => $s, 'crop' => $crop, 'w' => $w, 'tag' => $tag,'waiting'=>$waiting]))) ?>
-<?php page(t('nav_questions'), ob_get_clean());
+</div>
+<?= fab_ask($crop !== '' ? '?crop=' . $crop : '') ?>
+<?php page(t('nav_questions'), ob_get_clean(), ['head' => community_head()]);
 }
 
 function h_ask(): void
@@ -100,7 +108,7 @@ function h_ask(): void
 <label><?= e(L('تقرير مختبر (صورة أو PDF، اختياري)', 'Lab report (photo or PDF, optional)')) ?><input type="file" name="lab" accept="image/jpeg,image/png,application/pdf"></label>
 <label><?= e(t('f_wilayat')) ?><select name="wilayat"><option value=""></option><?= opts(wilayats(), $v['wilayat']) ?></select></label>
 <div class="notice"><?= e(t('no_doses_note')) ?></div>
-<button class="btn" type="submit"><?= e(t('post_question')) ?></button></form></div>
+<button class="btn block" type="submit"><?= e(t('post_question')) ?></button></form></div>
 <?php page(t('ask_new'), ob_get_clean(), ['noindex' => true]);
 }
 
@@ -163,39 +171,43 @@ function h_question(int $id): void
         }
     }
     $ans = all("SELECT a.*, u.name AS uname, u.id AS uid, u.expert_level, u.seller_verified, u.expert_title FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' ORDER BY (a.id = ?) DESC, (u.expert_level <> '') DESC, a.id", [$id, (int)$r['best_answer']]);
+    $following = $me && val('SELECT COUNT(*) FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id]);
     ob_start(); ?>
-<article class="card">
-<h1><?= e($r['title']) ?></h1>
-<div class="muted small"><?= e($r['uname']) ?><?= user_badge($r) ?> · <?= $r['crop'] ? e(crop_name($r['crop'])) . ' · ' : '' ?><?= $r['wilayat'] ? e(wilayat_name($r['wilayat'])) . ' · ' : '' ?><?= e(ago((int)$r['created_at'])) ?></div>
-<?= nl2p($r['body']) ?><?= gallery('q', (int)$r['id']) ?>
-<?php if ($translated !== ''): ?><div class="notice"><strong><?= e(L('الترجمة', 'Translation')) ?>:</strong> <?= nl2p($translated) ?></div><?php endif; ?>
-<?php $following = $me && val('SELECT COUNT(*) FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id]); ?>
-<?php if ($me): ?><form method="post" class="actions"><?= csrf_field() ?>
-<button class="btn ghost small" name="act" value="follow"><?= e($following ? L('إلغاء المتابعة', 'Unfollow') : L('تابع السؤال', 'Follow')) ?></button>
-<?php if ($r['ai_status'] === '' && ai_enabled()): ?><button class="btn ghost small" name="act" value="ai"><?= e(L('اسأل المساعد الذكي', 'Ask the AI helper')) ?></button><?php endif; ?>
-<?php if (ai_enabled()): ?><button class="btn ghost small" name="act" value="translate"><?= e(L('ترجم', 'Translate')) ?></button><?php endif; ?>
-<?= report_link('q', (int)$r['id']) ?></form><?php else: ?><div class="actions"><?= report_link('q', (int)$r['id']) ?></div><?php endif; ?></article>
-<?php if ($r['ai_status'] !== ''): ?><div class="card"><span class="badge <?= $r['ai_status'] === 'confirmed' ? 'ok' : 'sand' ?>"><?= e($r['ai_status'] === 'confirmed' ? L('إجابة آلية أكدها خبير', 'AI answer confirmed by an expert') : L('إجابة آلية - لم يراجعها خبير بعد', 'AI answer - not yet reviewed by an expert')) ?></span>
-<?= nl2p((string)$r['ai_text']) ?><?php if ($me && (is_expert($me) || $me['is_admin']) && $r['ai_status'] === 'ai'): ?><form method="post"><?= csrf_field() ?><button class="btn small" name="act" value="aiconfirm"><?= e(L('أؤكد هذه الإجابة', 'I confirm this answer')) ?></button></form><?php endif; ?></div><?php endif; ?>
-<h2><?= e(sprintf(t('n_answers'), count($ans))) ?></h2>
-<?php foreach ($ans as $a): ?>
-<div class="card answer <?= $a['expert_level'] !== '' ? 'expert' : '' ?>" id="a<?= (int)$a['id'] ?>">
-<div class="small"><strong><?= $a['expert_level'] !== '' ? '<a href="' . e(url('/expert/' . $a['uid'])) . '">' . e($a['uname']) . '</a>' : e($a['uname']) ?></strong><?= user_badge($a) ?> <span class="muted"><?= e(ago((int)$a['created_at'])) ?></span></div>
-<?php if ((int)$r['best_answer'] === (int)$a['id']): ?><span class="badge ok"><?= e(L('أفضل إجابة', 'Best answer')) ?></span><?php endif; ?>
-<?= nl2p($a['body']) ?><?= gallery('a', (int)$a['id']) ?>
-<?php if ($a['expert_level'] === '' && (mentions_chem($a['body']))): ?><div class="notice"><?= e(L('تنبيه أمان: هذا رأي عضو غير موثق. لا تستخدم أي مبيد أو جرعة قبل قراءة ملصق المنتج واستشارة محل مرخص أو خبير موثق.', 'Safety note: this is an unverified member\'s opinion. Do not use any pesticide or dose before reading the product label and asking a licensed shop or verified expert.')) ?></div><?php endif; ?>
-<form method="post" class="actions"><?= csrf_field() ?><input type="hidden" name="aid" value="<?= (int)$a['id'] ?>">
-<?php if ($me): ?><button class="btn ghost small" name="act" value="helpful">👍 <?= e(L('مفيد', 'Helpful')) ?> (<?= (int)$a['helpful_n'] ?>)</button><?php if ($me['id'] == $r['user_id']): ?><button class="btn ghost small" name="act" value="best"><?= e(L('أفضل إجابة', 'Best answer')) ?></button><?php endif; ?><?php else: ?><span class="muted small">👍 <?= (int)$a['helpful_n'] ?></span><?php endif; ?>
-<?= report_link('a', (int)$a['id']) ?></form></div>
+<div class="stack">
+<article>
+<div class="qhead"><span class="av sm"><?= e(initial((string)$r['uname'])) ?></span><div><b><?= e($r['uname']) ?><?= user_badge($r) ?></b><small><?= $r['wilayat'] ? e(wilayat_name($r['wilayat'])) . ' · ' : '' ?><?= e(ago((int)$r['created_at'])) ?></small></div></div>
+<h1 class="qtitle"><?= e($r['title']) ?></h1>
+<div class="prose" style="font-size:15px"><?= nl2p($r['body']) ?></div><?= gallery('q', (int)$r['id']) ?>
+<?php if ($translated !== ''): ?><div class="notice blue"><strong><?= e(L('الترجمة', 'Translation')) ?>:</strong> <?= nl2p($translated) ?></div><?php endif; ?>
+<?php if ($me): ?><form method="post" class="ans-acts" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><?= csrf_field() ?>
+<button class="pillb" name="act" value="follow"><?= e($following ? L('إلغاء المتابعة', 'Unfollow') : L('تابع السؤال', 'Follow')) ?></button>
+<?php if ($r['ai_status'] === '' && ai_enabled()): ?><button class="pillb" name="act" value="ai"><?= icon('spark') ?><?= e(L('اسأل المساعد الذكي', 'Ask the AI helper')) ?></button><?php endif; ?>
+<?php if (ai_enabled()): ?><button class="pillb" name="act" value="translate"><?= e(L('ترجم', 'Translate')) ?></button><?php endif; ?>
+<?= report_link('q', (int)$r['id']) ?></form><?php else: ?><div style="margin-top:8px"><?= report_link('q', (int)$r['id']) ?></div><?php endif; ?>
+</article>
+<?php if ($r['ai_status'] !== ''): ?><section class="aibox"><span class="k"><?= icon('spark') ?><?= e($r['ai_status'] === 'confirmed' ? L('اقتراح الذكاء الاصطناعي · أكّده خبير', 'AI suggestion · confirmed by an expert') : L('اقتراح الذكاء الاصطناعي · لم يراجعه خبير بعد', 'AI suggestion · not yet reviewed by an expert')) ?></span>
+<div class="prose" style="font-size:14px"><?= nl2p((string)$r['ai_text']) ?></div><?php if ($me && (is_expert($me) || $me['is_admin']) && $r['ai_status'] === 'ai'): ?><form method="post"><?= csrf_field() ?><button class="btn small" name="act" value="aiconfirm"><?= e(L('أؤكد هذه الإجابة', 'I confirm this answer')) ?></button></form><?php endif; ?></section><?php endif; ?>
+<section>
+<h2 style="margin:0;font-size:16px"><?= e(sprintf(t('n_answers'), count($ans))) ?></h2>
+<?php foreach ($ans as $a): $best = (int)$r['best_answer'] === (int)$a['id']; $isx = $a['expert_level'] !== ''; ?>
+<article class="ans<?= $isx ? ' expert' : '' ?><?= $best ? ' best' : '' ?>" id="a<?= (int)$a['id'] ?>">
+<div class="who"><span class="av sm<?= $isx ? ' g' : '' ?>"><?= e(initial((string)$a['uname'])) ?></span><div class="grow"><b><?= $isx ? '<a href="' . e(url('/expert/' . $a['uid'])) . '">' . e($a['uname']) . '</a>' : e($a['uname']) ?></b><small><?= $isx ? e(expert_level_name($a['expert_level'])) . ' · ' : (!empty($a['seller_verified']) ? e(t('verified_seller')) . ' · ' : '') ?><?= e(ago((int)$a['created_at'])) ?></small></div><?php if ($best): ?><span class="bestbadge"><?= e(L('أفضل إجابة', 'Best answer')) ?></span><?php endif; ?></div>
+<div class="prose"><?= nl2p($a['body']) ?></div><?= gallery('a', (int)$a['id']) ?>
+<?php if (!$isx && mentions_chem($a['body'])): ?><div class="notice"><?= e(L('تنبيه أمان: هذا رأي عضو غير موثق. لا تستخدم أي مبيد أو جرعة قبل قراءة ملصق المنتج واستشارة محل مرخص أو خبير موثق.', 'Safety note: this is an unverified member\'s opinion. Do not use any pesticide or dose before reading the product label and asking a licensed shop or verified expert.')) ?></div><?php endif; ?>
+<div class="acts"><form method="post"><?= csrf_field() ?><input type="hidden" name="aid" value="<?= (int)$a['id'] ?>">
+<?php if ($me): ?><button class="pillb" name="act" value="helpful">👍 <?= e(L('مفيد', 'Helpful')) ?> (<?= (int)$a['helpful_n'] ?>)</button><?php if ($me['id'] == $r['user_id'] && !$best): ?><button class="pillb" name="act" value="best"><?= e(L('اختر كأفضل إجابة', 'Mark as best answer')) ?></button><?php endif; ?><?php else: ?><span class="muted small">👍 <?= (int)$a['helpful_n'] ?></span><?php endif; ?></form>
+<?= report_link('a', (int)$a['id']) ?></div>
+</article>
 <?php endforeach; ?>
-<div class="card"><h2><?= e(t('your_answer')) ?></h2><?= errs($err) ?>
-<?php if ($me): ?><form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="answer">
-<textarea name="body" rows="4" required maxlength="5000"></textarea>
-<label><?= e(t('f_photos')) ?><?= photo_input(2) ?></label>
-<div class="notice"><?= e(t('no_doses_note')) ?></div>
-<button class="btn" type="submit"><?= e(t('post_answer')) ?></button></form>
-<?php else: ?><p><a class="btn" href="<?= e(url('/login')) ?>"><?= e(t('login_to_answer')) ?></a></p><?php endif; ?></div>
-<?php page($r['title'], ob_get_clean(), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150)]);
+<?php if (!$ans): ?><p class="muted"><?= e(L('لا إجابات بعد. سيتم إشعارك عند وصول رد.', 'No answers yet. You will be notified when someone replies.')) ?></p><?php endif; ?>
+</section>
+</div>
+<div class="replybar" id="reply"><?= errs($err) ?>
+<?php if ($me): ?><form method="post" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="act" value="answer">
+<div class="row"><label class="sr" for="replybody"><?= e(t('your_answer')) ?></label><textarea id="replybody" name="body" rows="1" required maxlength="5000" placeholder="<?= e(L('اكتب ردك', 'Write your reply')) ?>"></textarea><button class="send" type="submit" aria-label="<?= e(t('post_answer')) ?>"><?= icon('send') ?></button></div>
+<details><summary><?= e(L('أرفق صوراً · لا تكتب جرعات المبيدات', 'Attach photos · never post pesticide doses')) ?></summary><div style="margin-top:8px"><?= photo_input(2) ?></div><p class="hint"><?= e(t('no_doses_note')) ?></p></details></form>
+<?php else: ?><a class="btn block" href="<?= e(url('/login?next=' . rawurlencode('/questions/' . $id))) ?>"><?= e(t('login_to_answer')) ?></a><?php endif; ?></div>
+<?php page($r['title'], ob_get_clean(), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150), 'head' => ['title' => $r['crop'] ? crop_name((string)$r['crop']) : L('السؤال', 'Question'), 'back' => '/questions']]);
 }
 
 function report_link(string $type, int $id): string

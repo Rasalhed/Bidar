@@ -41,24 +41,36 @@ function h_heal(): void
             redirect('/heal/' . $id);
         }
     }
+    $chips = array_merge(array_keys(page_crops()), ['veg', 'orn', 'other']);
+    $sel = isset(crops()[$crop]) ? $crop : 'date';
     ob_start(); ?>
-<h1><?= e(L('عالج نبتتك', 'Heal your plant')) ?></h1>
-<div class="heal-frame"><div><?= icon('cam') ?><p><?= e(L('صوّر الجزء المصاب بوضوح (ورقة أو ثمرة أو جذع) لنقترح التشخيص ونرشدك إلى المكتبة وخيارات العلاج.', 'Take a clear photo of the affected part (leaf, fruit or trunk) and we suggest a diagnosis and point you to the library and treatment options.')) ?></p></div><?= botanical('lemon') ?></div>
-<form class="filters" action="<?= e(url('/library')) ?>" method="get">
-<select name="crop" aria-label="<?= e(t('f_crop')) ?>"><option value=""><?= e(t('all_crops')) ?></option><?= opts(page_crops(),$crop) ?></select>
-<input name="s" placeholder="<?= e(L('ما الأعراض التي لاحظتها؟','What symptoms do you see?')) ?>" aria-label="<?= e(t('search')) ?>">
-<button class="btn"><?= e(L('ابحث في المكتبة','Search symptoms')) ?></button></form>
-<?php if (!$u): ?><div class="card center"><p><?= e(L('يمكنك تصفّح المكتبة بحرية. لإرفاق صورة ومتابعة حالتها، سجّل دخولك.', 'Browse the library freely. Sign in to submit photos and follow your case.')) ?></p><a class="btn" href="<?= e(url('/login')) ?>"><?= e(t('login')) ?></a> <a class="btn ghost" href="<?= e(url('/signup')) ?>"><?= e(t('signup_btn')) ?></a></div><?php else: ?>
 <?= errs($err) ?>
-<form method="post" enctype="multipart/form-data" class="card form"><?= csrf_field() ?>
-<label><?= e(t('f_crop')) ?><select name="crop" required><option value=""></option><?= opts(crops(), $crop) ?></select></label>
-<label><?= e(t('f_photos')) ?><input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple data-max="4" required><div class="hint"><?= e(sprintf(t('photos_hint'), 4)) ?></div></label>
-<label><?= e(L('ماذا تلاحظ؟ منذ متى؟', 'What do you see, and since when?')) ?><textarea name="note" rows="3" maxlength="1000"></textarea></label>
-<div class="notice"><?= e(t('no_doses_note')) ?> <?= e(ai_enabled() ? L('التشخيص اقتراح من الذكاء الاصطناعي وقد يخطئ.', 'The diagnosis is an AI suggestion and can be wrong.') : L('المساعد الذكي غير مفعّل بعد: ستُرسل صورتك إلى خبرائنا للمراجعة.', 'The AI helper is not connected yet: your photo goes to our experts for review.')) ?></div>
-<button class="btn" type="submit"><?= e(ai_enabled() ? L('حلّل الصورة','Analyse photo') : L('أرسل للمراجعة','Submit for review')) ?></button></form>
+<form method="post" enctype="multipart/form-data" class="stack"<?= $u ? '' : ' action="' . e(url('/login?next=/heal')) . '"' ?>><?= csrf_field() ?>
+<div style="display:flex;flex-direction:column;gap:8px"><h1 style="margin:0;font-size:20px"><?= e(L('ما النبتة المصابة؟', 'Which plant is affected?')) ?></h1>
+<?php $main = ['date', 'lemon', 'mango', 'grape', 'sidr', 'other']; $rest = array_values(array_filter($chips, fn($k) => !in_array($k, $main, true) && isset(crops()[$k]))); $chip = fn($k) => '<label class="chipopt"><input type="radio" name="crop" value="' . e($k) . '" ' . ($sel === $k ? 'checked' : '') . ' required><span>' . e(crop_name($k)) . '</span></label>'; ?>
+<fieldset class="chips"><legend class="sr"><?= e(t('f_crop')) ?></legend><?php foreach ($main as $k) if (isset(crops()[$k])) echo $chip($k); ?>
+<details class="morechips"<?= in_array($sel, $rest, true) ? ' open' : '' ?>><summary><?= e(L('محاصيل أخرى', 'More crops')) ?></summary><div class="chips"><?php foreach ($rest as $k) echo $chip($k); ?></div></details></fieldset></div>
+<?php if ($u): ?>
+<label class="viewfinder"><span class="frame"><?= e(L('ضع الورقة المصابة داخل الإطار', 'Put the affected leaf inside the frame')) ?><br><?= e(L('اضغط هنا لالتقاط صورة', 'Tap here to take a photo')) ?></span><input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" capture="environment" data-max="4" id="healcam"></label>
+<?php else: ?>
+<a class="viewfinder" href="<?= e(url('/login?next=' . rawurlencode('/heal'))) ?>"><span class="frame"><?= e(L('ضع الورقة المصابة داخل الإطار', 'Put the affected leaf inside the frame')) ?></span></a>
 <?php endif; ?>
-<p class="small"><a href="<?= e(url('/heal/mine')) ?>"><?= e(L('تشخيصاتي السابقة', 'My past diagnoses')) ?></a> · <a href="<?= e(url('/heal/treatments')) ?>"><?= e(L('خيارات العلاج', 'Treatment options')) ?></a></p>
-<?php page(L('عالج نبتتك', 'Heal your plant'), ob_get_clean(), ['noindex' => true]);
+<ul class="tips"><li><?= e(L('صوّر الجزء المصاب عن قرب وفي ضوء النهار', 'Photograph the affected part close up, in daylight')) ?></li><li><?= e(L('صورة واحدة واضحة أفضل من عدة صور مهزوزة', 'One clear photo is better than several blurred ones')) ?></li></ul>
+<?php if ($u): ?>
+<details class="card" style="padding:12px 16px"><summary class="small"><?= e(L('أضف ملاحظة (اختياري): ماذا تلاحظ؟ منذ متى؟', 'Add a note (optional): what do you see, and since when?')) ?></summary><textarea name="note" rows="3" maxlength="1000" style="margin-top:10px" aria-label="<?= e(L('ماذا تلاحظ؟ منذ متى؟', 'What do you see, and since when?')) ?>"></textarea></details>
+<div class="caprow"><button class="btn" type="submit"><?= icon('cam') ?><?= e(ai_enabled() ? L('حلّل الصورة', 'Analyse photo') : L('أرسل للمراجعة', 'Submit for review')) ?></button>
+<label class="btn ghost sq" aria-label="<?= e(L('اختر من المعرض', 'Choose from gallery')) ?>" title="<?= e(L('اختر من المعرض', 'Choose from gallery')) ?>"><?= icon('image') ?><input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple data-max="4" hidden></label></div>
+<p class="quota"><?= e(ai_enabled() ? L('التشخيص اقتراح من الذكاء الاصطناعي وقد يخطئ؛ اطلب تأكيد خبير.', 'The diagnosis is an AI suggestion and can be wrong: ask an expert to confirm.') : L('المساعد الذكي غير مفعّل بعد: ستُرسل صورتك إلى خبرائنا للمراجعة.', 'The AI helper is not connected yet: your photo goes to our experts for review.')) ?></p>
+<?php else: ?>
+<div class="caprow"><a class="btn" href="<?= e(url('/login?next=' . rawurlencode('/heal'))) ?>"><?= icon('cam') ?><?= e(L('سجّل دخولك لالتقاط صورة', 'Log in to take a photo')) ?></a></div>
+<p class="quota"><a href="<?= e(url('/signup')) ?>"><?= e(t('signup_btn')) ?></a> · <?= e(L('يمكنك تصفّح المكتبة بحرية.', 'You can browse the library freely.')) ?></p>
+<?php endif; ?>
+<div class="notice"><?= e(t('no_doses_note')) ?></div>
+</form>
+<section class="stack" style="margin-top:22px"><?= sh(L('أو ابحث بالأعراض', 'Or search by symptoms'), '/library', L('المكتبة', 'Library')) ?>
+<form class="sbox" action="<?= e(url('/library')) ?>" method="get"><?= icon('search') ?><input name="s" placeholder="<?= e(L('ما الأعراض التي لاحظتها؟','What symptoms do you see?')) ?>" aria-label="<?= e(t('search')) ?>"><input type="hidden" name="crop" value="<?= e(isset(page_crops()[$crop]) ? $crop : '') ?>"><button type="submit"><?= e(t('search')) ?></button></form>
+<p class="small"><a href="<?= e(url('/heal/mine')) ?>"><?= e(L('تشخيصاتي السابقة', 'My past diagnoses')) ?></a> · <a href="<?= e(url('/heal/treatments')) ?>"><?= e(L('خيارات العلاج', 'Treatment options')) ?></a> · <a href="<?= e(url('/heal/shops')) ?>"><?= e(L('اسأل محلاً مرخصاً', 'Ask a licensed shop')) ?></a></p></section>
+<?php page(L('عالج نبتتك', 'Heal your plant'), ob_get_clean(), ['noindex' => true, 'head' => ['title' => L('عالج نبتتك', 'Heal your plant'), 'back' => '/', 'action' => '<span class="muted small" style="padding-inline-end:8px">' . e(L('الخطوة 1 من 3', 'Step 1 of 3')) . '</span>']]);
 }
 
 function diag_status_badge(array $d): string
@@ -106,29 +118,48 @@ function h_heal_view(int $id): void
     $r = json_decode((string)$d['result'], true) ?: [];
     $lib = $d['library_slug'] !== '' ? one('SELECT slug,name_ar,name_en FROM library WHERE slug = ?', [$d['library_slug']]) : null;
     $shops = array_slice(shop_list((string)$d['wilayat']), 0, 5);
+    $ph = photos_of('DG', $id);
+    $pct = ['high' => 87, 'medium' => 60, 'low' => 30][(string)$d['confidence']] ?? 0;
+    $buy = all("SELECT * FROM listings WHERE status = 'active' AND category IN ('supplies','fert') AND (wilayat = ? OR ? = '') ORDER BY id DESC LIMIT 2", [(string)$d['wilayat'], (string)$d['wilayat']]);
     ob_start(); ?>
-<p><a href="<?= e(url('/heal/mine')) ?>">‹ <?= e(L('تشخيصاتي', 'My diagnoses')) ?></a></p>
-<article class="card"><div class="head"><h1><?= e(($r['diagnosis'] ?? '') !== '' ? $r['diagnosis'] : L('بانتظار مراجعة الخبراء', 'Waiting for expert review')) ?></h1><?= diag_status_badge($d) ?></div>
-<p class="muted small"><?= e(crop_name($d['crop'])) ?> · <?= e(wilayat_name((string)$d['wilayat'])) ?> · <?= e(ago((int)$d['created_at'])) ?><?= !$own ? ' · ' . e($d['oname']) : '' ?></p>
-<?= gallery('DG', $id) ?>
-<?php if (trim((string)$d['note']) !== ''): ?><p><strong><?= e(L('ملاحظتك', 'Note')) ?>:</strong> <?= e($d['note']) ?></p><?php endif; ?>
-<?php if ($r): ?>
-<p><span class="badge sand"><?= e(conf_label((string)$d['confidence'])) ?></span> <?php if ($d['second_guess'] !== ''): ?><span class="muted small"><?= e(L('احتمال ثانٍ', 'Second possibility')) ?>: <?= e($d['second_guess']) ?></span><?php endif; ?></p>
-<?php if (($r['explanation'] ?? '') !== ''): ?><div class="prose"><?= nl2p($r['explanation']) ?></div><?php endif; ?>
-<p class="small muted"><?= e(L('هذا اقتراح من الذكاء الاصطناعي وليس تشخيصاً مؤكداً.', 'This is an AI suggestion, not a confirmed diagnosis.')) ?></p>
-<?php if (!empty($r['treatment_types'])): ?><h2><?= e(L('أنواع العلاج المقترحة (الطبيعي والحيوي أولاً)', 'Suggested types of treatment (natural and biological first)')) ?></h2><ul class="rows"><?php foreach ($r['treatment_types'] as $tt): ?><li><?= e(treat_label($tt)) ?></li><?php endforeach; ?></ul><?php endif; ?>
-<?php endif; ?>
-<?php if ($lib): ?><p><a class="btn ghost" href="<?= e(url('/library/' . $lib['slug'])) ?>"><?= e(L('صفحة المكتبة: ', 'Library page: ') . L($lib['name_ar'], $lib['name_en'])) ?></a></p><?php endif; ?>
-<?php if (in_array($d['status'], ['confirmed', 'corrected'], true)): ?><div class="notice"><strong><?= e(L('رأي الخبير', 'Expert opinion')) ?>:</strong> <?= e((string)$d['confirm_note']) ?></div><?php endif; ?>
-<div class="notice"><?= e(t('chem_notice')) ?></div>
-<div class="cta" style="margin-top:12px"><a class="btn" href="<?= e(url('/heal/shops?d=' . $id)) ?>"><?= e(L('اسأل محلاً مرخصاً', 'Ask a licensed shop')) ?></a>
-<?php if ($own && $d['status'] === 'ai'): ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="act" value="request"><button class="btn ghost" type="submit"><?= e(L('اطلب تأكيداً من خبير', 'Ask an expert to confirm')) ?></button></form><?php endif; ?>
-<a class="btn ghost" href="<?= e(url('/ask?crop=' . $d['crop'])) ?>"><?= e(L('اسأل المجتمع', 'Ask the community')) ?></a></div></article>
+<div class="stack">
+<div style="display:flex;gap:12px;align-items:center">
+<span style="width:84px;height:84px;border-radius:14px;background:#DCE7D6;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center"><?php if ($ph): ?><img src="<?= e(photo_url($ph[0]['path'])) ?>" alt="" style="width:100%;height:100%;object-fit:cover"><?php else: ?><?= botanical((string)$d['crop']) ?><?php endif; ?></span>
+<div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+<span style="font-size:12px;color:var(--blue2);font-weight:700"><?= e($r ? L('التشخيص المرجّح · اقتراح الذكاء الاصطناعي', 'Likely diagnosis · AI suggestion') : L('بانتظار مراجعة الخبراء', 'Waiting for expert review')) ?></span>
+<h1 style="margin:0;font-size:20px"><?= e(($r['diagnosis'] ?? '') !== '' ? $r['diagnosis'] : crop_name((string)$d['crop'])) ?></h1>
+<span class="muted small"><?= e(crop_name($d['crop'])) ?> · <?= e(wilayat_name((string)$d['wilayat'])) ?> · <?= e(ago((int)$d['created_at'])) ?><?= !$own ? ' · ' . e($d['oname']) : '' ?></span>
+<span><?= diag_status_badge($d) ?></span></div></div>
+<?php if ($r && $pct): ?><div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:12px"><b><?= e(conf_label((string)$d['confidence'])) ?></b></div><div class="confbar"><span style="width:<?= $pct ?>%"></span></div>
+<?php if ($d['second_guess'] !== ''): ?><span class="muted small"><?= e(L('احتمال آخر', 'Other possibility')) ?>: <?= e($d['second_guess']) ?></span><?php endif; ?></div><?php endif; ?>
+<?php if (count($ph) > 1): ?><?= gallery('DG', $id) ?><?php endif; ?>
+<?php if (trim((string)$d['note']) !== ''): ?><p class="small" style="margin:0"><b><?= e(L('ملاحظتك', 'Your note')) ?>:</b> <?= e($d['note']) ?></p><?php endif; ?>
+<?php if (($r['explanation'] ?? '') !== '' || $lib): ?><section class="card" style="display:flex;flex-direction:column;gap:8px;margin:0"><b><?= e(L('الأعراض', 'Symptoms')) ?></b><?php if (($r['explanation'] ?? '') !== ''): ?><div class="prose" style="font-size:14px"><?= nl2p($r['explanation']) ?></div><?php endif; ?>
+<?php if ($lib): ?><a href="<?= e(url('/library/' . $lib['slug'])) ?>" style="font-size:13px;font-weight:700;text-decoration:none"><?= e(L('المزيد في مكتبة الآفات: ', 'More in the pest library: ') . L($lib['name_ar'], $lib['name_en'])) ?></a><?php endif; ?></section><?php endif; ?>
+<?php if (in_array($d['status'], ['confirmed', 'corrected'], true)): ?><div class="aibox" style="background:var(--gwash)"><span class="k" style="color:var(--g)"><?= icon('shield') ?><?= e(L('رأي الخبير', 'Expert opinion')) ?></span><p><?= e((string)$d['confirm_note']) ?></p></div><?php endif; ?>
+<section class="ttabs"><b style="font-size:16px"><?= e(L('طرق العلاج', 'Treatment')) ?></b>
+<input type="radio" name="tt" id="tt1" checked hidden><input type="radio" name="tt" id="tt2" hidden><input type="radio" name="tt" id="tt3" hidden>
+<div class="seg" role="tablist"><label for="tt1"><?= e(L('طبيعي', 'Natural')) ?></label><label for="tt2"><?= e(L('حيوي', 'Biological')) ?></label><label for="tt3"><?= e(L('كيميائي', 'Chemical')) ?></label></div>
+<div class="tp tp1"><ul class="tips" style="font-size:14px;color:inherit"><li><?= e(L('أزل الأجزاء الجافة والمصابة وتخلّص منها بعيداً عن المزرعة', 'Remove dry and affected parts and dispose of them away from the farm')) ?></li><li><?= e(L('حافظ على التهوية الجيدة ونظّم الري وحسّن الصرف', 'Keep good airflow, regulate watering and improve drainage')) ?></li><li><?= e(L('علّق مصائد صفراء لاصقة لمراقبة مستوى الإصابة', 'Hang yellow sticky traps to watch the level of infestation')) ?></li></ul></div>
+<div class="tp tp2"><ul class="tips" style="font-size:14px;color:inherit"><li><?= e(L('حافظ على الأعداء الحيويين للآفة (مثل أسد المن والدعسوقة) بتجنّب الرش العشوائي', 'Protect the pest\'s natural enemies (such as lacewings and ladybirds) by avoiding random spraying')) ?></li><li><?= e(L('اسأل خبيراً عن المستحضرات الحيوية المسجّلة المناسبة لمزرعتك', 'Ask an expert about registered biological products suited to your farm')) ?></li></ul></div>
+<div class="tp tp3"><p style="margin:0;font-size:14px;line-height:1.8"><?= e(L('المكافحة الكيميائية تتم عبر حملات الجهات الرسمية في ولايتك، أو بنصيحة محل زراعي مرخّص.', 'Chemical control is done through official campaigns in your wilayat, or on the advice of a licensed farm shop.')) ?> <b><?= e(L('بيدار لا تعطي جرعات للمبيدات ولا تبيعها.', 'Bidar gives no pesticide doses and does not sell pesticides.')) ?></b></p>
+<?php if ($shops): ?><div class="sh" style="margin:6px 0 0"><h2><?= e(L('استشر محلاً مرخّصاً بالقرب منك', 'Ask a licensed shop near you')) ?></h2><span class="muted small"><?= e(L('مرتبة حسب القرب', 'By distance')) ?></span></div>
+<?php foreach (array_slice($shops, 0, 3) as $sp): ?><div class="card" style="display:flex;flex-direction:column;gap:10px;margin:0"><div><b><?= e($sp['shop_name'] !== '' ? $sp['shop_name'] : $sp['name']) ?></b><span class="vline"><?= icon('shield') ?><?= e(L('مرخّص · سجل تجاري موثّق', 'Licensed · verified CR')) ?> · <?= e(wilayat_name((string)$sp['wilayat'])) ?></span></div>
+<div style="display:flex;gap:8px"><?php if ($own): ?><a class="btn small" style="flex:1" href="<?= e(url('/heal/shops?d=' . $id)) ?>"><?= icon('send') ?><?= e(L('شارك تشخيصي', 'Share my diagnosis')) ?></a><?php endif; ?><a class="btn ghost small" href="tel:+<?= e($sp['phone']) ?>" aria-label="<?= e(L('اتصال بالمحل', 'Call the shop')) ?>"><?= e(L('اتصل', 'Call')) ?></a><a class="btn ghost small" href="<?= e(maps_link($sp)) ?>" target="_blank" rel="noopener"><?= icon('pin') ?><?= e(L('الاتجاهات', 'Directions')) ?></a></div></div><?php endforeach; ?>
+<p class="muted small" style="margin:0"><?= e(L('بعد أيام سنسألك: هل ساعدتك نصيحة المحل؟ · تبقى استشارة خبير موثّق متاحة كرأي ثانٍ مستقل.', 'After a few days we will ask: did the shop\'s advice help? · A verified expert stays available as an independent second opinion.')) ?></p><?php endif; ?></div>
+<div class="notice"><?= e(L('استخدم أي منتج فقط حسب الإرشادات على الملصق، واستشر خبيراً موثّقاً.', 'Use any product only as directed on the label, and ask a verified expert.')) ?></div>
+</section>
+<?php if ($buy): ?><section><?= sh(L('أين تشتري بالقرب منك', 'Where to buy near you'), '/market?cat=supplies', L('السوق', 'Marketplace')) ?><?php foreach ($buy as $b) echo mini_listing($b); ?></section><?php endif; ?>
 <?php if ($own && (int)$d['helped'] === 0 && (int)$d['followup_at'] > 0): ?><div class="card"><strong><?= e(L('هل ساعدك نصح المحل؟', 'Did the shop\'s advice help?')) ?></strong>
 <form method="post" class="actions"><?= csrf_field() ?><input type="hidden" name="act" value="helped"><button class="btn small" name="v" value="1"><?= e(L('نعم', 'Yes')) ?></button> <button class="btn ghost small" name="v" value="0"><?= e(L('لا', 'No')) ?></button></form></div><?php endif; ?>
-<?php if ($shops): ?><section><h2><?= e(L('أين تشتري قربك', 'Where to buy near you')) ?></h2><ul class="rows card"><?php foreach ($shops as $s): ?><li><strong><?= e($s['shop_name'] !== '' ? $s['shop_name'] : $s['name']) ?></strong> <span class="muted small"><?= e(wilayat_name((string)$s['wilayat'])) ?></span></li><?php endforeach; ?></ul><p class="small muted"><?= e(L('المحلات مرتبة حسب القرب وليس حسب الدفع.', 'Shops are listed by distance, never by payment.')) ?></p></section><?php endif; ?>
-<?php if ($expert && !$own && $d['status'] === 'review'): ?><div class="card"><a class="btn" href="<?= e(url('/heal/expert')) ?>"><?= e(L('اذهب إلى قائمة المراجعة', 'Go to the review queue')) ?></a></div><?php endif; ?>
-<?php page(L('تشخيص', 'Diagnosis'), ob_get_clean(), ['noindex' => true]);
+<div style="display:flex;flex-direction:column;gap:10px">
+<?php if ($own && $d['status'] === 'ai'): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="request"><button class="btn block" type="submit"><?= icon('shield') ?><?= e(L('اطلب تأكيد خبير', 'Ask an expert to confirm')) ?></button></form><?php endif; ?>
+<a class="btn ghost block" href="<?= e(url('/heal?crop=' . $d['crop'])) ?>"><?= e(L('فحص صورة أخرى', 'Check another photo')) ?></a>
+<a class="center-link" href="<?= e(url('/ask?crop=' . $d['crop'])) ?>"><?= e(L('اسأل المجتمع والخبراء', 'Ask the community and experts')) ?></a>
+<?php if ($expert && !$own && $d['status'] === 'review'): ?><a class="btn" href="<?= e(url('/heal/expert')) ?>"><?= e(L('اذهب إلى قائمة المراجعة', 'Go to the review queue')) ?></a><?php endif; ?>
+</div>
+</div>
+<?php page(L('تشخيص', 'Diagnosis'), ob_get_clean(), ['noindex' => true, 'head' => ['title' => L('عالج نبتتك', 'Heal your plant'), 'back' => '/heal/mine', 'action' => '<span class="muted small" style="padding-inline-end:8px">' . e(L('الخطوة 3 من 3', 'Step 3 of 3')) . '</span>']]);
 }
 
 function h_heal_treatments(): void

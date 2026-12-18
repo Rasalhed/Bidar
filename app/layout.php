@@ -27,6 +27,18 @@ function icon(string $n): string
         'cam' => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
         'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
         'bell' => '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>',
+        'back' => '<path d="M9 6l6 6-6 6"/>',
+        'chev' => '<path d="M15 6l-6 6 6 6"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'pin' => '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+        'palm' => '<path d="M12 22V10"/><path d="M12 10C9 6 5 6 3 7c3 0 6 1 9 3zM12 10c3-4 7-4 9-3-3 0-6 1-9 3zM12 10c-1-4-4-6-6-7 2 2 4 4 6 7zM12 10c1-4 4-6 6-7-2 2-4 4-6 7z"/>',
+        'flask' => '<path d="M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4A1.5 1.5 0 0 0 20 19l-6-10V3"/><path d="M7 15h10"/>',
+        'image' => '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+        'spark' => '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+        'send' => '<path d="M4 12l16-8-6 16-2-7z"/>',
+        'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+        'shield' => '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+        'megaphone' => '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/>',
     ];
     return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }
@@ -54,10 +66,12 @@ function page(string $title, string $html, array $o = []): void
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('style.css')) ?>?v=orchard1">
+<link rel="stylesheet" href="<?= e(asset('ui.css')) ?>?v=proto1">
 </head>
-<body class="<?= $path === '/' ? 'landing' : 'inside' ?>">
+<body class="<?= $path === '/' ? 'landing' : 'inside' ?><?= empty($o['head']) ? ' plainhead' : '' ?>">
 <a class="skip" href="#content"><?= e(L('تخطّ إلى المحتوى','Skip to content')) ?></a>
 <header class="top">
+<?= app_head($path, $title, $o) ?>
   <div class="wrap bar">
     <a class="brand" href="<?= e(url('/')) ?>" aria-label="<?= e(t('site_name')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>"></a>
     <?= site_nav($path) ?>
@@ -66,7 +80,6 @@ function page(string $title, string $html, array $o = []): void
     <button type="button" hidden id="saved-open" aria-label="<?= e(L('المحفوظات','Saved pages')) ?>"><?= icon('save') ?><i></i></button>
     <?php if ($u): $nn = function_exists('unread_count') ? unread_count((int)$u['id']) : 0; ?><a class="bell" href="<?= e(url('/notifications')) ?>" aria-label="<?= e(t('m_notifications')) ?>"><?= icon('bell') ?><?php if ($nn): ?><b><?= (int)$nn ?></b><?php endif; ?></a><?php endif; ?>
     <a class="lang" href="<?= e(url('/lang/' . $other)) ?>"><?= icon('world') ?><?= $other === 'en' ? 'English' : 'العربية' ?></a>
-    <a class="menubtn" id="menubtn" href="<?= e(url('/menu')) ?>" aria-label="<?= e(t('menu')) ?>" aria-controls="mainnav" aria-expanded="false"><?= icon('menu') ?></a>
     </div>
   </div>
 </header>
@@ -85,7 +98,7 @@ function page(string $title, string $html, array $o = []): void
 </div>
 <?php endif; ?>
 <?php foreach (flashes() as [$ty, $m]): ?><div class="flash <?= e($ty) ?>"><?= e($m) ?></div><?php endforeach; ?>
-<?= $html ?>
+<?= empty($o['head']) ? preg_replace('/<h1(?=[\s>])/', '<h1 data-bar-title', $html, 1) : $html ?>
 </main>
 <footer class="foot">
   <div class="wrap">
@@ -96,7 +109,44 @@ function page(string $title, string $html, array $o = []): void
   </div>
 </footer>
 <?= bottom_nav($path) ?>
-<script src="<?= e(asset('app.js')) ?>?v=orchard1" defer></script>
+<script src="<?= e(asset('app.js')) ?>?v=proto1" defer></script>
 </body>
 </html><?php
+}
+
+/** Parent page for the phone back arrow. */
+function parent_path(string $path): string
+{
+    $seg = explode('/', trim($path, '/'));
+    $map = ['questions' => '/questions', 'q' => '/questions', 'market' => '/market', 'crops' => '/crops', 'library' => '/library', 'guides' => '/guides', 'groups' => '/groups', 'expert' => '/experts', 'heal' => '/heal', 'orders' => '/my-listings', 'quotes' => '/quotes', 'notifications' => '/account'];
+    if (count($seg) > 1 && isset($map[$seg[0]])) return $map[$seg[0]];
+    return '/';
+}
+
+/**
+ * Phone header, as in the agreed prototype (Dec 2026):
+ *  - Home: logo + بيدار, language pill, bell, menu.
+ *  - Main sections (Community, Marketplace, My account): big page title with its action button.
+ *  - Inner pages: white bar with a back arrow and the page title.
+ * $o['head'] = ['title' => .., 'action' => html, 'tab' => true (big title, no back), 'back' => url, 'band' => true (no bar, page draws its own band)]
+ */
+function app_head(string $path, string $title, array $o): string
+{
+    $h = $o['head'] ?? [];
+    $u = current_user();
+    $other = lang() === 'ar' ? 'en' : 'ar';
+    $tools = '<a class="ah-lang" href="' . e(url('/lang/' . $other)) . '" lang="' . $other . '">' . ($other === 'en' ? 'EN' : 'ع') . '</a>';
+    if ($u) { $nn = function_exists('unread_count') ? unread_count((int)$u['id']) : 0; $tools .= '<a class="ah-icon" href="' . e(url('/notifications')) . '" aria-label="' . e(t('m_notifications')) . '">' . icon('bell') . ($nn ? '<b>' . (int)$nn . '</b>' : '') . '</a>'; }
+    $tools .= '<a class="ah-icon menubtn" id="menubtn" href="' . e(url('/menu')) . '" aria-label="' . e(t('menu')) . '" aria-controls="mainnav" aria-expanded="false">' . icon('menu') . '</a>';
+    if ($path === '/') {
+        return '<div class="apphead home"><a class="ah-brand" href="' . e(url('/')) . '"><img src="' . e(asset('img/logo-icon.svg')) . '" alt=""><span>' . e(L('بيدار', 'Bidar')) . '</span></a><span class="ah-gap"></span>' . $tools . '</div>';
+    }
+    $t = $h['title'] ?? $title;
+    if (!empty($h['band'])) {
+        return '<div class="apphead band"><a class="ah-back" href="' . e(url($h['back'] ?? parent_path($path))) . '" aria-label="' . e(L('رجوع', 'Back')) . '">' . icon('back') . '</a><span class="ah-gap"></span>' . $tools . '</div>';
+    }
+    if (!empty($h['tab'])) {
+        return '<div class="apphead tab"><h1 class="ah-title">' . e($t) . '</h1><span class="ah-gap"></span>' . ($h['action'] ?? '') . $tools . '</div>';
+    }
+    return '<div class="apphead bar"><a class="ah-back" href="' . e(url($h['back'] ?? parent_path($path))) . '" aria-label="' . e(L('رجوع', 'Back')) . '">' . icon('back') . '</a><span class="ah-title">' . e($t) . '</span><span class="ah-gap"></span>' . ($h['action'] ?? '') . $tools . '</div>';
 }

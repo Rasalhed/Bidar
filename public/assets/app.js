@@ -20,6 +20,23 @@
   document.querySelectorAll('form[data-confirm]').forEach(function (f) {
     f.addEventListener('submit', function (e) { if (!confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
   });
+  // Crop page: tick off this month's tasks on this device (prototype checklist).
+  document.querySelectorAll('[data-tasks]').forEach(function (box) {
+    var key = 'bidar-tasks-' + box.getAttribute('data-tasks'), done = {};
+    try { done = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+    box.querySelectorAll('input[type=checkbox]').forEach(function (c) {
+      c.checked = !!done[c.getAttribute('data-i')];
+      c.addEventListener('change', function () { done[c.getAttribute('data-i')] = c.checked; try { localStorage.setItem(key, JSON.stringify(done)); } catch (e) {} });
+    });
+  });
+  // Heal your plant: show the chosen photo inside the viewfinder.
+  document.querySelectorAll('.viewfinder input[type=file]').forEach(function (f) {
+    f.addEventListener('change', function () {
+      var vf = f.closest('.viewfinder'), old = vf.querySelector('img');
+      if (old) old.remove();
+      if (f.files && f.files[0]) { var im = document.createElement('img'); im.alt = ''; im.src = URL.createObjectURL(f.files[0]); vf.insertBefore(im, vf.firstChild); vf.classList.add('has'); }
+    });
+  });
   document.querySelectorAll('select[data-autosubmit]').forEach(function (s) {
     s.addEventListener('change', function () { s.form.submit(); });
   });

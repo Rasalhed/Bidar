@@ -70,25 +70,35 @@ function h_crop(string $slug): void
     $ls = all("SELECT * FROM listings WHERE status = 'active' AND (title LIKE ? OR title LIKE ?) ORDER BY id DESC LIMIT 4", ['%' . crops()[$slug][0] . '%', '%' . crops()[$slug][1] . '%']);
     $grp = one('SELECT slug,name_ar,name_en FROM groups_ WHERE crop = ? AND status = ? LIMIT 1', [$slug, 'active']);
     $mine = $u ? (bool)val('SELECT COUNT(*) FROM my_crops WHERE user_id = ? AND crop = ?', [$u['id'], $slug]) : false;
+    $tk = tasks_for($slug, $m);
     ob_start(); ?>
-<div class="head crop-heading"><h1><?= botanical($slug) ?><?= e($name) ?></h1>
-<?php if ($u): ?><form method="post" action="<?= e(url('/my-crops')) ?>"><?= csrf_field() ?><input type="hidden" name="toggle" value="<?= e($slug) ?>"><input type="hidden" name="back" value="/crops/<?= e($slug) ?>"><button class="btn small <?= $mine ? '' : 'ghost' ?>" type="submit"><?= e($mine ? L('✓ في محاصيلي', '✓ In my crops') : L('+ أضف إلى محاصيلي', '+ Add to my crops')) ?></button></form><?php endif; ?></div>
+<div class="band">
+<div class="top-row"><?php if ($u): ?><form method="post" action="<?= e(url('/my-crops')) ?>"><?= csrf_field() ?><input type="hidden" name="toggle" value="<?= e($slug) ?>"><input type="hidden" name="back" value="/crops/<?= e($slug) ?>"><button class="pillbtn<?= $mine ? ' on' : '' ?>" type="submit" aria-pressed="<?= $mine ? 'true' : 'false' ?>"><?= e($mine ? L('في محاصيلي ✓', 'In my crops ✓') : L('+ أضف إلى محاصيلي', '+ Add to my crops')) ?></button></form><?php else: ?><a class="pillbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="<?= e(url('/signup')) ?>"><?= e(L('+ أضف إلى محاصيلي', '+ Add to my crops')) ?></a><?php endif; ?></div>
+<div class="who"><span class="disc"><?= botanical($slug) ?></span><div><h1><?= e($name) ?></h1><span class="sub"><?= e(crop_subtitle($slug)) ?></span></div></div>
+</div>
+<div class="stack">
 <?= draft_notice($reviewed) ?>
-<?php foreach ($alerts as $a): ?><div class="notice"><strong><?= e(pick($a, 'title')) ?></strong> <?= e(clip(pick($a, 'body'), 160)) ?></div><?php endforeach; ?>
-<div class="cta" style="margin:10px 0"><a class="btn" href="<?= e(url('/heal?crop=' . $slug)) ?>"><?= e(L('عالج نبتتك', 'Heal your plant')) ?></a><a class="btn ghost" href="<?= e(url('/soil?crop=' . $slug)) ?>"><?= e(L('اشرح تحليل التربة', 'Explain my soil test')) ?></a><a class="btn ghost" href="<?= e(url('/ask?crop=' . $slug)) ?>"><?= e(L('اسأل المجتمع', 'Ask the community')) ?></a><?php if ($grp): ?><a class="btn ghost" href="<?= e(url('/groups/' . $grp['slug'])) ?>"><?= e(L($grp['name_ar'], $grp['name_en'])) ?></a><?php endif; ?></div>
-<section class="card"><h2><?= e(sprintf(L('مهام شهر %s', 'This month: %s'), month_name($m))) ?></h2>
-<?php $tk = tasks_for($slug, $m); if (!$tk): ?><p class="muted"><?= e(L('لا مهام خاصة هذا الشهر.', 'No special tasks this month.')) ?></p><?php else: ?><ul class="rows"><?php foreach ($tk as [$ty, $tx]): ?><li><span class="badge sand"><?= e(task_label($ty)) ?></span> <?= e($tx) ?></li><?php endforeach; ?></ul><?php endif; ?>
-<p class="small"><a href="<?= e(url('/care?crop=' . $slug)) ?>"><?= e(L('تقويم العناية السنوي', 'Yearly care calendar')) ?> ›</a></p></section>
-<?php foreach (sec_names() as $k => $title): if (empty($secs[$k])) continue; ?><details class="card"><summary><?= e($title) ?></summary><div class="prose"><?= nl2p(pick($secs[$k], 'body')) ?></div></details><?php endforeach; ?>
-<section><h2><?= e(L('الآفات والأمراض الشائعة', 'Common pests and diseases')) ?></h2>
-<?php if (!$lib): ?><p class="muted"><?= e(L('لا مواد بعد.', 'Nothing yet.')) ?></p><?php endif; ?>
-<ul class="rows card"><?php foreach ($lib as $r): ?><li><a href="<?= e(url('/library/' . $r['slug'])) ?>"><?= e(L($r['name_ar'], $r['name_en'])) ?></a> <span class="badge sand"><?= e(kind_label($r['kind'])) ?></span></li><?php endforeach; ?></ul></section>
-<section><div class="head"><h2><?= e(L('أسئلة المجتمع', 'Community questions')) ?></h2><a href="<?= e(url('/questions?crop=' . $slug)) ?>"><?= e(t('see_all')) ?></a></div>
-<div class="list"><?php foreach ($qs as $r) echo question_card($r); ?></div><?php if (!$qs): ?><div class="card center"><p><?= e(t('no_questions')) ?></p></div><?php endif; ?></section>
-<?php if ($ex): ?><section><h2><?= e(L('خبراء قريبون', 'Nearby experts')) ?></h2><div class="list"><?php foreach ($ex as $x): ?><a class="qcard" href="<?= e(url('/expert/' . $x['id'])) ?>"><div><strong><?= e($x['name']) ?></strong> <span class="badge ok"><?= e(expert_level_name($x['expert_level'])) ?></span><div class="muted small"><?= e($x['expert_title']) ?></div></div></a><?php endforeach; ?></div></section><?php endif; ?>
-<?php if ($ls): ?><section><h2><?= e(L('إعلانات لهذا المحصول', 'Listings for this crop')) ?></h2><div class="lgrid"><?php foreach ($ls as $r) echo listing_card($r); ?></div></section><?php endif; ?>
-<?php if ($grp): ?><section class="card crop-group"><h2><?= e(L('مجموعة المزارعين لهذا المحصول', "This crop's growers' group")) ?></h2><p><?= e(L('تواصل مع مزارعين يزرعون المحصول نفسه، واطرح أسئلتك وشارك تجربتك.', 'Meet growers of the same crop, ask questions and share your experience.')) ?></p><a class="btn" href="<?= e(url('/groups/' . $grp['slug'])) ?>"><?= e(L($grp['name_ar'], $grp['name_en'])) ?> ›</a></section><?php endif; ?>
-<?php page($name, ob_get_clean()); }
+<?php foreach ($alerts as $a): ?><div class="alertcard"><span class="k"><?= icon('megaphone') ?><?= e(($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) . ($a['wilayat'] !== '' ? ' · ' . wilayat_name($a['wilayat']) : '')) ?></span><strong><?= e(pick($a, 'title')) ?></strong><?php if (pick($a, 'body') !== ''): ?><span class="b"><?= e(clip(pick($a, 'body'), 200)) ?></span><?php endif; ?></div><?php endforeach; ?>
+<section><?= sh(L('مهام هذا الشهر', 'Tasks this month'), '/care?crop=' . $slug, L('التقويم السنوي', 'Yearly calendar')) ?>
+<?php if (!$tk): ?><p class="muted small"><?= e(L('لا مهام خاصة هذا الشهر.', 'No special tasks this month.')) ?></p><?php else: ?>
+<div class="tasks-card" data-tasks="<?= e($slug . '-' . date('Y-n')) ?>"><?php foreach ($tk as $i => [$ty, $tx]): ?><label><input type="checkbox" data-i="<?= $i ?>"><span><?= e($tx) ?></span><span class="k"><?= e(task_label($ty)) ?></span></label><?php endforeach; ?></div>
+<?php endif; ?></section>
+<div class="tiles2">
+<a class="green" href="<?= e(url('/heal?crop=' . $slug)) ?>"><span class="ico"><?= icon('cam') ?></span><?= e(sprintf(L('عالج %s', 'Heal your %s'), $name)) ?><small><?= e(L('صوّر وشخّص', 'Snap and diagnose')) ?></small></a>
+<a href="<?= e(url('/soil?crop=' . $slug)) ?>"><span class="ico t"><?= icon('flask') ?></span><?= e(L('اشرح لي تحليل التربة', 'Explain my soil test')) ?><small><?= e(L('ملوحة، حموضة، عناصر', 'Salinity, pH, nutrients')) ?></small></a>
+</div>
+<p class="note-s"><?= e(L('ارفع تقرير المختبر (صورة أو PDF) ونشرحه لك بلغة بسيطة. لا نعطي جرعات أسمدة؛ اسأل خبيراً معتمداً.', 'Upload your lab report (photo or PDF) and we explain it in plain words. We never give fertiliser doses: ask a certified expert.')) ?></p>
+<?php $secShown = false; foreach (sec_names() as $k => $title): if (empty($secs[$k])) continue; $secShown = true; ?><details class="card"><summary><?= e($title) ?></summary><div class="prose"><?= nl2p(pick($secs[$k], 'body')) ?></div></details><?php endforeach; ?>
+<section><?= sh(L('آفات وأمراض شائعة', 'Common pests and diseases'), '/library?crop=' . $slug, L('المكتبة', 'Library')) ?>
+<?php if (!$lib): ?><p class="muted small"><?= e(L('لا مواد بعد.', 'Nothing yet.')) ?></p><?php else: ?>
+<div class="pests"><?php foreach (array_slice($lib, 0, 6) as $r): $lid = (int)val('SELECT id FROM library WHERE slug = ?', [$r['slug']]); $lpp = photos_of('LB', $lid); $lp = $lpp[0] ?? null; ?><a href="<?= e(url('/library/' . $r['slug'])) ?>"><span><?= $lp ? '<img src="' . e(photo_url($lp['path'])) . '" alt="" loading="lazy">' : icon($r['kind'] === 'pest' ? 'leaf' : 'drop') ?></span><?= e(L($r['name_ar'], $r['name_en'])) ?></a><?php endforeach; ?></div><?php endif; ?></section>
+<section><?= sh(L('أسئلة المجتمع', 'Community questions'), '/questions?crop=' . $slug) ?>
+<?php foreach ($qs as $r) echo q_row($r); ?><?php if (!$qs): ?><a class="qrow" href="<?= e(url('/ask?crop=' . $slug)) ?>"><strong><?= e(t('no_questions')) ?></strong><span class="ok"><?= e(L('اطرح أول سؤال', 'Ask the first question')) ?></span></a><?php endif; ?></section>
+<?php if ($ex): ?><section><h2 style="margin:0;font-size:16px"><?= e(sprintf(L('خبراء %s بالقرب منك', '%s experts near you'), $name)) ?></h2><div class="xchips"><?php foreach (array_slice($ex, 0, 2) as $i => $x) echo expert_chip($x, $i); ?></div></section><?php endif; ?>
+<?php if ($ls): ?><section><?= sh(L('في السوق', 'In the marketplace'), '/market?s=' . rawurlencode($name)) ?><?php foreach ($ls as $r) echo mini_listing($r); ?></section><?php endif; ?>
+<?php if ($grp): ?><section class="joincard crop-group"><h2><?= e(L('مجموعة المزارعين لهذا المحصول', "This crop's growers' group")) ?></h2><p><?= e(L('تواصل مع مزارعين يزرعون المحصول نفسه، واطرح أسئلتك وشارك تجربتك.', 'Meet growers of the same crop, ask questions and share your experience.')) ?></p><a class="btn" href="<?= e(url('/groups/' . $grp['slug'])) ?>"><?= e(L($grp['name_ar'], $grp['name_en'])) ?></a></section><?php endif; ?>
+</div>
+<?php page($name, ob_get_clean(), ['head' => ['band' => true, 'back' => '/crops']]); }
 
 function kind_label(string $k): string { return ['pest' => L('آفة', 'Pest'), 'disease' => L('مرض', 'Disease'), 'disorder' => L('اضطراب', 'Disorder')][$k] ?? $k; }
 
@@ -100,14 +110,19 @@ function h_library(): void
     if (isset(['pest' => 1, 'disease' => 1, 'disorder' => 1][$kind])) { $where[] = 'kind = ?'; $args[] = $kind; }
     if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(name_ar LIKE ? ESCAPE '!' OR name_en LIKE ? ESCAPE '!' OR symptoms_ar LIKE ? ESCAPE '!' OR symptoms_en LIKE ? ESCAPE '!')"; array_push($args, $like, $like, $like, $like); }
     $rows = all('SELECT * FROM library WHERE ' . implode(' AND ', $where) . ' ORDER BY name_en LIMIT 100', $args);
+    $kinds = ['pest' => L('آفات', 'Pests'), 'disease' => L('أمراض', 'Diseases'), 'disorder' => L('اضطرابات', 'Disorders')];
+    $link = fn(array $x) => url('/library?' . http_build_query(array_filter(array_merge(['crop' => $crop, 'kind' => $kind, 's' => $s], $x))));
     ob_start(); ?>
-<h1><?= e(L('مكتبة الأمراض والآفات', 'Disease & pest library')) ?></h1>
-<form class="filters" method="get"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>"><select name="crop"><option value=""><?= e(t('all_crops')) ?></option><?= opts(page_crops(), $crop) ?></select>
-<select name="kind"><option value=""><?= e(t('all')) ?></option><?php foreach (['pest' => L('آفات', 'Pests'), 'disease' => L('أمراض', 'Diseases'), 'disorder' => L('اضطرابات', 'Disorders')] as $k => $n): ?><option value="<?= $k ?>" <?= $kind === $k ? 'selected' : '' ?>><?= e($n) ?></option><?php endforeach; ?></select>
-<button class="btn small" type="submit"><?= e(t('filter')) ?></button></form>
-<?php if (!$rows): ?><div class="card center"><p><?= e(L('لا نتائج.', 'No results.')) ?></p></div><?php endif; ?>
-<div class="list"><?php foreach ($rows as $r): $ph = photos_of('LB', (int)$r['id']); ?><a class="qcard" href="<?= e(url('/library/' . $r['slug'])) ?>"><?php if ($ph): ?><img src="<?= e(photo_url($ph[0]['path'])) ?>" alt=""><?php else: echo botanical($r['crop']); endif; ?><div><strong><?= e(L($r['name_ar'], $r['name_en'])) ?></strong> <span class="badge sand"><?= e(kind_label($r['kind'])) ?></span><div class="muted small"><?= e($r['crop'] !== '' ? crop_name($r['crop']) : L('عدة محاصيل', 'Several crops')) ?></div></div></a><?php endforeach; ?></div>
-<p class="notice"><?= e(L('مواد عامة للتعريف بالمشكلة فقط. لا جرعات للمبيدات في بيدار.', 'General information to help you recognise a problem. Bidar never gives pesticide doses.')) ?></p>
+<div class="stack">
+<h1 class="deskonly"><?= e(L('مكتبة الأمراض والآفات', 'Disease & pest library')) ?></h1>
+<nav class="pills green" aria-label="<?= e(t('f_crop')) ?>"><a href="<?= e($link(['crop' => ''])) ?>" class="<?= $crop === '' ? 'on' : '' ?>"><?= e(t('all_crops')) ?></a><?php foreach (array_slice(array_keys(page_crops()), 0, 8) as $c): ?><a href="<?= e($link(['crop' => $c])) ?>" class="<?= $crop === $c ? 'on' : '' ?>"><?= e(crop_name($c)) ?></a><?php endforeach; ?></nav>
+<form class="sbox" method="get"><?= icon('search') ?><input name="s" value="<?= e($s) ?>" placeholder="<?= e(L('ابحث باسم الآفة أو العَرَض', 'Search by pest or symptom')) ?>" aria-label="<?= e(t('search')) ?>"><?php if ($crop !== ''): ?><input type="hidden" name="crop" value="<?= e($crop) ?>"><?php endif; ?>
+<select name="kind" aria-label="<?= e(L('النوع', 'Type')) ?>" data-autosubmit><option value=""><?= e(t('all')) ?></option><?php foreach ($kinds as $k => $n): ?><option value="<?= $k ?>" <?= $kind === $k ? 'selected' : '' ?>><?= e($n) ?></option><?php endforeach; ?></select></form>
+<?php if (!$rows): ?><div class="card center"><p><?= e(L('لا نتائج.', 'No results.')) ?></p></div><?php else: ?>
+<div class="lc"><?php foreach ($rows as $r): $ph = photos_of('LB', (int)$r['id']); ?><a href="<?= e(url('/library/' . $r['slug'])) ?>"><span class="ico <?= $r['kind'] === 'pest' ? 't' : ($r['kind'] === 'disease' ? 'b' : 'y') ?>" style="overflow:hidden"><?php if ($ph): ?><img src="<?= e(photo_url($ph[0]['path'])) ?>" alt="" style="width:100%;height:100%;object-fit:cover"><?php else: ?><?= botanical($r['crop']) ?: icon('leaf') ?><?php endif; ?></span><span class="grow"><b><?= e(L($r['name_ar'], $r['name_en'])) ?></b><span class="sub"><?= e(kind_label($r['kind'])) ?> · <?= e($r['crop'] !== '' ? crop_name($r['crop']) : L('عدة محاصيل', 'Several crops')) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div>
+<?php endif; ?>
+<p class="muted small"><?= e(L('مواد عامة للتعريف بالمشكلة فقط. لا جرعات للمبيدات في بيدار.', 'General information to help you recognise a problem. Bidar never gives pesticide doses.')) ?></p>
+</div>
 <?php page(L('مكتبة الأمراض والآفات', 'Disease & pest library'), ob_get_clean());
 }
 
@@ -118,15 +133,24 @@ function h_library_item(string $slug): void
     $u = current_user();
     $ph = gallery('LB', (int)$r['id']);
     $shops = (int)val("SELECT COUNT(*) FROM users WHERE seller_verified = 1 AND banned = 0");
+    $other = all("SELECT slug,name_ar,name_en,kind,crop FROM library WHERE published = 1 AND slug <> ? AND crop = ? ORDER BY id LIMIT 3", [$slug, (string)$r['crop']]);
+    $rev = (int)$r['reviewed_by'] > 0 ? one('SELECT id,name,expert_level FROM users WHERE id = ?', [(int)$r['reviewed_by']]) : null;
     ob_start(); ?>
-<p><a href="<?= e(url('/library')) ?>">‹ <?= e(L('المكتبة', 'Library')) ?></a></p>
-<article class="card"><span class="badge sand"><?= e(kind_label($r['kind'])) ?></span> <?php if ($r['crop'] !== ''): ?><a class="badge ok" href="<?= e(url('/crops/' . $r['crop'])) ?>"><?= e(crop_name($r['crop'])) ?></a><?php endif; ?>
-<h1><?= e(L($r['name_ar'], $r['name_en'])) ?></h1><?= draft_notice((int)$r['reviewed_by'] > 0) ?><?= $ph ?>
-<?php foreach (['symptoms' => L('الأعراض', 'Symptoms'), 'causes' => L('الأسباب', 'Causes'), 'prevention' => L('الوقاية', 'Prevention'), 'treatment' => L('العلاج (الطبيعي والحيوي أولاً)', 'Treatment (natural and biological first)')] as $k => $title): if (pick($r, $k) === '') continue; ?>
-<h2><?= e($title) ?></h2><div class="prose"><?= nl2p(pick($r, $k)) ?></div><?php endforeach; ?>
+<div class="stack">
+<div><span class="muted small"><?= e(L('المكتبة', 'Library')) ?><?= $r['crop'] !== '' ? ' · ' . e(crop_name($r['crop'])) : '' ?> · <?= e(kind_label($r['kind'])) ?></span>
+<h1 style="margin:4px 0 0;font-size:22px"><?= e(L($r['name_ar'], $r['name_en'])) ?></h1>
+<?php if (lang() === 'ar' && $r['name_en'] !== ''): ?><span class="muted small" dir="ltr" lang="en"><?= e($r['name_en']) ?></span><?php endif; ?></div>
+<?= $ph ?>
+<?= draft_notice((int)$r['reviewed_by'] > 0) ?>
+<?php foreach (['symptoms' => L('الأعراض', 'Symptoms'), 'causes' => L('السبب', 'Cause'), 'prevention' => L('الوقاية', 'Prevention'), 'treatment' => L('العلاج (الطبيعي والحيوي أولاً)', 'Treatment (natural and biological first)')] as $k => $title): if (pick($r, $k) === '') continue; ?>
+<section><h2 style="margin:0;font-size:16px"><?= e($title) ?></h2><div class="prose" style="font-size:14px"><?= nl2p(pick($r, $k)) ?></div></section><?php endforeach; ?>
 <div class="notice"><?= e(t('chem_notice')) ?></div>
-<div class="cta" style="margin-top:12px"><a class="btn" href="<?= e(url('/heal?crop=' . $r['crop'])) ?>"><?= e(L('عالج نبتتك', 'Heal your plant')) ?></a><a class="btn ghost" href="<?= e(url('/heal/shops')) ?>"><?= e(L('اسأل محلاً مرخصاً', 'Ask a licensed shop')) ?></a><a class="btn ghost" href="<?= e(url('/ask?crop=' . $r['crop'])) ?>"><?= e(L('اسأل المجتمع', 'Ask the community')) ?></a></div></article>
-<?php page(L($r['name_ar'], $r['name_en']), ob_get_clean());
+<a class="btn block" href="<?= e(url('/heal?crop=' . $r['crop'])) ?>"><?= icon('cam') ?><?= e(L('تشك في إصابة نبتتك؟ صوّرها الآن', 'Think your plant has it? Photograph it now')) ?></a>
+<div class="tiles2"><a href="<?= e(url('/heal/shops')) ?>"><span class="ico t"><?= icon('store') ?></span><?= e(L('اسأل محلاً مرخصاً', 'Ask a licensed shop')) ?></a><a href="<?= e(url('/ask?crop=' . $r['crop'])) ?>"><span class="ico"><?= icon('q') ?></span><?= e(L('اسأل المجتمع والخبراء', 'Ask the community and experts')) ?></a></div>
+<?php if ($rev): ?><a class="sellerbox" href="<?= e(url('/expert/' . $rev['id'])) ?>" style="text-decoration:none;color:inherit"><span class="av g"><?= e(initial((string)$rev['name'])) ?></span><span><b><?= e(L('راجعه: ', 'Reviewed by ') . $rev['name']) ?></b><span class="vline"><?= icon('shield') ?><?= e(expert_level_name((string)$rev['expert_level'])) ?></span></span></a><?php endif; ?>
+<?php if ($other): ?><section><?= sh(sprintf(L('مشاكل أخرى في %s', 'Other problems in %s'), crop_name((string)$r['crop'])), '/library?crop=' . $r['crop']) ?><div class="lc"><?php foreach ($other as $o): ?><a href="<?= e(url('/library/' . $o['slug'])) ?>"><span class="ico t"><?= icon('leaf') ?></span><span class="grow"><b><?= e(L($o['name_ar'], $o['name_en'])) ?></b><span class="sub"><?= e(kind_label($o['kind'])) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div></section><?php endif; ?>
+</div>
+<?php page(L($r['name_ar'], $r['name_en']), ob_get_clean(), ['head' => ['title' => L('مكتبة الآفات والأمراض', 'Pest and disease library'), 'back' => '/library']]);
 }
 
 /** My crops (spec #38). */
