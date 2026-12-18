@@ -14,4 +14,7 @@ deployment:
     - /bin/cp -R app/. $APP/
     - /bin/mkdir -p $APP/bin
     - /bin/cp -R bin/. $APP/bin/
+    # Keep cPanel's password protection (Directory Privacy) section of .htaccess across deploys.
+    - /bin/sed -n '/cp:ppd/,$p' $WEB/.htaccess > /home/adfbface/.bidar-ppd 2>/dev/null || /bin/true
     - /bin/cp -R public/. $WEB/
+    - /bin/cat /home/adfbface/.bidar-ppd >> $WEB/.htaccess
