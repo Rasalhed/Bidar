@@ -73,7 +73,7 @@ function h_heal_mine(): void
     $u = require_login();
     $rows = all('SELECT * FROM diagnoses WHERE user_id = ? ORDER BY id DESC LIMIT 50', [$u['id']]);
     ob_start();
-    echo '<div class="head"><h1>' . e(L('تشخيصاتي السابقة', 'My diagnoses')) . '</h1><a class="btn" href="' . e(url('/heal')) . '">' . e(L('تشخيص جديد', 'New diagnosis')) . '</a></div>';
+    echo '<div class="head"><h1>' . e(L('تشخيصاتي السابقة', 'My past diagnoses')) . '</h1><a class="btn" href="' . e(url('/heal')) . '">' . e(L('تشخيص جديد', 'New diagnosis')) . '</a></div>';
     if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
     echo '<div class="list">';
     foreach ($rows as $d) {

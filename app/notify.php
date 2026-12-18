@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 function notif_types(): array
 {
-    return ['care' => L('تذكيرات العناية', 'Care reminders'), 'weather' => L('تنبيهات الطقس', 'Weather alerts'), 'ministry' => L('تنبيهات الوزارة', 'Ministry alerts'),
+    return ['care' => L('تذكيرات العناية', 'Care reminders'), 'weather' => L('تنبيهات الطقس', 'Weather alerts'), 'ministry' => L('التنبيهات الرسمية', 'Official alerts'),
         'replies' => L('الإجابات على أسئلتي ومنشورات مجموعاتي', 'Answers to my questions and posts in my groups'), 'market' => L('العروض والطلبات في السوق', 'Marketplace offers and orders'), 'heal' => L('متابعة التشخيصات', 'Diagnosis follow-ups')];
 }
 
@@ -62,9 +62,9 @@ function h_alerts(): void
     $u = current_user();
     $list = alerts_for((string)($u['wilayat'] ?? ''), 30);
     ob_start();
-    echo '<h1>' . e(L('تنبيهات الوزارة والطقس', 'Ministry and weather alerts')) . '</h1>';
+    echo '<h1>' . e(L('التنبيهات الرسمية وتنبيهات الطقس', 'Official and weather alerts')) . '</h1>';
     if (!$list) echo '<div class="card center"><p>' . e(L('لا تنبيهات حالياً.', 'No alerts right now.')) . '</p></div>';
-    foreach ($list as $a) echo '<div class="card"><span class="badge sand">' . e($a['kind'] === 'weather' ? L('طقس', 'Weather') : L('وزارة', 'Ministry')) . '</span>' . ($a['wilayat'] !== '' ? ' <span class="badge ok">' . e(wilayat_name($a['wilayat'])) . '</span>' : '') . '<h2>' . e(pick($a, 'title')) . '</h2>' . nl2p(pick($a, 'body')) . '<p class="muted small">' . e(fmt_date((int)$a['created_at'])) . '</p></div>';
+    foreach ($list as $a) echo '<div class="card"><span class="badge sand">' . e($a['kind'] === 'weather' ? L('طقس', 'Weather') : L('رسمي', 'Official')) . '</span>' . ($a['wilayat'] !== '' ? ' <span class="badge ok">' . e(wilayat_name($a['wilayat'])) . '</span>' : '') . '<h2>' . e(pick($a, 'title')) . '</h2>' . nl2p(pick($a, 'body')) . '<p class="muted small">' . e(fmt_date((int)$a['created_at'])) . '</p></div>';
     echo '<p class="notice">' . e(L('تُنشر التنبيهات يدوياً من فريق بيدار نقلاً عن الجهات الرسمية.', 'Alerts are posted by hand by the Bidar team from official sources.')) . '</p>';
     page(L('التنبيهات', 'Alerts'), ob_get_clean());
 }
@@ -107,7 +107,7 @@ function h_notif_settings(): void
 <div class="row2"><label><?= e(L('ساعات الهدوء: من', 'Quiet hours: from')) ?><select name="quiet_from"><option value=""></option><?= $sel('quiet_from') ?></select></label><label><?= e(L('إلى', 'to')) ?><select name="quiet_to"><option value=""></option><?= $sel('quiet_to') ?></select></label></div>
 <label class="check"><input type="checkbox" name="weekly" value="1" <?= pref($id, 'weekly') === '1' ? 'checked' : '' ?>> <span><?= e(L('ملخص أسبوعي واحد بدل رسائل البريد المتفرقة', 'One weekly summary instead of separate emails')) ?></span></label>
 <label class="check"><input type="checkbox" name="email_on" value="1" <?= $u['notify'] ? 'checked' : '' ?>> <span><?= e(L('أرسل لي بريداً إلكترونياً عند وصول إجابة أو طلب', 'Email me when an answer or order arrives')) ?></span></label>
-<p class="small muted"><?= e(L('تنبيهات الوزارة العاجلة لآفات النخيل قد تبقى ظاهرة في أعلى الصفحة. التنبيهات الفورية عبر المتصفح (Push) ستُضاف لاحقاً.', 'Urgent Ministry pest alerts may stay on the page. Browser push notifications will be added later.')) ?></p>
+<p class="small muted"><?= e(L('التنبيهات الرسمية العاجلة لآفات النخيل قد تبقى ظاهرة في أعلى الصفحة. التنبيهات الفورية عبر المتصفح (Push) ستُضاف لاحقاً.', 'Urgent official pest alerts may stay on the page. Browser push notifications will be added later.')) ?></p>
 <button class="btn" type="submit"><?= e(t('save')) ?></button></form>
 <?php page(L('إعدادات التنبيهات', 'Notification settings'), ob_get_clean(), ['noindex' => true]);
 }

@@ -10,8 +10,10 @@ function menu_def(): array
     $u = current_user();
     $cropSub = [['كل المحاصيل', 'All crops', '/crops']];
     foreach (page_crops() as $slug => $c) $cropSub[] = [$c[0], $c[1], '/crops/' . $slug];
-    $groupSub = [['كل المجموعات', 'All groups', '/groups'], ['أنشئ مجموعتك', 'Create your group', '/groups/new']];
-    foreach (['date', 'grape', 'mango', 'lemon', 'sidr', 'bee'] as $c) $groupSub[] = [crops()[$c][0], crops()[$c][1], '/groups?crop=' . $c];
+    // Growers' groups as named in the menus PDF (22 Oct 2026), then "Create your group" for group admins.
+    $groupSub = [['كل المجموعات', 'All groups', '/groups']];
+    foreach (menu_groups() as $g) $groupSub[] = [$g['name_ar'], $g['name_en'], '/groups/' . $g['slug']];
+    $groupSub[] = ['أنشئ مجموعتك · لمشرفي المجموعات', 'Create your group (group admins)', '/groups/new'];
     $account = $u ? [
         ['ملفي الشخصي', 'My profile', '/account'],
         ['مجموعاتي', 'My groups', '/my-groups'],
@@ -36,19 +38,19 @@ function menu_def(): array
         ]],
         ['heal', 'عالج نبتتك', 'Heal your plant', [
             ['صوّر نبتتك', 'Snap a photo', '/heal'],
-            ['تشخيصاتي السابقة', 'My diagnoses', '/heal/mine'],
+            ['تشخيصاتي السابقة', 'My past diagnoses', '/heal/mine'],
             ['خيارات العلاج', 'Treatment options', '/heal/treatments'],
             ['اسأل محلاً مرخصاً', 'Ask a licensed shop', '/heal/shops'],
             ['تأكيد من خبير', 'Expert confirmation', '/heal/expert'],
         ]],
         ['community', 'المجتمع', 'Community', [
-            ['اسأل المجتمع والخبراء', 'Ask the community', '/questions'],
+            ['اسأل المجتمع والخبراء', 'Ask the community & experts', '/questions'],
             ['مجموعات المزارعين', "Growers' groups", '/groups', $groupSub],
-            ['الخبراء', 'Experts', '/experts'],
+            ['الخبراء', 'Verified experts', '/experts'],
             ['مزارعون متمرسون', 'Experienced growers', '/growers'],
             ['الفعاليات والورش', 'Events & workshops', '/events'],
         ]],
-        ['market', 'السوق', 'Market', [
+        ['market', 'السوق', 'Marketplace', [
             ['كل الإعلانات', 'All listings', '/market'],
             ['نباتات وشتلات', 'Plants & seedlings', '/market?cat=plants'],
             ['أدوات ومستلزمات', 'Tools & supplies', '/market?cat=supplies'],
@@ -59,6 +61,21 @@ function menu_def(): array
         ]],
         ['account', 'حسابي', 'My account', $account],
     ];
+}
+
+/** The six starter groups shown in the Community menu, in the order of the menus PDF. Uses the names stored in the database. */
+function menu_groups(): array
+{
+    static $rows = null;
+    if ($rows !== null) return $rows;
+    $order = ['grapes', 'sidr', 'mango', 'bees', 'dates', 'home'];
+    try {
+        $found = [];
+        foreach (all("SELECT slug,name_ar,name_en FROM groups_ WHERE status = 'active' AND slug IN ('" . implode("','", $order) . "')") as $r) $found[$r['slug']] = $r;
+        $rows = [];
+        foreach ($order as $s) if (isset($found[$s])) $rows[] = $found[$s];
+    } catch (Throwable $e) { $rows = []; }
+    return $rows;
 }
 
 function mlabel(array $it): string { return $it[lang() === 'ar' ? 0 : 1]; }

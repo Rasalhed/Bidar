@@ -87,6 +87,7 @@ function h_crop(string $slug): void
 <div class="list"><?php foreach ($qs as $r) echo question_card($r); ?></div><?php if (!$qs): ?><div class="card center"><p><?= e(t('no_questions')) ?></p></div><?php endif; ?></section>
 <?php if ($ex): ?><section><h2><?= e(L('خبراء قريبون', 'Nearby experts')) ?></h2><div class="list"><?php foreach ($ex as $x): ?><a class="qcard" href="<?= e(url('/expert/' . $x['id'])) ?>"><div><strong><?= e($x['name']) ?></strong> <span class="badge ok"><?= e(expert_level_name($x['expert_level'])) ?></span><div class="muted small"><?= e($x['expert_title']) ?></div></div></a><?php endforeach; ?></div></section><?php endif; ?>
 <?php if ($ls): ?><section><h2><?= e(L('إعلانات لهذا المحصول', 'Listings for this crop')) ?></h2><div class="lgrid"><?php foreach ($ls as $r) echo listing_card($r); ?></div></section><?php endif; ?>
+<?php if ($grp): ?><section class="card crop-group"><h2><?= e(L('مجموعة المزارعين لهذا المحصول', "This crop's growers' group")) ?></h2><p><?= e(L('تواصل مع مزارعين يزرعون المحصول نفسه، واطرح أسئلتك وشارك تجربتك.', 'Meet growers of the same crop, ask questions and share your experience.')) ?></p><a class="btn" href="<?= e(url('/groups/' . $grp['slug'])) ?>"><?= e(L($grp['name_ar'], $grp['name_en'])) ?> ›</a></section><?php endif; ?>
 <?php page($name, ob_get_clean()); }
 
 function kind_label(string $k): string { return ['pest' => L('آفة', 'Pest'), 'disease' => L('مرض', 'Disease'), 'disorder' => L('اضطراب', 'Disorder')][$k] ?? $k; }

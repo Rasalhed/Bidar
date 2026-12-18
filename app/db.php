@@ -187,7 +187,7 @@ function migrate_columns(): void
     add_column('listings', 'sold_at', 'INT NOT NULL DEFAULT 0');
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3; // 3: starter groups renamed to the menus PDF names (Dec 2026)
 
 function install_schema(): void
 {
