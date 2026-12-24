@@ -43,7 +43,8 @@ function schema(array $properties): array
 function request_body(string $name, string $instruction, array $schema, array $inputs, ?array $attachment): array
 {
     $content = [['type'=>'input_text','text'=>garden_json($inputs)]];
-    if ($attachment) $content[] = $attachment;
+    // A plan or report supplies one part. A plant check can include several views.
+    if ($attachment) array_push($content, ...(array_is_list($attachment) ? $attachment : [$attachment]));
     return [
         'model'=>function_exists('openai_model') ? \openai_model($attachment ? 'lab' : 'garden')
             : ($attachment ? cfg('openai_vision_model','gpt-6.1-terra') : cfg('openai_text_model','gpt-6-luna')),

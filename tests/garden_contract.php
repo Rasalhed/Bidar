@@ -154,3 +154,19 @@ chat_apply($uid,$rows);
 verify((int)val('SELECT COUNT(*) FROM garden_plants')===$before && (int)val('SELECT COUNT(*) FROM garden_map WHERE x=1 AND y=8 AND plant_id=? AND zone_id=0',[$plant])===1,
     'link existing inventory without duplicating or assigning valves');
 rejected(fn()=>chat_apply($uid,$rows),'simultaneous approval cannot reapply');
+
+$photo = ['type'=>'input_image','image_url'=>'data:image/jpeg;base64,/9j/','detail'=>'high'];
+$request = Bidar\Garden\request_body('heal','test',heal_format(),['crop'=>'Date palm','note'=>'Sticky leaves'],[$photo,$photo]);
+verify(!$request['store'] && $request['text']['format']['strict'] && array_slice($request['input'][0]['content'],1)===[$photo,$photo],
+    'one private multimodal request retains both plant photos');
+$result = ['outcome'=>'possible','diagnosis'=>'Possible Dubas bug','second'=>'','confidence'=>'medium',
+    'library_hint'=>'dubas-bug','explanation'=>'Sticky spots on a palm.','next_step'=>'Look for insects on the underside.'];
+verify(heal_validate($result)['library_hint']==='dubas-bug','valid photo finding');
+foreach (['retake','unclear','no_visible_issue'] as $outcome) {
+    $clean = heal_validate(['outcome'=>$outcome]+$result);
+    verify($clean['diagnosis']==='' && $clean['library_hint']==='' && $clean['treatment_types']===[], 'no forced diagnosis on '.$outcome);
+}
+foreach (['next_step'=>'Mix two tablespoons','explanation'=>'استخدم ٥ كجم من السماد','second'=>'Apply 10 ml per litre',
+          'confidence'=>'certain','library_hint'=>'unknown','outcome'=>'confirmed','diagnosis'=>''] as $field=>$value) {
+    rejected(fn()=>heal_validate([$field=>$value]+$result),'unsafe or invalid photo field withheld: '.$field);
+}

@@ -3,20 +3,12 @@ declare(strict_types=1);
 
 /* Heal your plant (عالج نبتتك): photo -> AI suggestion -> library page -> treatment types -> licensed shops -> expert confirmation. Spec #36, #39, #12, #48. */
 
-function lib_match(string $hint, string $name): string
-{
-    if ($hint !== '' && val('SELECT COUNT(*) FROM library WHERE slug = ?', [$hint])) return $hint;
-    if (mb_strlen($name) >= 4) {
-        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($name, 0, 40)) . '%';
-        $s = val("SELECT slug FROM library WHERE name_en LIKE ? ESCAPE '!' OR name_ar LIKE ? ESCAPE '!' LIMIT 1", [$like, $like]);
-        if ($s) return (string)$s;
-    }
-    return '';
-}
+require_once __DIR__ . '/ai_heal.php';
 function conf_label(string $c): string { return ['high' => L('ثقة عالية', 'High confidence'), 'medium' => L('ثقة متوسطة', 'Medium confidence'), 'low' => L('ثقة منخفضة', 'Low confidence')][$c] ?? ''; }
 function h_heal(): void
 {
     $u = current_user(); $err = []; $note = post('note');
+    $canAssess = $u && heal_ai_available();
     $plants = $u ? plants_of((int)$u['id']) : [];
     // "what" is one of the member's plants (p12) or a crop. Older links use ?crop=, forms may post crop.
     $draft = $_SESSION['heal_draft'] ?? [];
@@ -40,21 +32,32 @@ function h_heal(): void
                 flash('info', L('صورتك محفوظة. سجّل الدخول أو أنشئ حساباً مجانياً لفحصها.', 'Your photo is kept. Log in or join for free to have it checked.'));
                 redirect('/login');
             }
+            $note = clip($note, 1000);
+            $assessment = null;
+            if (post('consent') === '1') {
+                try {
+                    garden_require($canAssess, ai_error_text('not_connected'));
+                    $assessment = heal_assess($crop, $note);
+                } catch (DomainException $e) {
+                    $err[] = $e->getMessage() . ' ' . L('بقيت صورك هنا ولم تُرسل إلى الخبراء.', 'Your photos are still here. They were not sent to experts.');
+                }
+            } elseif (post('consent') !== '0') {
+                $err[] = L('اختر طريقة فحص الصورة.', 'Choose how to check your photo.');
+            }
+        }
+        if (!$err) {
             $photos = claim_photos('heal');
             unset($_SESSION['heal_draft']);
-            $note = clip($note, 1000);
-            $abs = array_map(fn($p) => PUBLIC_DIR . '/uploads/' . $p, $photos);
-            $facts = $plant ? '. Known details: ' . implode(', ', plant_facts($plant)) : '';
-            $r = ai_run($u, 'heal', 'Crop: ' . crop_name($crop) . $facts . '. Wilayat: ' . wilayat_name((string)$u['wilayat']) . '. Note from the grower: ' . $note, $abs);
-            $res = ''; $slug = ''; $conf = ''; $second = ''; $status = 'review';
-            if ($r['ok']) { $p = ai_parse_heal($r['text']); $res = json_encode($p, JSON_UNESCAPED_UNICODE); $slug = lib_match($p['library_hint'], $p['diagnosis']); $conf = $p['confidence']; $second = $p['second']; $status = 'ai'; }
-            $id = ins('INSERT INTO diagnoses (user_id,crop,note,wilayat,result,library_slug,confidence,second_guess,status,plant_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$u['id'], $crop, $note, $u['wilayat'], $res, $slug, $conf, clip($second, 160), $status, $plant ? $plant['id'] : 0, now()]);
+            $id = ins('INSERT INTO diagnoses (user_id,crop,note,wilayat,result,library_slug,confidence,second_guess,status,plant_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [
+                $u['id'], $crop, $note, $u['wilayat'], $assessment ? garden_json($assessment) : '',
+                $assessment['library_hint'] ?? '', $assessment['confidence'] ?? '', $assessment['second'] ?? '',
+                $assessment ? 'ai' : 'review', $plant ? $plant['id'] : 0, now(),
+            ]);
             attach_photos('DG', $id, $photos);
-            if (!$r['ok']) flash('info', ai_error_text($r['error']) . ' ' . L('أُرسلت صورتك إلى الخبراء للمراجعة.', 'Your photo was sent to the experts for review.'));
             redirect('/heal/' . $id);
         }
     }
-    page(L('شخّص نبتتك', 'Diagnose a plant'), view('diagnose', ['u' => $u, 'err' => $err, 'plants' => $plants, 'what' => $what, 'note' => $note, 'kept' => draft_photos('heal')]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : '/']);
+    page(L('شخّص نبتتك', 'Diagnose a plant'), view('diagnose', compact('u','canAssess','err','plants','what','note') + ['kept' => draft_photos('heal')]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : '/']);
 }
 
 function diag_status_badge(array $d): string

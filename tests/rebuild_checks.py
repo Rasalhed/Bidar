@@ -54,25 +54,49 @@ def run_rebuild_checks(db):
 
     # diagnosis
     s, h, _ = req(a, '/heal'); check('no crop is preselected', s == 200 and not re.search(r'name="what"[^>]*checked', h))
+    check('members choose the photo recipient explicitly', 'OpenAI' in h and h.count('name="consent"') == 2 and not re.search(r'name="consent"[^>]*checked', h))
     s, h, _ = req(a, f'/heal?plant={pid}'); check('checking from a plant selects it', bool(re.search(rf'value="p{pid}" checked', h)))
     photo = [('photos[]', ('leaf.png', 'image/png', png()))]
     s, h, _ = post(a, '/heal', '/heal', {'note': 'spots'}, photo)
     kept = re.search(r'name="keep\[\]" value="(drafts/[0-9a-f]{24}\.jpg)"', h)
     check('a missing plant keeps the photo', s == 200 and 'flash err' in h and bool(kept) and 'spots' in h)
-    s, _, hd = req(a, '/heal', {'csrf': csrf(h), 'what': f'p{pid}', 'keep[]': kept[1] if kept else ''})
+    form = {'csrf': csrf(h), 'what': f'p{pid}', 'keep[]': kept[1] if kept else ''}
+    s, h, _ = req(a, '/heal', form)
+    check('no implicit photo sharing or diagnosis', s == 200 and 'Choose how to check' in h and kept[1] in h
+          and not row('SELECT 1 FROM diagnoses WHERE user_id=?', uid) and not row("SELECT 1 FROM ai_log WHERE kind='heal' AND user_id=?", uid))
+    s, _, hd = req(a, '/heal', dict(form, consent='1'))
     durl = hd.get('Location') or ''
     check('the kept photo is used', '/heal/' in durl, durl)
     s, h, _ = req(a, durl)
     check('result: labelled AI, words for confidence, matching advice', 'AI suggestion' in h and 'Medium confidence' in h and '/library/dubas-bug' in h and 'Keep natural' not in h and 'sticky' not in h.partition('class="advice"')[2].lower())
     check('no dose reaches the page', not re.search(r'\d+\s*ml\s*(/|per)', h))
+    check('a private photo result is owner-only', req(b, durl)[0] == 404)
+    check('one validated assessment uses one credit', row("SELECT COUNT(*) FROM ai_log WHERE kind='heal' AND user_id=?", uid)[0] == 1)
     s, h, _ = req(a, purl); check('the check is in the plant history', durl in h)
     g = client(); req(g, '/lang/en')
-    s, h, _ = req(g, '/heal'); s, _, hd = req(g, '/heal', {'csrf': csrf(h), 'what': 'lemon'}, photo)
+    s, h, _ = req(g, '/heal')
+    check('no AI choice on the visitor form', 'name="consent"' not in h)
+    s, _, hd = req(g, '/heal', {'csrf': csrf(h), 'what': 'lemon', 'consent': '1'}, photo)
     check('a visitor can choose a photo before signing in', s == 302 and hd.get('Location') == '/login')
     s, h, _ = req(g, '/login'); s, _, hd = req(g, '/login', {'csrf': csrf(h), 'id': 'plants2@example.com', 'password': 'a-long-password-1'})
     check('sign-in returns to the check', hd.get('Location') == '/heal')
     s, h, _ = req(g, '/heal'); check('with the photo and crop still there', 'name="keep[]"' in h and bool(re.search(r'value="lemon" checked', h)))
     check('photo previews are allowed by the security policy', "img-src 'self' data: blob:" in req(g, '/heal')[2].get('Content-Security-Policy', ''))
+    kept = re.search(r'name="keep\[\]" value="(drafts/[^"]+)"', h)
+    check('the guest choice never authorizes sharing after login', not re.search(r'name="consent"[^>]*checked', h))
+    old_limit = row("SELECT v FROM settings WHERE k='ai_limit_member'")[0]
+    db.execute("UPDATE settings SET v='0' WHERE k='ai_limit_member'")
+    db.commit()
+    try:
+        s, h, _ = req(g, '/heal', {'csrf': csrf(h), 'what': 'lemon', 'consent': '1', 'keep[]': kept[1]})
+        check('over quota retains the draft without forwarding to experts', s == 200 and kept[1] in h and 'not sent to experts' in h
+              and not row("SELECT 1 FROM diagnoses WHERE user_id=(SELECT id FROM users WHERE email='plants2@example.com')"))
+    finally:
+        db.execute("UPDATE settings SET v=? WHERE k='ai_limit_member'", (old_limit,))
+        db.commit()
+    s, _, hd = req(g, '/heal', {'csrf': csrf(h), 'what': 'lemon', 'consent': '0', 'keep[]': kept[1]})
+    check('expert review bypasses the AI provider', s == 302 and 'Your photo is with the experts' in req(g, hd['Location'])[1]
+          and row("SELECT COUNT(*) FROM ai_log WHERE kind='heal' AND user_id=(SELECT id FROM users WHERE email='plants2@example.com')")[0] == 0)
 
     # asking: photo kept after an error, plant details only with consent
     s, h, _ = post(a, f'/ask?plant={pid}', '/ask', {'plant': pid, 'crop': 'mango', 'title': 'Mango leaves dry', 'body': 'short'}, photo)

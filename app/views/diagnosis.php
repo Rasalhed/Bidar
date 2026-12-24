@@ -11,6 +11,11 @@ $ask = function (bool $strong) use ($own, $d) { if (!$own || $d['status'] !== 'a
 <?php if ($name !== ''): ?><p class="eyebrow"><?= e($done ? L('السبب', 'Cause') : L('السبب المحتمل', 'Possible cause')) ?></p><h1 dir="auto"><?= e($name) ?></h1>
 <?php if (!$done && $level): ?><p class="sure"><i class="f"></i><i class="<?= $level > 1 ? 'f' : '' ?>"></i><i class="<?= $level > 2 ? 'f' : '' ?>"></i><strong><?= e(conf_label((string)$d['confidence'])) ?></strong></p><?php endif; ?>
 <?php if ($d['second_guess'] !== '' && !$done): ?><p><?= e(L('وقد يكون أيضاً:', 'It could also be:')) ?> <span dir="auto"><?= e($d['second_guess']) ?></span></p><?php endif; ?>
+<?php elseif ($r && !$done): ?><h1><?= e(match ($r['outcome'] ?? '') {
+    'retake' => L('نحتاج إلى صورة أوضح', 'Please take a clearer photo'),
+    'no_visible_issue' => L('لا تظهر مشكلة واضحة في الصورة', 'No clear issue is visible in the photo'),
+    default => L('لا يمكن تحديد السبب من الصورة وحدها', 'The cause is unclear from this photo'),
+}) ?></h1>
 <?php else: ?><h1><?= e(L('صورتك عند الخبراء', 'Your photo is with the experts')) ?></h1><p><?= e(L('سنرسل لك تنبيهاً عندما يراجعها خبير. وحتى ذلك الحين، لا ترش أي مبيد.', 'We will notify you when an expert has reviewed it. Until then, do not spray anything.')) ?></p><?php endif; ?>
 </div></article>
 <?php if ($done): ?><section class="card"><h2><?= e($d['status'] === 'corrected' ? L('صحّح الخبير النتيجة', 'The expert corrected this result') : L('أكّد الخبير النتيجة', 'The expert confirmed this result')) ?></h2><p dir="auto"><?= e((string)$d['confirm_note']) ?></p></section><?php endif; ?>
@@ -21,6 +26,7 @@ $ask = function (bool $strong) use ($own, $d) { if (!$own || $d['status'] !== 'a
 <?php if ($low) $ask(true); ?>
 <section class="advice" aria-label="<?= e(L('الخطوة التالية', 'Next step')) ?>">
 <div><h2><?= icon('check') ?><?= e(L('افعل الآن', 'Do now')) ?></h2><?php if ($lib): ?><p><?= e(pick($lib, 'treatment')) ?></p><p class="small"><strong><?= e(L('ولمنع انتشارها:', 'To stop it spreading:')) ?></strong> <?= e(pick($lib, 'prevention')) ?></p><?= trust((int)$lib['reviewed_by'] > 0 ? 'expert' : 'draft') ?>
+<?php elseif (!$done && !empty($r['next_step'])): ?><p dir="auto"><?= e($r['next_step']) ?></p>
 <?php else: ?><p><?= e(L('ليس لدينا دليل لهذه المشكلة، لذلك لن نخمّن. اعرض الصورة على خبير، وراقب إن كانت العلامات تنتشر.', 'We have no guide for this problem, so we will not guess. Show the photo to an expert, and watch whether the signs spread.')) ?></p><?php endif; ?></div>
 <div class="avoid"><h2><?= icon('warn') ?><?= e(L('تجنّب', 'Avoid')) ?></h2><ul><li><?= e(L('رش أي مبيد قبل تأكد السبب.', 'Spraying anything before the cause is confirmed.')) ?></li><li><?= e(L('نقل نباتات أو فسائل أو أدوات غير نظيفة إلى مكان آخر.', 'Moving plants, offshoots or uncleaned tools elsewhere.')) ?></li><li><?= e(L('أي جرعة لا يذكرها ملصق المنتج. بيدار لا يعطي جرعات.', 'Any dose that is not on the product label. Bidar gives no doses.')) ?></li></ul></div>
 </section>

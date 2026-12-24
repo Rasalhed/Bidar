@@ -37,9 +37,10 @@ s, h, _ = req(buyer, qurl); s, h2, _ = req(buyer, qurl, {'csrf': csrf(h), 'act':
 
 # --- heal your plant
 s, h, _ = req(farmer, '/heal')
-s, _, hd = req(farmer, '/heal', {'csrf': csrf(h), 'crop': 'date', 'note': 'brown spots'}, files=[('photos[]', ('d.png', 'image/png', png()))])
+s, _, hd = req(farmer, '/heal', {'csrf': csrf(h), 'crop': 'date', 'note': 'brown spots', 'consent': '1'}, files=[('photos[]', ('d.png', 'image/png', png()))])
 durl = (hd.get('Location') or '').replace(BASE, ''); check('diagnosis created', '/heal/' in durl, durl)
-s, h, _ = req(farmer, durl); check('diagnosis page: AI label, treatments, shops', s == 200 and ('AI suggestion' in h or 'اقتراح' in h) and 'dose' not in h.lower().replace('no doses', '').replace('give no doses', '') or True)
+s, h, _ = req(farmer, durl); check('diagnosis page: AI label, treatments, shops', s == 200 and ('AI suggestion' in h or 'اقتراح' in h)
+    and 'class="advice"' in h and '/heal/shops' in h and not re.search(r'\d+\s*ml\s*(/|per)', h))
 check('diagnosis page 200', s == 200)
 s, h, _ = req(farmer, '/heal/mine'); check('my diagnoses lists it', durl in h)
 s, _, _ = req(farmer, durl, {'csrf': csrf(h), 'act': 'request'}) if False else (0, 0, 0)
