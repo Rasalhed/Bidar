@@ -191,3 +191,6 @@ verify(!farm_review($owner,$import)['actions'], 'identical farm upload is a no-o
 $collision = [['cell'=>'C1','ref'=>'R9']+$import[4],['cell'=>'B1','ref'=>'R8']+$import[5]];
 rejected(fn()=>farm_apply($owner,$collision), 'occupied cell prevents the whole import');
 verify(count(plants_of($owner))===2,'no partial import');
+
+require __DIR__.'/grid_plants.php';
+require __DIR__.'/water_plan.php';

@@ -140,6 +140,8 @@ function garden_zone_write(int $uid): void
     }
     if ($action==='remove_zone'){
         garden_tx(function() use ($uid,$id){
+            chat_lock_map($uid);
+            water_forget_zone($uid,$id);
             q('UPDATE garden_map SET zone_id=0 WHERE user_id=? AND zone_id=?',[$uid,$id]);
             q('DELETE FROM garden_samples WHERE user_id=? AND zone_id=?',[$uid,$id]);
             q('DELETE FROM garden_runs WHERE user_id=? AND zone_id=?',[$uid,$id]);

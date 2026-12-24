@@ -173,6 +173,7 @@ function h_account(): void
             $qid = (int)post('id');
             if (one('SELECT id FROM questions WHERE id=? AND user_id=?', [$qid, $u['id']])) { delete_question($qid); flash('ok', t('deleted')); }
         } elseif ($act === 'delete_account' && post('confirm') === 'DELETE') {
+            water_forget_user((int)$u['id']);
             foreach (all('SELECT id FROM questions WHERE user_id = ?', [$u['id']]) as $r) delete_question((int)$r['id']);
             foreach (all('SELECT id FROM listings WHERE user_id = ?', [$u['id']]) as $r) { delete_photos('l', (int)$r['id']); }
             q('DELETE FROM listings WHERE user_id = ?', [$u['id']]);

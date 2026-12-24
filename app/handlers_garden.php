@@ -70,6 +70,9 @@ function garden_limit(string $table, int $uid, int $limit, string $tab): void
 function garden_write(int $uid, string $tab): never
 {
     csrf_check();
+    if ($tab === 'layout' && in_array(post('act'), ['grid_plant','grid_unmap','plan_node','plan_pipe','plan_remove_node','plan_remove_pipe'],true)) {
+        grid_planner_save($uid);
+    }
     if (isset(garden_tools()[$tab])) garden_tool_write($uid, $tab);
     $action = post('act');
     $id = (int)post('id');
@@ -301,7 +304,7 @@ function h_garden(string $tab='home'): void
     if($tab==='home') { page(garden_words('My plants','نباتاتي'),garden_plants_home($uid,$profile),['noindex'=>true,'back'=>'/']); return; }
     $names=['tasks'=>garden_words('Tasks','المهام'),'profile'=>garden_words('Garden profile','بيانات الحديقة')]+array_map('garden_text',garden_categories())+garden_tools();
     ob_start(); ?>
-<div class="stack solo garden-page">
+<div class="stack solo garden-page<?= $tab === 'layout' ? ' planner-page' : '' ?>">
 <?php if(isset($names[$tab])): ?><h1><?= e($names[$tab]) ?></h1><?php endif; ?>
 <?php if($tab==='profile'): garden_profile_form($profile);
 elseif($tab==='plants'): garden_plant_view($uid);

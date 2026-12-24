@@ -162,18 +162,24 @@ function garden_layout_view(int $uid): void
     $cells=[]; $marks=[];
     foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r;
     foreach(garden_landmarks($uid) as $mark) $marks[$mark['x'].'-'.$mark['y']]=$mark; ?>
+<?= view('grid_planner',['plan'=>grid_planner_data($uid)]) ?>
+<noscript>
 <?= view('farm_link') ?>
+</noscript>
 <?php if ($records = farm_saved_layout($uid, $savedAt)): ?>
-<section class="card">
-<?= view('farm_physical',['records'=>$records,'plants'=>plants_of($uid),'preview'=>false]) ?>
+<details class="card" id="source-layout">
+<summary><?= e(L('المخطط الميداني المستورد','Imported physical layout')) ?></summary>
+<p class="muted small"><?= e(L('يعرض ترتيب المواقع في الملف الأصلي. تعديلات الشبكة لا تغيّر هذا الترتيب.', 'This keeps the original arrangement from the file. Moving plants on the grid leaves that arrangement intact.')) ?></p>
+<div id="source-plants"><?= view('farm_physical',['records'=>$records,'plants'=>plants_of($uid),'preview'=>false]) ?></div>
 <details class="more">
 <summary><?= e(L('إدارة المخطط المستورد','Manage imported layout')) ?></summary>
 <form action="<?= e(url('/garden/import')) ?>" method="post" class="form">
 <?php garden_hidden('forget',['saved'=>$savedAt]); ?>
 <label class="check"><input type="checkbox" name="confirm" value="1" required><span><?= e(L('احذف المخطط الميداني فقط واحتفظ بنباتاتي وخاناتها وملف الحديقة.', 'Remove only the imported physical layout. Keep my plants, grid and garden profile.')) ?></span></label>
 <button type="submit" class="btn ghost danger small"><?= e(L('حذف المخطط الميداني','Remove physical layout')) ?></button>
-</form></details></section>
+</form></details></details>
 <?php endif; ?>
+<noscript>
 <section class="card"><h2><?= e(garden_words('Plant positions','مواقع النباتات')) ?></h2>
 <p><?= e(garden_words('Each planted cell shows its map code and plant ID. Select a cell to edit its position or assign a plant.', 'تظهر في الخانة المزروعة إحداثياتها ورمز النبتة. اختر خانة لتعديل الموقع أو إضافة نبتة.')) ?></p>
 <div class="gridscroll" dir="ltr"><div class="garden-grid" dir="ltr">
@@ -187,10 +193,6 @@ function garden_layout_view(int $uid): void
  class="<?= $r?'planted':'' ?>" title="<?= e($r ? $r['plant_ref'].' · '.garden_label($r,'name') : $label) ?>"
  aria-label="<?= e($r ? $label.' '.$r['plant_ref'].' '.garden_label($r,'name') : $label) ?>"><?= e($label) ?><?php if ($r): ?><small><?= e($r['plant_ref']) ?></small><?php endif; ?></button>
 <?php endfor; endfor; ?></div></div>
-<?php foreach($marks as $mark): ?><article class="garden-record">
-<strong><bdi><?= e(chat_cell((int)$mark['x'],(int)$mark['y'])) ?></bdi> · <?= e($mark['label']) ?></strong>
-<span class="muted"><?= e(chat_kinds()[$mark['kind']]) ?></span>
-<?php garden_action('remove_mark',(int)$mark['id'],L('إزالة من الخريطة','Remove from map'),true); ?></article><?php endforeach; ?>
 <form method="post" class="form" id="garden-placement"><?php garden_hidden('place'); garden_plants_menu($uid); ?>
 <div class="garden-fields">
 <label><?= e(garden_words('Column','العمود')) ?><select name="x"><?php for($x=1;$x<=12;$x++): ?><option value="<?= $x ?>"><?= chr(64+$x) ?></option><?php endfor; ?></select></label>
@@ -204,6 +206,12 @@ function garden_layout_view(int $uid): void
 <p><?= e(garden_words('Needs group','مجموعة الاحتياج').' · '.($r['irrigation_group']?:'—').' / '.garden_words('Valve','الصمام').' · '.($r['valve']?:'—')) ?></p>
 <form method="post"><?php garden_hidden('unmap',['plant_id'=>$r['plant_id']]); ?><button class="link"><?= e(garden_words('Remove from map','إزالة من الخريطة')) ?></button></form></article><?php endforeach; ?>
 </section>
+</noscript>
+<?php foreach($marks as $mark): ?><article class="garden-record">
+<strong><bdi><?= e(chat_cell((int)$mark['x'],(int)$mark['y'])) ?></bdi> · <?= e($mark['label']) ?></strong>
+<span class="muted"><?= e(chat_kinds()[$mark['kind']]) ?></span>
+<?php garden_action('remove_mark',(int)$mark['id'],L('إزالة من الخريطة','Remove from map'),true); ?></article><?php endforeach; ?>
+
 <?php }
 
 function garden_zone_view(int $uid): void
