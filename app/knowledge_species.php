@@ -6,6 +6,21 @@ function more_species(): array
 {
     $usu = static fn(string $slug):string => 'https://extension.usu.edu/yardandgarden/research/'.$slug.'-in-the-garden';
     return [
+        'barley'=>['شعير','Barley','https://www.biosaline.org/publications/salt-tolerant-barley-ideotypes-hot-arid-zones-genotypic-versus-salinity-effects-yield',
+            'سجّل صنف الشعير والغرض من زراعته وملوحة الري. عند مقارنة صنفين للحبوب، افصل وزن الحصاد عن نتائج تحليل جودة الحبوب.',
+            'Record the barley variety, intended use and irrigation salinity. When comparing grain varieties, track harvested weight and grain quality separately.'],
+        'millet'=>['دخن عادي','Proso millet','https://www.biosaline.org/publications/exploring-proso-millet-resilience-abiotic-stresses-high-yield-potential-desert',
+            'ميّز الدخن العادي عن الدخن اللؤلؤي. سجّل حرارة الجو وقت الإزهار وعدد الحبوب الممتلئة لكل صنف في كل موعد زراعة.',
+            'Distinguish proso from pearl millet. Track heat during flowering and compare filled grains per seed head by variety and sowing date.'],
+        'salicornia'=>['ساليكورنيا','Salicornia','https://www.biosaline.org/publications/effect-irrigation-salinity-and-ecotype-growth-physiological-indicators-and-seed-yield',
+            'حدّد نوع الساليكورنيا ومصدر البذور. قارن ملوحة الماء عند الإنبات وخلال النمو لأن تحمّل النبات البالغ وحده لا يكفي لاختيار مياه البذر.',
+            'Identify the Salicornia species and seed source. Compare water salinity at emergence and during later growth. Tolerance at maturity alone cannot establish a suitable salinity for sowing.'],
+        'quinoa'=>['كينوا','Quinoa','https://www.biosaline.org/projects/quinoa-value-chain-development-uae',
+            'دوّن صنف الكينوا وقوام التربة وملوحة المياه. قارن تاريخ النضج والمحصول في مساحات صغيرة متماثلة في موقعك قبل التوسع.',
+            'Label the quinoa variety, soil texture and water salinity. Compare maturity dates and harvested weights on equally sized local trial plots before expanding.'],
+        'rice'=>['أرز','Rice','https://www.biosaline.org/news/2021-10-20-12061',
+            'سجّل مدة نمو صنف الأرز ودرجة الحرارة عند الإزهار. راجع توفر الماء طوال الموسم بما في ذلك الفاقد بالتسرّب قبل الحكم على جدوى الزراعة.',
+            'Track crop duration and temperatures at flowering for the chosen rice variety. Include seepage in the seasonal water budget when assessing whether the site can support the crop.'],
         'cherry'=>['كرز حلو','Sweet cherry','https://extension.usu.edu/boxelder/agriculture/fruit-trees/sweet-cherries',
             'دوّن اسم الصنف وموعد التزهير لكل شجرة كرز. بعض الأصناف مثل لابينز ذاتية الإخصاب وأصناف أخرى تحتاج صنفاً متوافقاً يزهر معها. تحقّق من ذلك عند ضعف العقد.',
             'Label each tree by cultivar and mark bloom dates. Some sweet cherries, including Lapins, are self-fertile. For a tree with poor fruit set, check whether its cultivar needs a compatible neighbour flowering at the same time.'],

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const KNOWLEDGE_VERSION = 2;
+const KNOWLEDGE_VERSION = 3;
 
 require_once __DIR__.'/research.php';
 
@@ -14,7 +14,9 @@ function study_notes(): array
     $crops = ['pomegranate'=>'pomegranate','palm'=>'date','date'=>'date','olive'=>'olive',
         'apricot'=>'apricot','tomato'=>'tomato','cucumber'=>'cucumber','soilless'=>'cucumber'];
     foreach ($notes as $ref=>$row) $notes[$ref][5] = $crops[explode('-',$ref)[1]] ?? '';
-    return $notes + harvest_research();
+    require_once __DIR__.'/knowledge_emirates_water.php';
+    require_once __DIR__.'/knowledge_emirates_crops.php';
+    return $notes + harvest_research() + emirates_water_research() + emirates_crop_research();
 }
 
 function study_citation(array $meta): array
@@ -25,11 +27,25 @@ function study_citation(array $meta): array
         if (!isset($notes)) {
             require_once __DIR__.'/knowledge_water.php';
             require_once __DIR__.'/knowledge_harvest.php';
-            $notes=water_citations()+harvest_citations();
+            require_once __DIR__.'/knowledge_emirates_water.php';
+            require_once __DIR__.'/knowledge_emirates_crops.php';
+            $notes=water_citations()+harvest_citations()+emirates_water_citations()+emirates_crop_citations();
         }
         static $noteUrls;
         $noteUrls ??= array_map(static fn($row)=>$row[4],study_notes());
         return isset($notes[$ref]) && $noteUrls[$ref]===$meta['source_url'] ? $notes[$ref] : [];
+    }
+    if ($meta['entry_type']==='protocol' && (str_starts_with($ref,'fao-') || str_starts_with($ref,'uae-guide-'))) {
+        static $guides, $chapters;
+        if (!isset($guides)) {
+            require_once __DIR__.'/knowledge_fao_field.php';
+            require_once __DIR__.'/knowledge_fao_water.php';
+            require_once __DIR__.'/knowledge_emirates_guides.php';
+            $guides=fao_water_protocols()+fao_field_protocols()+emirates_protocols();
+            $chapters=fao_field_citations()+emirates_protocol_citations();
+        }
+        if (!isset($guides[$ref]) || $guides[$ref][4]!==$meta['source_url']) return [];
+        return $chapters[$ref] ?? array_slice($guides[$ref],6,2);
     }
     if ($meta['entry_type']==='problem' && str_starts_with($meta['ref'],'study-')) {
         require_once __DIR__.'/knowledge_plant_health.php';
@@ -103,7 +119,11 @@ function seed_knowledge(): void
     require_once __DIR__.'/knowledge_field.php';
     require_once __DIR__.'/knowledge_orchard_care.php';
     require_once __DIR__.'/knowledge_irrigation.php';
-    $protocols = knowledge_protocols()+field_protocols()+orchard_protocols()+irrigation_protocols();
+    require_once __DIR__.'/knowledge_fao_water.php';
+    require_once __DIR__.'/knowledge_fao_field.php';
+    require_once __DIR__.'/knowledge_emirates_guides.php';
+    $protocols = knowledge_protocols()+field_protocols()+orchard_protocols()+irrigation_protocols()
+        +fao_water_protocols()+fao_field_protocols()+emirates_protocols();
     foreach (['protocol'=>$protocols,'research'=>study_notes()] as $type=>$items) {
         $existing = array_flip(array_column(all('SELECT ref FROM knowledge_items WHERE entry_type=?',[$type]),'ref'));
         foreach ($items as $ref=>$item) {
@@ -161,6 +181,13 @@ function knowledge_source(array $meta): string
     } elseif (in_array($meta['entry_type'],['protocol','research'],true)) {
         $status = '<p class="small muted">'.e(L('ملخّص بيدار · بانتظار مراجعة مختص','Bidar summary · Awaiting specialist review')).'</p>';
     }
+    $collection=source_collection($url);
+    if ($collection==='uae') {
+        $status.='<p class="small muted">'.e(L('مرجع إماراتي · قارن المناخ والارتفاع وملوحة الماء وطريقة الزراعة بظروف موقعك في عُمان.',
+            'UAE reference · Compare climate, elevation, water salinity and growing system with your site in Oman.')).'</p>';
+    } elseif ($collection==='fao') {
+        $status.='<p class="small muted">'.e(L('مرجع من الفاو · تحقّق من ملاءمة الأمثلة لظروف مزرعتك.','FAO reference · Check that the examples apply to your plot.')).'</p>';
+    }
     if (str_ends_with((string)parse_url($url,PHP_URL_HOST),'.edu')) {
         $status .= '<p class="small muted">'.e(L('إرشاد من خارج عُمان. تحقّق محلياً من ملاءمته ومن وجود الآفة.','International guidance. Confirm local conditions and any suspected pest in Oman.')).'</p>';
     }
@@ -201,6 +228,7 @@ function knowledge_records(): array
     foreach (['problem','crop','protocol','research'] as $type) foreach (knowledge_entries($type) as $r) {
         if (!knowledge_visible($r) || !$r['ai_ok'] || !knowledge_source_url($r['source_url'])) continue;
         $item = ['type'=>$type,'ref'=>$r['ref'],'crop'=>$r['crop'],'url'=>$r['source_url'],
+            'collection'=>source_collection($r['source_url']),
             'reviewed'=>!empty($r['reviewer']) || !empty($r['reviewed_by']),
             'international'=>str_ends_with((string)parse_url($r['source_url'],PHP_URL_HOST),'.edu')];
         foreach (['ar','en'] as $l) {
@@ -224,8 +252,9 @@ function h_protocols(): void
     $crop=isset(page_crops()[qs('crop')])?qs('crop'):'';
     $s=mb_substr(qs('s'),0,100);
     $terms=research_terms($s);
-    $items=array_filter($items,static fn($r)=>(!$crop || !$r['crop'] || $r['crop']===$crop)
-        && research_matches(implode(' ',[$r['title_ar'],$r['title_en'],$r['body_ar'],$r['body_en'],crop_name($r['crop'])]),$terms));
+    $scope=isset(research_collections()[qs('scope')])?qs('scope'):'';
+    $items=array_filter($items,static fn($r)=>(!$scope || source_collection($r['source_url'])===$scope) && (!$crop || !$r['crop'] || $r['crop']===$crop)
+        && research_note_matches($r,$terms));
     if ($crop) uasort($items,static fn($a,$b)=>($b['crop']===$crop)<=>($a['crop']===$crop));
-    page(L('بروتوكولات الحديقة','Garden protocols'),view('protocols',compact('items','crop','s')));
+    page(L('بروتوكولات الحديقة','Garden protocols'),view('protocols',compact('items','crop','s','scope')));
 }

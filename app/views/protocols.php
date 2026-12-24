@@ -4,6 +4,7 @@
 <p><?= e(L('إرشادات عملية من بيدار مع روابط المصادر للمراجعة.','Practical guidance from Bidar with links to the original sources.')) ?></p>
 <form class="filters" method="get">
 <input name="s" type="search" value="<?= e($s) ?>" aria-label="<?= e(t('search')) ?>" placeholder="<?= e(L('مثلاً الري أو التقليم','Try irrigation or pruning')) ?>">
+<select name="scope" aria-label="<?= e(L('المصدر','Source')) ?>"><?= opts2([''=>L('كل المصادر','All sources')]+research_collections(),$scope) ?></select>
 <select name="crop" aria-label="<?= e(t('f_crop')) ?>"><option value=""><?= e(t('all_crops')) ?></option><?= opts(page_crops(),$crop) ?></select>
 <button class="btn small"><?= e(t('search')) ?></button>
 </form>

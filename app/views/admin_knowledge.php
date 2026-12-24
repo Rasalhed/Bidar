@@ -1,5 +1,5 @@
 <?php
-$types = knowledge_types()+['papers'=>L('أوراق جامعة السلطان قابوس','SQU papers')];
+$types = knowledge_types()+['papers'=>L('الأوراق البحثية','Research papers')];
 $kindLabels = ['disease'=>kind_label('disease'),'pest'=>kind_label('pest'),'disorder'=>kind_label('disorder')];
 $editing = $edit!=='' || $adding;
 $isCrop = $type==='crop';
@@ -12,7 +12,7 @@ $problem = $type==='problem';
 </div>
 <nav class="pills"><?php foreach ($types as $key=>$label): ?><a class="<?= $key===$type?'on':'' ?>" href="<?= e(url('/admin?tab=knowledge&type='.$key)) ?>"><?= e($label) ?></a><?php endforeach; ?></nav>
 <?php if (!$editing): ?>
-<p class="small"><a class="link" href="<?= e(url('/admin?tab=knowledge&type=papers')) ?>"><?= e(sprintf(L('تصفح فهرس جامعة السلطان قابوس · %d ورقة','Browse the SQU index · %d papers'),count(paper_index()))) ?></a></p>
+<p class="small"><a class="link" href="<?= e(url('/admin?tab=knowledge&type=papers')) ?>"><?= e(sprintf(L('تصفح فهرس الأبحاث · %d ورقة','Browse the research index · %d papers'),count(paper_index()))) ?></a></p>
 <?php endif; ?>
 <?php if ($editing): ?>
 <?php if ($error): ?><div class="flash err" role="alert"><?= e($error) ?></div><?php endif; ?>
@@ -63,17 +63,18 @@ foreach ($fields as $key=>$label): ?>
 <form class="filters" method="get">
 <input type="hidden" name="tab" value="knowledge"><input type="hidden" name="type" value="<?= e($type) ?>">
 <input type="search" name="s" value="<?= e($q) ?>" placeholder="<?= e(L('ابحث بالعنوان أو النبات أو المصدر','Search text, species or source')) ?>" aria-label="<?= e(t('search')) ?>">
+<?php if ($collections): ?><select name="scope" aria-label="<?= e(L('المصدر','Source')) ?>"><?= opts2([''=>L('كل المصادر','All sources')]+$collections,$scope) ?></select><?php endif; ?>
 <select name="state" aria-label="<?= e(L('حالة النشر','Visibility')) ?>"><?= opts2([''=>L('جميع السجلات','All entries'),'ai'=>L('يستخدمها المساعد','Available to AI'),'pending'=>L('بانتظار مراجعة مختص','Awaiting specialist review'),'reviewed'=>L('مراجعة مختص','Specialist reviewed')]+$states,$filter) ?></select>
 <button class="btn ghost small"><?= e(t('filter')) ?></button>
 </form>
-<p class="muted small"><?= e(sprintf(L('%d سجل · %d متاح للمساعد','%d entries · %d available to AI'),count($matches),array_sum(array_column($matches,'ai_ok')))) ?></p>
+<p class="muted small"><?= e(sprintf(L('%d سجل · %d متاح للمساعد','%d entries · %d available to AI'),count($matches),array_sum(array_column(array_filter($matches,'knowledge_visible'),'ai_ok')))) ?></p>
 <div class="lc">
 <?php foreach ($matches as $ref=>$r): ?>
 <a href="<?= e(url($url.'&edit='.rawurlencode((string)$ref))) ?>">
 <span class="grow"><b dir="auto"><?= e(pick($r,'title') ?: $ref) ?></b>
 <span class="sub"><?= e($isCrop ? sec_names()[$r['section']] : ($problem ? kind_label($r['kind']).' · ' : '').(crop_name($r['crop']) ?: L('جميع الأنواع','All species'))) ?><?php if ($r['source_url']): ?> · <bdi><?= e(parse_url($r['source_url'],PHP_URL_HOST)) ?></bdi><?php endif; ?></span></span>
 <?php if (!empty($r['reviewer']) || !empty($r['reviewed_by'])): ?><span class="badge ok"><?= e(L('مراجعة مختص','Specialist reviewed')) ?></span><?php endif; ?>
-<?php if ($r['ai_ok']): ?><span class="badge ok"><?= e(L('المساعد','AI')) ?></span><?php endif; ?>
+<?php if (knowledge_visible($r) && $r['ai_ok']): ?><span class="badge ok"><?= e(L('المساعد','AI')) ?></span><?php endif; ?>
 <span class="badge"><?= e($states[$r['state']]) ?></span><?= icon('chev') ?></a>
 <?php endforeach; ?>
 </div>

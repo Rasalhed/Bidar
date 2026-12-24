@@ -13,10 +13,10 @@
 <?php foreach ($res['studies'] as $ref=>$r): ?>
 <a href="<?= e(url('/research?note='.rawurlencode((string)$ref))) ?>"><span class="grow"><b><?= e(pick($r,'title')) ?></b><span class="sub"><?= e(clip(pick($r,'body'),95)) ?></span></span><?= icon('chev') ?></a>
 <?php endforeach; ?>
-<?php foreach ($res['papers'] as [$year,,$title,,$doi]): ?>
-<a href="<?= e('https://doi.org/'.$doi) ?>" rel="noreferrer" target="_blank"><span class="grow"><b dir="ltr"><?= e($title) ?></b><span class="sub"><?= e(L('جامعة السلطان قابوس','Sultan Qaboos University')) ?> · <?= $year ?> ↗</span></span></a>
+<?php foreach ($res['papers'] as $id=>[$year,,$title,,$doi]): ?>
+<a href="<?= e('https://doi.org/'.$doi) ?>" rel="noreferrer" target="_blank"><span class="grow"><b dir="ltr"><?= e($title) ?></b><span class="sub"><?= e(paper_institution($res['papers'][$id])) ?> · <?= $year ?> ↗</span></span></a>
 <?php endforeach; ?>
-</div><a class="link" href="<?= e(url('/research?view=papers&s='.rawurlencode($s))) ?>"><?= e(L('البحث في فهرس الجامعة','Search the SQU index')) ?></a>
+</div><a class="link" href="<?= e(url('/research?view=papers&s='.rawurlencode($s))) ?>"><?= e(L('البحث في فهرس الأبحاث','Search all papers')) ?></a>
 </section>
 <?php endif; ?>
 <?php if (!empty($res['q'])): ?><section><h2><?= e(L('الأسئلة', 'Questions')) ?></h2><div><?php foreach ($res['q'] as $r) echo q_row($r); ?></div></section><?php endif; ?>

@@ -133,15 +133,18 @@ function admin_knowledge(array $me): void
     $q = mb_substr(qs('s'),0,140);
     $states = ['published'=>L('منشور','Published'),'draft'=>L('مسوّدة','Draft'),'archived'=>L('مؤرشف','Archived')];
     $filter = qs('state');
-    $matches = array_filter($entries,static function($r) use($q,$filter) {
+    $collections=array_intersect_key(research_collections(),array_flip(array_map('source_collection',array_column($entries,'source_url'))));
+    $scope=isset($collections[qs('scope')])?qs('scope'):'';
+    $matches = array_filter($entries,static function($r) use($q,$filter,$scope) {
+        if ($scope && source_collection($r['source_url'])!==$scope) return false;
         $reviewed=!empty($r['reviewer']) || !empty($r['reviewed_by']);
         if (!match ($filter) {
-            'ai'=>(bool)$r['ai_ok'], 'reviewed'=>$reviewed, 'pending'=>!$reviewed && $r['state']==='published',
+            'ai'=>knowledge_visible($r) && $r['ai_ok'], 'reviewed'=>$reviewed, 'pending'=>!$reviewed && $r['state']==='published',
             ''=>true, default=>$filter===$r['state'],
         }) return false;
         return $q==='' || str_contains(plain(implode(' ',[$r['ref'],$r['title_ar'],$r['title_en'],crop_name($r['crop']),$r['source_url'],
             $r['body_en']??'',$r['body_ar']??'',$r['symptoms_en']??'',$r['symptoms_ar']??'',study_citation($r)[0]??''])),plain($q));
     });
-    $vars = compact('type','edit','adding','row','error','q','filter','states','matches','url');
+    $vars = compact('type','edit','adding','row','error','q','filter','states','matches','url','scope','collections');
     page(t('admin'),admin_nav('knowledge').view('admin_knowledge',$vars),['noindex'=>true]);
 }

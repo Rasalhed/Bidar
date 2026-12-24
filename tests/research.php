@@ -18,6 +18,38 @@ declare(strict_types=1);
         if ($row['crop']!=='' && !isset(crops()[$row['crop']])) throw new RuntimeException('Unknown crop '.$row['crop']);
         if ($row['type']==='paper') throw new RuntimeException('Bibliography leaked into model context');
     }
+    $bySource=array_count_values(array_map('paper_collection',$papers));
+    verify($bySource['squ']>=600 && $bySource['uae']>=800 && $bySource['fao']>=650,
+        'SQU, UAE and FAO bibliography coverage after deduplication');
+    $countBySource=[];
+    foreach ($notes as $note) {
+        if (!preg_match('/^(uae|fao)-/',$note['ref'],$m)) continue;
+        $source=source_collection($note['source_url']);
+        if ($source!==$m[1] || !study_citation($note) || !$note['body_ar'] || !$note['body_en']) {
+            throw new RuntimeException('Missing regional text or citation '.$note['ref']);
+        }
+        $countBySource[$source]=($countBySource[$source]??0)+1;
+    }
+    verify($countBySource['uae']>=75 && $countBySource['fao']>=53 && !source_collection('https://example.ae/unverified'),
+        'regional guides and notes retain their original sources and both languages');
+    foreach (['FAO drip irrigation','الفاو الري بالتنقيط'] as $question) {
+        $drip=knowledge_select($all,$question,[],'chat');
+        verify(in_array('fao-water-drip-layout',array_column($drip,'ref'),true)
+            && !array_diff(array_column($drip,'collection'),['fao'])
+            && !in_array('fao-water-sprinkler',array_column($drip,'ref'),true),'FAO drip query uses applicable manual chapters');
+    }
+    foreach (['UAE research on date palm water use','ملوحة مياه الري للنخيل في الإمارات'] as $question) {
+        $palm=knowledge_select($all,$question,[],'chat');
+        verify(($palm[0]['crop']??'')==='date' && !array_diff(array_column($palm,'collection'),['uae'])
+            && knowledge_facts($palm)[0]['collection']==='uae','regional irrigation question selects relevant palm research');
+    }
+    verify(!knowledge_select($all,'FAO',[],'chat') && !knowledge_select($all,'what is ICBA?',[],'chat'),
+        'institution name alone cannot justify a field recommendation');
+    $saved=paper_suggestions('FAO research on irrigation');
+    preg_match_all('~href="https://doi.org/([^"]+)"~',$saved,$found);
+    $faos=array_column(array_filter($papers,fn($p)=>paper_collection($p)==='fao'),4);
+    verify($found[1] && !array_diff(array_map('html_entity_decode',$found[1]),$faos),
+        'further reading honours an explicit affiliation filter');
     $terms=research_terms('ملوحة النخيل');
     verify(research_matches('Salinity in date palms',$terms) && !research_matches('Salinity of wheat',$terms)
         && research_matches('Tomato quality in Oman',research_terms('طماطم')),'Arabic crop and salinity search in paper metadata');

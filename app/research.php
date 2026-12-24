@@ -6,7 +6,73 @@ declare(strict_types=1);
 function paper_index(): array
 {
     static $index;
-    return $index ??= require __DIR__.'/squ_index.php';
+    if (!isset($index)) {
+        $index=(require __DIR__.'/squ_index.php')+(require __DIR__.'/partner_index.php');
+        uasort($index,static fn($a,$b)=>$b[0]<=>$a[0] ?: strcmp($a[2],$b[2]));
+    }
+    return $index;
+}
+
+function research_collections(): array
+{
+    return ['squ'=>L('جامعة السلطان قابوس','Sultan Qaboos University'),
+        'uae'=>L('مؤسسات الإمارات','UAE institutions'),'fao'=>L('منظمة الأغذية والزراعة','FAO')];
+}
+
+function paper_institution(array $paper): string
+{
+    return match ($paper[5]??'squ') {
+        'icba'=>L('المركز الدولي للزراعة الملحية','International Center for Biosaline Agriculture'),
+        'adafsa'=>L('هيئة أبوظبي للزراعة والسلامة الغذائية','Abu Dhabi Agriculture and Food Safety Authority'),
+        'uaeu'=>L('جامعة الإمارات العربية المتحدة','United Arab Emirates University'),
+        'ku'=>L('جامعة خليفة','Khalifa University'),
+        'sharjah'=>L('جامعة الشارقة','University of Sharjah'),
+        'aus'=>L('الجامعة الأمريكية في الشارقة','American University of Sharjah'),
+        'fao'=>L('منظمة الأغذية والزراعة','FAO'),
+        default=>L('جامعة السلطان قابوس','Sultan Qaboos University'),
+    };
+}
+
+function paper_collection(array $paper): string
+{
+    return !isset($paper[5]) ? 'squ' : ($paper[5]==='fao'?'fao':'uae');
+}
+
+function source_collection(string $url): string
+{
+    $host=strtolower((string)parse_url($url,PHP_URL_HOST));
+    if (str_ends_with('.'.$host,'.fao.org')) return 'fao';
+    if ($host==='squ.elsevierpure.com' || str_ends_with('.'.$host,'.squ.edu.om')) return 'squ';
+    foreach (['biosaline.org','mediaoffice.abudhabi','gov.ae','uaeu.ac.ae','ku.ac.ae','sharjah.ac.ae','aus.edu'] as $institution) {
+        if (str_ends_with('.'.$host,'.'.$institution)) return 'uae';
+    }
+    // Publisher domains host studies from many regions. Only tag the exact
+    // publications for which the institution was checked in the original record.
+    static $emirates;
+    if (!isset($emirates)) {
+        require_once __DIR__.'/knowledge_emirates_crops.php';
+        $emirates=array_flip(array_column(emirates_crop_research(),4));
+    }
+    if (isset($emirates[$url])) return 'uae';
+    if ($host==='doi.org') {
+        static $lookup;
+        if (!isset($lookup)) {
+            $lookup=[];
+            foreach (paper_index() as $paper) $lookup[$paper[4]]=paper_collection($paper);
+        }
+        return $lookup[strtolower(ltrim((string)parse_url($url,PHP_URL_PATH),'/'))]??'';
+    }
+    return '';
+}
+
+function requested_collections(string $text): array
+{
+    $text=str_replace(['u.a.e','f.a.o'],['uae','fao'],plain($text));
+    $matches=[];
+    if (preg_match('/\b(?:fao|food and agriculture organi[sz]ation)\b|فاو|الاغذيه والزراعه/u',$text)) $matches[]='fao';
+    if (preg_match('/\b(?:uae|uaeu|emirates|icba|dubai|abu dhabi|sharjah|adafsa)\b|امارات|دبي|ابوظبي|ابو ظبي|الشارقه|اكبا/u',$text)) $matches[]='uae';
+    if (preg_match('/\b(?:squ|sultan qaboos university)\b|جامعه السلطان قابوس/u',$text)) $matches[]='squ';
+    return $matches;
 }
 
 function paper_topics(): array
@@ -56,7 +122,8 @@ function record_review(string $type,string $ref,int $uid): void
 // common research topics, including combinations such as ملوحة النخيل.
 function research_terms(string $query): array
 {
-    $groups = [...synonym_groups(),['زيتون','olives','olive'],['سيق','saiq','sayq'],['ري','سقي','irrigation','watering'],
+    $groups = [...synonym_groups(),['شعير','barley'],['كينوا','quinoa'],['دخن','millet'],['ساليكورنيا','salicornia'],
+        ['امارات','emirates','uae'],['دبي','dubai'],['أرز','rice'],['ري','irrigation','irrigated'],['زيتون','olives','olive'],['سيق','saiq','sayq'],['ري','سقي','irrigation','watering'],
         ['تقليم','pruning','prune'],['أصناف','varieties','cultivars'],['فستق','pistachio'],['كرز','cherry','cherries'],
         ['بطيخ','watermelon','جح'],['ذرة','maize','corn'],['الفاصوليا','bean','beans'],['شمام','cantaloupe','muskmelon'],['تربه','soil','soils'],['جفاف','drought'],['افلاج','فلج','aflaj','falaj'],
         ['مياه','ماء','water'],['حصاد','harvest','postharvest'],['جبل','jabal','jebel'],['اخضر','akhdar','akhdhar'],
@@ -100,6 +167,9 @@ function research_notes(): array
         foreach (['ar','en'] as $l) $r['body_'.$l]=$r['symptoms_'.$l].' '.$r['causes_'.$l];
         $notes['problem-'.$ref]=$r;
     }
+    foreach (knowledge_entries('protocol') as $ref=>$r) {
+        if (knowledge_visible($r) && in_array(source_collection((string)$r['source_url']),['fao','uae'],true)) $notes['protocol-'.$ref]=$r;
+    }
     return $notes;
 }
 
@@ -132,7 +202,7 @@ function research_note_matches(array $r,array $terms): bool
 
 function paper_matches(array $r,array $terms): bool
 {
-    return research_matches(implode(' ',[$r[0],$r[2],$r[3],'https://doi.org/'.$r[4]]),$terms);
+    return research_matches(implode(' ',[$r[0],$r[2],$r[3],'https://doi.org/'.$r[4],$r[5]??'squ',paper_institution($r)]),$terms);
 }
 
 function h_research(?array $admin=null): void
@@ -145,7 +215,8 @@ function h_research(?array $admin=null): void
     $topic=isset(paper_topics()[qs('topic')]) ? qs('topic') : '';
     $s=mb_substr(qs('s'),0,100);
     $onlyHidden=$admin && qs('hidden')==='1';
-    $options=['s'=>$s,'view'=>$isIndex && !$admin?'papers':'','topic'=>$isIndex?$topic:'','hidden'=>$onlyHidden?'1':''];
+    $scope=isset(research_collections()[qs('scope')])?qs('scope'):'';
+    $options=['scope'=>$scope,'s'=>$s,'view'=>$isIndex && !$admin?'papers':'','topic'=>$isIndex?$topic:'','hidden'=>$onlyHidden?'1':''];
     $link=static function(array $change=[]) use ($options,$base,$admin) {
         $query=http_build_query(array_filter(array_replace($options,$change),fn($v)=>$v!==''));
         return url($base.($query!==''?(($admin?'&':'?').$query):''));
@@ -157,12 +228,18 @@ function h_research(?array $admin=null): void
         flash('ok',t('saved'));
         redirect($base.'&'.http_build_query($options+['p'=>page_no()]));
     }
-    $paperCount=count(array_diff_key($papers,$hidden));
+    $papersForScope=array_diff_key($papers,$hidden);
+    if ($scope) {
+        $papersForScope=array_filter($papersForScope,static fn($r)=>paper_collection($r)===$scope);
+        $notes=array_filter($notes,static fn($r)=>source_collection($r['source_url'])===$scope);
+    }
+    $paperCount=count($papersForScope);
     $noteCount=count($notes);
     $terms=research_terms($s);
     if ($isIndex) {
-        $pool=$onlyHidden?array_intersect_key($papers,$hidden):array_diff_key($papers,$hidden);
-        $matches=array_filter($pool,static fn($r)=> (!$topic || $topic===$r[1]) && paper_matches($r,$terms));
+        $pool=$onlyHidden?array_filter(array_intersect_key($papers,$hidden),
+            static fn($r)=>!$scope || paper_collection($r)===$scope):$papersForScope;
+        $matches=array_filter($pool,static fn($r)=>(!$topic || $topic===$r[1]) && paper_matches($r,$terms));
     } else {
         $focus=qs('note');
         if ($focus!=='' && !isset($notes[$focus])) { not_found(); return; }
@@ -174,7 +251,7 @@ function h_research(?array $admin=null): void
     $p=min(page_no(),max(1,(int)ceil($total/$per)));
     $rows=array_slice($matches,($p-1)*$per,$per,true);
     $editLinks=$isIndex ? research_paper_links($rows,$admin?knowledge_entries('research'):$notes) : [];
-    $vars=compact('admin','link','isIndex','paperCount','noteCount','topic','s','onlyHidden','rows','p','total','per','editLinks');
+    $vars=compact('scope','admin','link','isIndex','paperCount','noteCount','topic','s','onlyHidden','rows','p','total','per','editLinks');
     page(L('مكتبة الأبحاث','Research library'),($admin?admin_nav('knowledge'):'').view('research',$vars),['noindex'=>(bool)$admin]);
 }
 
@@ -182,9 +259,10 @@ function h_research(?array $admin=null): void
 // leaves the site in a link. These are distinct from the answer's evidence.
 function paper_suggestions(string $question): string
 {
-    if (!preg_match('/\b(research|stud(y|ies)|papers?|squ|publications?)\b|بحث|بحوث|ابحاث|دراس|جامعه|اوراق/iu',plain($question))) return '';
+    if (!preg_match('/\b(research|stud(y|ies)|papers?|squ|fao|uaeu|publications?)\b|بحث|بحوث|ابحاث|دراس|جامعه|اوراق|الفاو/iu',plain($question))) return '';
+    $scope=requested_collections($question);
     $terms=knowledge_query_terms(mb_substr($question,0,360));
-    $terms=array_diff_key($terms,knowledge_words('tell show paper research published publication study studies university sultan qaboos squ please relevant find give evidence there does جامعة السلطان قابوس ابحاث بحوث دراسة دراسات اوراق'));
+    $terms=array_diff_key($terms,knowledge_words('tell show paper research published publication study studies university sultan qaboos squ fao uae uaeu icba emirates please relevant find give evidence there does جامعة السلطان قابوس ابحاث بحوث دراسة دراسات اوراق'));
     $nameTerms=array_intersect_key(knowledge_words($question),$terms);
     foreach (page_crops() as [$ar,$en]) {
         if (array_intersect_key(knowledge_words($ar),$terms)) $terms+=knowledge_words($en);
@@ -192,6 +270,7 @@ function paper_suggestions(string $question): string
     $papers=array_diff_key(paper_index(),paper_hidden());
     $rank=[];
     foreach ($papers as $ref=>$paper) {
+        if ($scope && !in_array(paper_collection($paper),$scope,true)) continue;
         $words=knowledge_words($paper[2]);
         $score=count(array_intersect_key($words,$terms))+count(array_intersect_key($words,$nameTerms));
         if ($score>0) $rank[$ref]=$score;
@@ -200,8 +279,9 @@ function paper_suggestions(string $question): string
     $items='';
     foreach (array_slice($rank,0,3,true) as $ref=>$score) {
         [$year,,$title,,$doi]=$papers[$ref];
+        $title=paper_institution($papers[$ref]).' · '.$title;
         $items.='<li><a class="link" href="'.e('https://doi.org/'.$doi).'" target="_blank" rel="noreferrer"><bdi>'.e($title).' ('.$year.')</bdi></a></li>';
     }
-    return '<details class="small"><summary>'.e(L('للقراءة · فهرس جامعة السلطان قابوس','Further reading · SQU index')).'</summary>'
+    return '<details class="small"><summary>'.e(L('للقراءة · فهرس الأبحاث','Further reading · Research index')).'</summary>'
         .($items?'<ul>'.$items.'</ul>':'').'<a class="link" href="'.e(url('/research?view=papers')).'">'.e(L('جميع الأوراق','Browse all papers')).'</a></details>';
 }

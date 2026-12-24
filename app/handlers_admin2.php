@@ -122,7 +122,7 @@ function admin_extra(string $tab, array $me): void
             [L('استخدام المساعد الذكي (هذا الشهر)', 'AI uses (this month)'), $n('SELECT COUNT(*) FROM ai_log WHERE ts > ?', [now() - 30 * 86400]), 0],
         ];
         echo '<section class="card"><h2>'.e(L('المكتبة والبروتوكولات','Knowledge & protocols')).'</h2><nav class="pills">';
-        foreach (knowledge_types()+['papers'=>L('أوراق جامعة السلطان قابوس','SQU papers')] as $key=>$label) {
+        foreach (knowledge_types()+['papers'=>L('الأوراق البحثية','Research papers')] as $key=>$label) {
             $count=$key==='papers'?count(paper_index()):count(knowledge_entries($key));
             echo '<a href="'.e(url('/admin?tab=knowledge&type='.$key)).'">'.e($label).' · '.$count.'</a>';
         }

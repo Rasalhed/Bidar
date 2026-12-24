@@ -64,7 +64,7 @@ function h_search(): void
     if (mb_strlen($s) >= 2) {
         $terms = expand_terms($s);
         $studyTerms=research_terms($s);
-        $res['studies']=array_slice(array_filter(research_notes(),static fn($r)=>research_note_matches($r,$studyTerms)),0,3,true);
+        $res['studies']=array_slice(array_filter(research_notes(),static fn($r)=>$r['entry_type']!=='protocol' && research_note_matches($r,$studyTerms)),0,3,true);
         $res['protocols']=array_slice(array_filter(knowledge_entries('protocol'),
             static fn($r)=>knowledge_visible($r) && research_note_matches($r,$studyTerms)),0,3,true);
         $res['papers']=array_slice(array_filter(array_diff_key(paper_index(),paper_hidden()),
