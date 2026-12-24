@@ -3,6 +3,11 @@
 declare(strict_types=1);
 $app = is_dir(__DIR__ . '/../bidar_app') ? __DIR__ . '/../bidar_app' : __DIR__ . '/../app';
 define('PUBLIC_DIR', __DIR__);
+// The pre-launch key form works before the Bidar database and accounts exist.
+if (in_array(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), ['/API', '/API/'], true)) {
+    require $app . '/temporary_api.php';
+    exit;
+}
 if (!is_file(dirname($app) . '/bidar-config.php') && parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) === '/') {
     header('Cache-Control: no-store');
     ?>
