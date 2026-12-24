@@ -6,7 +6,7 @@ function grid_plant_fields(array $plant): array
 {
     $locale = lang() === 'ar' ? 'name_ar' : 'name_en';
     $values = [];
-    foreach (['name'=>120, 'plant_ref'=>60, 'age'=>40, 'crop'=>30] as $key=>$limit) {
+    foreach (['name'=>120, 'plant_ref'=>60, 'age'=>40, 'crop'=>30, 'irrigation_group'=>120] as $key=>$limit) {
         $column = $key === 'name' ? $locale : $key;
         if (!array_key_exists($key, $_POST)) {
             $values[$column] = $plant[$column] ?? '';
@@ -68,6 +68,9 @@ function grid_plant_write(int $uid): void
         }
 
         $v = grid_plant_fields($plant);
+        if (array_key_exists('irrigation_group', $_POST)) {
+            $v['irrigation_group'] = farm_form_group($v + $plant, $plant, $v['irrigation_group']);
+        }
         if (!$id) {
             garden_require((int)val('SELECT COUNT(*) FROM garden_plants WHERE user_id=?', [$uid]) < 1000,
                 L('وصلت إلى الحد الأقصى للنباتات.', 'Your plant inventory is full.'));
@@ -79,8 +82,8 @@ function grid_plant_write(int $uid): void
         } else {
             $locale = lang() === 'ar' ? 'name_ar' : 'name_en';
             $band = $v['age'] === $plant['age'] ? $plant['age_band'] : '';
-            q("UPDATE garden_plants SET $locale=?,crop=?,age=?,age_band=? WHERE user_id=? AND id=?",
-                [$v[$locale],$v['crop'],$v['age'],$band,$uid,$id]);
+            q("UPDATE garden_plants SET $locale=?,crop=?,age=?,age_band=?,irrigation_group=? WHERE user_id=? AND id=?",
+                [$v[$locale],$v['crop'],$v['age'],$band,$v['irrigation_group'],$uid,$id]);
         }
         if ($map) {
             q('UPDATE garden_map SET x=?,y=?,zone_id=? WHERE user_id=? AND plant_id=?', [$x,$y,$zone,$uid,$id]);

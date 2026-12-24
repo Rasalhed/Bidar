@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/farm_classify.php';
 
 /** Read a private inventory without losing the distinction between a physical position and a map cell. */
 function farm_json_records(string $data): array
@@ -12,13 +13,16 @@ function farm_json_records(string $data): array
         && count($records) > 0 && count($records) <= 2048, $invalid);
 
     // The same ID can identify a position and a plant. It must be unique within each kind.
+    $labels = ['name','name_en','name_ar','name_bn'];
+    $identity = [...$labels,'scientific','type','plant_type','species_name','crop','irrigation_group','needs_group','water_group','group','group_ref'];
     $fields = [
-        'site'=>['name','locality','elevation_m','timezone','system'],
+        'site'=>['name','locality','elevation_m','timezone','system','north','north_edge'],
         'area'=>['name','site','level_m','area_m2'],
-        'species'=>['name_en','name_ar','name_bn','scientific'],
+        'species'=>$identity,
+        'group'=>$labels,
         'row'=>['name','area','orientation'],
         'position'=>['name','row','state'],
-        'plant'=>['name_en','name_ar','name_bn','position','species','qty','age','place','crop','cell','irrigation_group'],
+        'plant'=>[...$identity,'position','species','qty','age','place','cell'],
         'outlet'=>['position','count'],
         'batch'=>['name','species','season','state'],
         'occupancy'=>['position','batch'],
@@ -29,6 +33,9 @@ function farm_json_records(string $data): array
     $limits = ['ref'=>60, 'place'=>120, 'notes'=>2000, 'locality'=>160, 'age'=>40, 'crop'=>30];
     $ids = $seen = [];
     foreach ($records as $i => $r) {
+        if (in_array($r['kind'] ?? null, ['irrigation_group','needs_group','water_group'],true)) {
+            $records[$i]['kind'] = $r['kind'] = 'group';
+        }
         garden_require(is_array($r) && is_string($kind = $r['kind'] ?? null) && isset($fields[$kind])
             && is_string($ref = $r['ref'] ?? null) && mb_strlen($ref) <= $limits['ref'] && trim($ref) === $ref
             && preg_match('~\A[\p{L}\p{N}][\p{L}\p{M}\p{N}._ /:-]*\z~u', $ref) === 1, $invalid);
@@ -49,13 +56,18 @@ function farm_json_records(string $data): array
                     && !preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{202a}-\x{202e}]/u', $value), $error);
             }
         }
+        if ($kind === 'site') foreach (['north','north_edge'] as $edge) {
+            if (isset($r[$edge])) garden_require(isset(garden_sides()[strtolower(trim($r[$edge]))]),$error);
+        }
         if ($kind === 'plant' || $kind === 'species') {
-            garden_require(trim(($r['name_en'] ?? '').($r['name_ar'] ?? '').($r['name_bn'] ?? '')) !== '', $error);
+            garden_require(($r['crop'] ?? '') === '' || isset(crops()[$r['crop']]), $error);
+            if ($kind === 'species') garden_require(farm_first_name($r,[...$labels,'scientific','type','plant_type','species_name']) !== '', $error);
+        } elseif ($kind === 'group') {
+            garden_require(farm_first_name($r,$labels) !== '', $error);
         } elseif (in_array('name', $fields[$kind], true)) {
             garden_require(trim($r['name'] ?? '') !== '', $error);
         }
         if ($kind === 'plant') {
-            garden_require(($r['crop'] ?? '') === '' || isset(crops()[$r['crop']]), $error);
             garden_require(isset($r['position']) || isset($r['cell']), $error);
             $records[$i]['qty'] ??= 1;
         }
@@ -71,6 +83,15 @@ function farm_json_records(string $data): array
     foreach ($records as $i => $r) {
         $kind = $r['kind'];
         $required = $kind === 'plant' ? array_intersect(['position','species'], array_keys($r)) : ($links[$kind] ?? []);
+        // A flat export may give a common name instead of a species catalogue.
+        if ($kind === 'plant' && isset($r['species']) && empty($ids['species']) && !isset($r['species_name'])
+            && farm_match_plant(['species_name'=>$r['species']])) {
+            $records[$i]['species_name'] = $r['species'];
+            unset($records[$i]['species']);
+            $required = array_diff($required,['species']);
+        }
+        if (isset($r['group_ref'])) garden_require(isset($ids['group'][$r['group_ref']]),
+            sprintf(L('مرجع مجموعة مفقود في السجل رقم %d.', 'Missing group reference in JSON record %d.'), $i+1));
         foreach ($required as $target) {
             garden_require(isset($r[$target], $ids[$target][$r[$target]]),
                 sprintf(L('مرجع مفقود في سجل JSON رقم %d.', 'Missing reference in JSON record %d.'), $i + 1));
@@ -111,6 +132,11 @@ function farm_json_records(string $data): array
         $cell = $records[$i]['cell'] ?? '';
         garden_require(preg_match('/\A[A-L][1-8]\z/', $cell) === 1 && !isset($cells[$cell]), $gridError);
         $cells[$cell] = true;
+    }
+    $records = farm_enrich($records);
+    foreach ($ids['plant'] as $i) {
+        garden_require(farm_first_name($records[$i], ['name_en','name_ar','name_bn']) !== '',
+            sprintf(L('أضف اسم النبتة أو نوعها في السجل رقم %d.', 'Provide a plant name or species in record %d.'), $i+1));
     }
     return $records;
 }

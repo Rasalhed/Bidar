@@ -103,3 +103,35 @@
   .gp-workspace{display:block}
   .gp-cell,.gp-device{print-color-adjust:exact}
 }
+
+/* North and the optional irrigation proposal share the editable grid's orientation. */
+#planner,#optimise,.circuit-list article{scroll-margin-top:6rem}
+.map-compass summary{color:var(--action);font-weight:700;cursor:pointer;width:fit-content}
+.map-arrow{font:700 21px/1.4 system-ui;text-align:center;display:inline-block;background:#e5efe3;border-radius:50%;width:1.4em}
+.water-advice{min-width:0}
+.water-advice>summary{cursor:pointer;width:fit-content;list-style:none;display:inline-flex;gap:.6em;align-items:center;flex-wrap:wrap}
+.water-advice>summary::-webkit-details-marker{display:none}
+.water-advice>summary span{font-size:var(--t-xs);border-inline-start:1px solid;padding-inline-start:.6em}
+.water-advice .card{margin-block:1em}
+.water-advice [hidden]{display:none!important}
+.advice-body{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);align-items:start}
+.circuit-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;max-width:620px;margin:auto}
+.circuit-grid.vertical{grid-template-columns:repeat(8,1fr);max-width:380px}
+.circuit-grid>*{background:#f4f3eb;color:#123735;display:grid;place-content:center;text-align:center;border-radius:4px;min-height:34px;aspect-ratio:1;min-width:0;width:100%;text-decoration:none;line-height:1.2}
+.circuit-grid small{font-size:clamp(9px,1.35vw,12px)}
+.circuit-grid b{font:700 14px/1.3 system-ui}
+.circuit-list article{overflow-wrap:anywhere}
+.circuit-list article:target{outline:2px solid var(--action);outline-offset:3px}
+.circuit-list h3 span{display:inline-grid;place-content:center;min-width:2em;min-height:2em;border-radius:50%;color:#123735}
+.circuit-list p{margin:.4em 0}
+.circuit-list summary{cursor:pointer;color:var(--action);font-weight:700}
+#optimise .line-1,#optimise .line-9{background:#b8e4db}
+#optimise .line-2,#optimise .line-10{background:#f9dc9b}
+#optimise .line-3,#optimise .line-11{background:#cedafc}
+#optimise .line-4,#optimise .line-12{background:#f5c3b5}
+#optimise .line-5,#optimise .line-13{background:#cfdfb2}
+#optimise .line-6,#optimise .line-14{background:#f1cde7}
+#optimise .line-7,#optimise .line-15{background:#b6dff4}
+#optimise .line-8,#optimise .line-16{background:#e5d7b7}
+@media(min-width:840px){.advice-body{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.advice-body>div:first-child{position:sticky;top:6rem}}
+@media print{#advice-form,.water-advice form,.map-compass form{display:none}}

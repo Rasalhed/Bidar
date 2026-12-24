@@ -22,9 +22,17 @@ $change = $review['actions'] || $review['saveLayout'] || $review['createProfile'
 if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></div><?php endif; endforeach; ?>
 </div>
 <p><?= e(sprintf(L('سجلات جديدة %d · استكمال بيانات %d · دون تغيير %d', '%d new · %d with missing details to fill · %d unchanged'),$review['new'],$review['filled'],$review['unchanged'])) ?></p>
+<p><?= e(farm_group_summary($records)) ?></p>
+<?php if (!empty($draft['missingParts'])): ?>
+<p role="alert" class="notice"><?= e(L('المخطط جزئي. الأجزاء الناقصة من ملفات PDF','Partial plan. Missing PDF sections')) ?> · <bdi><?= e(implode(', ',$draft['missingParts'])) ?></bdi>.
+<?= e(L('اختر كل الملفات معاً لاستيراد المخطط كاملاً.', 'Select all the files together to import the complete plan.')) ?></p>
+<?php endif; ?>
+<p class="muted small"><?= e(L('المجموعات المقترحة مبنية على أنواع النباتات. لا يتغيّر ربط الصمامات.', 'Suggested groups use plant types. Existing valve assignments stay unchanged.')) ?></p>
+<?php if ($review['kept']): ?><p><?= e(L('نُبقي المواقع المعدلة كما هي','Keeping your edited positions')) ?> · <bdi><?= e(implode(' · ',$review['kept'])) ?></bdi></p><?php endif; ?>
+<?php if ($review['replaceLayout']): ?><p><?= e(L('سيحل الملف الأكثر تفصيلاً محل رسم المصدر لنفس المواقع.', 'The richer inventory will replace the source diagram for these same planting positions.')) ?></p><?php endif; ?>
 <?php if ($review['createProfile']): ?><p class="muted"><?= e(L('سننشئ ملف الحديقة من بيانات الموقع في الملف.', 'Your garden profile will use the site details in the file.')) ?></p>
 <?php elseif ($review['site']): ?><p class="muted"><?= e(L('سيبقى ملف حديقتك الحالي كما هو.', 'Your existing garden profile will stay as it is.')) ?></p>
-<?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('يتضمّن هذا الملف شبكة النباتات فقط. أضف ملف JSON لعرض الصفوف والمعالم أيضاً.', 'This file covers the plant grid. Include the JSON inventory to see physical rows and features too.')) ?></p><?php endif; ?>
+<?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('هذه شبكة النباتات فقط. تأكد من إدراج كل الأجزاء أو اختر ملف PDF الرئيسي أو JSON للصفوف والمعالم.', 'This is the plant grid only. Check that all sections are present, or choose the master PDF or JSON for physical rows and features.')) ?></p><?php endif; ?>
 <?php if ($review['conflicts']): ?>
 <div role="alert" class="flash err"><strong><?= e(L('تعذّر الحفظ. راجع هذه المعرّفات أو الخانات أولاً.', 'Resolve these ID or cell conflicts before saving.')) ?></strong>
 <p dir="auto"><?= e(implode(' · ', $review['conflicts'])) ?></p></div>
@@ -35,6 +43,7 @@ if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></
 <div class="farm-list">
 <?php foreach ($records as $r): if ($r['kind'] !== 'plant') continue; ?>
 <div><bdi class="badge"><?= e($r['cell']) ?></bdi><span><bdi><?= e($r['ref']) ?></bdi> · <bdi><?= e(garden_label($r,'name')) ?></bdi>
+<small><?= e(farm_group_label($r)) ?></small>
 <?php if (!empty($r['age'])): ?><small class="muted"><bdi><?= e($r['age']) ?></bdi></small><?php endif; ?></span><bdi>×<?= (int)$r['qty'] ?></bdi></div>
 <?php endforeach; ?></div></details>
 <section class="card">

@@ -104,6 +104,7 @@ function garden_write(int $uid, string $tab): never
         if ($id > 0) {
             $old = plant_of($uid, $id);
             if (!$old) garden_error(garden_words('Plant not found.','النبات غير موجود.'), 'plants');
+            $v['irrigation_group'] = farm_form_group($v,$old,$v['irrigation_group']);
             if ($ref === '') $v['plant_ref'] = $old['plant_ref'];
             q('UPDATE garden_plants SET plant_ref=?,name_en=?,name_ar=?,name_bn=?,crop=?,age=?,qty=?,irrigation_group=?,notes=?,age_band=?,irrigation=?,water=?,place=? WHERE user_id=? AND id=?',[...array_values($v),$uid,$id]);
             // Tasks point at the plant ID, so they follow a renamed plant.
@@ -215,7 +216,7 @@ function garden_plant_view(int $uid): void
 <section class="card">
 <?php foreach ($rows as $p): ?><article class="garden-record"><h3 dir="auto"><a href="<?= e(url('/garden/plant/'.(int)$p['id'])) ?>"><?= e($p['plant_ref'].' · '.plant_name($p)) ?></a> <span class="badge">×<?= (int)$p['qty'] ?></span></h3>
 <p class="small"><?= e(implode(' · ',array_filter([$p['name_en'],$p['name_ar'],$p['name_bn']],fn($v)=>$v!==''))) ?></p>
-<p class="muted small"><?= e(implode(' · ',array_filter([$p['age'] ?: (ages()[$p['age_band']]??''),$p['irrigation_group'],$p['place']]))) ?></p>
+<p class="muted small"><?= e(implode(' · ',array_filter([$p['age'] ?: (ages()[$p['age_band']]??''),farm_group_label($p),$p['place']]))) ?></p>
 <?php if ($p['notes']): ?><p dir="auto"><?= e($p['notes']) ?></p><?php endif; ?>
 <div class="garden-actions"><a href="<?= e(url('/garden/plants?edit='.(int)$p['id'])) ?>"><?= e(garden_words('Edit','تعديل')) ?></a>
 <?php garden_action('delete_plant',(int)$p['id'],garden_words('Remove','حذف'),true); ?></div></article><?php endforeach; ?></section>

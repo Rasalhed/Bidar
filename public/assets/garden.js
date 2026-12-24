@@ -25,12 +25,13 @@
   };
   let plan = JSON.parse(root.dataset.plan);
   root.removeAttribute('data-plan');
-  let mode = 'plant', selected = 'A1', route = [], moving = false, busy = false, dirty = false;
+  const view = window.BidarGridOrientation?.(root,plan,cells);
+  const xy = view?.xy ?? (cell => [cell.charCodeAt(0)-65, +cell[1]-1]);
+  const cellAt = view?.cellAt ?? ((x,y) => String.fromCharCode(65+x) + (y+1));
+  let mode = 'plant', selected = cellAt(0,0), route = [], moving = false, busy = false, dirty = false;
   const inCell = cell => plan.plants.find(p => p.cell === cell);
   const devices = cell => plan.water.nodes.filter(n => n.cell === cell);
   const canLeave = () => !busy && (!dirty || confirm(tr('Discard unsaved changes?', 'تجاهل التغييرات غير المحفوظة؟')));
-  const xy = cell => [cell.charCodeAt(0)-65, +cell[1]-1];
-  const cellAt = (x,y) => String.fromCharCode(65+x) + (y+1);
   const routeLabel = points => points.join(' → ');
   const clearStatus = () => { el('status').hidden = true; };
   const report = (message, error = false) => {
@@ -101,7 +102,10 @@
       }
     }
     el('address').textContent = onPipe && !route.length ? '—' : selected;
-    el('total').textContent = at.size + tr(' of 96 planted',' من 96 مزروعة');
+    const unmapped = plan.plants.length - at.size;
+    el('total').textContent = at.size + tr(' mapped',' على الخريطة')
+      + (unmapped ? ' · ' + unmapped + tr(' unmapped',' خارج الخريطة') : '')
+      + ' · ' + cells.size + tr(' grid cells',' خانة');
     el('overlay').disabled = mode !== 'plant';
     root.querySelector('.gp-route').hidden = !show && !onPipe;
     root.querySelector('.gp-drawing').hidden = !onPipe;
@@ -159,6 +163,12 @@
     plant.name.value = p?.name || '';
     plant.name.placeholder = p?.label || nameHint;
     plant.crop.value = p?.type || '';
+    plant.irrigation_group.value = p?.needs?.group || '';
+    el('needs-hint').textContent = p?.needs?.source === 'suggested'
+      ? tr('Suggested from plant type. Edit if needed.', 'اقتراح حسب النوع. يمكنك تعديله.')
+      : p?.needs?.source === 'recorded'
+      ? tr('Recorded in your inventory.', 'مسجلة في سجل نباتاتك.')
+      : tr('Leave blank for a suggestion on save if the type is recognised.', 'اتركها فارغة لاقتراح مجموعة عند الحفظ إذا كان النوع معروفاً.');
     plant.age.value = p?.age || '';
     plant.age.placeholder = p?.band || ageHint;
     plant.plant_ref.value = p?.ref || '';
@@ -312,6 +322,11 @@
       if (result.error) return report(result.error,true);
       if (!response.ok || !result.plan) throw new Error();
       plan = result.plan;
+      const overview = document.getElementById('advice-inputs');
+      if (overview) overview.hidden = true;
+      const advice = document.getElementById('advice-result'), refresh = document.getElementById('advice-refresh');
+      if (advice) advice.hidden = true;
+      if (refresh) refresh.hidden = false;
       if (result.physical && document.getElementById('source-plants')) document.getElementById('source-plants').innerHTML = result.physical;
       listNetwork();
       const id = +data.get('id') || plan.water.version;
@@ -331,6 +346,17 @@
     form.onsubmit = event => { event.preventDefault(); save(form,form.elements.act.value); };
   }
   el('unmap').onclick = () => save(forms.plant,'grid_unmap');
+  const proposalForm = document.getElementById('advice-form');
+  if (proposalForm) proposalForm.addEventListener('submit', event => {
+    if (busy || dirty) {
+      event.preventDefault();
+      report(tr('Save your edits before generating a proposal.', 'احفظ تغييراتك قبل إنشاء المقترح.'),true);
+      return;
+    }
+    const submit = proposalForm.querySelector('button[type=submit]');
+    submit.disabled = true;
+    submit.textContent = tr('Preparing your proposal…','جارٍ إعداد المقترح…');
+  });
   for (const type of ['pipe','node']) el('remove-'+type).onclick = () => save(forms[type],'plan_remove_'+type);
   window.addEventListener('beforeunload',e=>{ if (dirty) { e.preventDefault(); e.returnValue=''; } });
   listNetwork();

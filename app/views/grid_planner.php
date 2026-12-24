@@ -8,8 +8,8 @@ $types = [
 ];
 $pipes = ['main'=>L('خط رئيسي','Main line'),'branch'=>L('خط فرعي','Branch line'),'drip'=>L('خط تنقيط','Drip line')];
 $control = ['manual'=>L('يدوي','Manual'),'timer'=>L('مؤقّت','Timer'),'controller'=>L('وحدة تحكم','Controller'),'sensor'=>L('تحكم بالحساس','Sensor-based')];
-$zoneField = static function (): void { ?>
-<label><?= e(L('منطقة الري','Irrigation zone')) ?><select name="zone_id"><option value="0"><?= e(L('غير مرتبطة','Unassigned')) ?></option></select></label>
+$zoneField = static function (bool $plant = false): void { ?>
+<label><?= e($plant ? L('صمام الري المركّب (اختياري)','Installed irrigation valve (optional)') : L('منطقة الري','Irrigation zone')) ?><select name="zone_id"><option value="0"><?= e(L('غير مرتبطة','Unassigned')) ?></option></select></label>
 <?php };
 $noteField = static function (): void { ?>
 <label><?= e(L('ملاحظات التصميم','Design notes')) ?><textarea name="notes" dir="auto" rows="2" maxlength="500"></textarea></label>
@@ -17,6 +17,7 @@ $noteField = static function (): void { ?>
 $path = e(url('/garden/layout'));
 ?>
 <div id="planner" hidden data-plan="<?= e(garden_json($plan)) ?>" data-plant-url="<?= e(url('/garden/plant/')) ?>">
+<?= view('garden_orientation',compact('plan')) ?>
 <div class="gp-head">
 <div class="gp-tools" role="group" aria-label="<?= e(L('أدوات المخطط','Plan tools')) ?>">
 <button type="button" data-mode="plant" aria-pressed="true"><?= icon('garden') ?><?= e(L('النباتات','Plants')) ?></button>
@@ -61,13 +62,15 @@ $path = e(url('/garden/layout'));
 <?php garden_hidden('grid_plant',['from_cell'=>'','cell'=>'']); ?>
 <label id="gp-choice"><?= e(L('اختيار النبتة','Choose a plant')) ?><select name="plant_id"></select></label>
 <label><?= e(L('النوع أو الصنف','Plant type or variety')) ?><input name="name" dir="auto" maxlength="120" placeholder="<?= e(L('مثلاً رمان جبلي','e.g. Mountain pomegranate')) ?>"></label>
-<label><?= e(L('المحصول','Crop')) ?><select name="crop"><option value=""><?= e(L('بدون تصنيف','Unclassified')) ?></option>
+<label><?= e(L('المحصول (اختياري)','Crop (optional)')) ?><select name="crop"><option value=""><?= e(L('حسب اسم النبتة','Use plant name')) ?></option>
 <?php foreach (crops() as $slug=>$names): ?><option value="<?= e($slug) ?>"><?= e(crop_name($slug)) ?></option><?php endforeach; ?></select></label>
 <div class="gp-pair">
 <label><?= e(L('العمر','Plant age')) ?><input name="age" dir="auto" maxlength="40" placeholder="<?= e(L('مثلاً ٦ أشهر','e.g. 6 months')) ?>"></label>
 <label><?= e(L('رمز النبتة','Plant ID')) ?><input name="plant_ref" dir="auto" maxlength="60" placeholder="<?= e(L('تلقائي','Automatic')) ?>"></label>
 </div>
-<?php $zoneField(); ?>
+<label><?= e(L('مجموعة الاحتياج المائي','Plant water needs group')) ?><input name="irrigation_group" dir="auto" maxlength="120" aria-describedby="gp-needs-hint">
+<span class="hint" id="gp-needs-hint"></span></label>
+<?php $zoneField(true); ?>
 <div class="gp-actions" id="gp-plant-links"><button type="button" class="link" id="gp-move"><?= e(L('نقل النبتة','Move plant')) ?></button><a class="link" id="gp-detail"><?= e(L('سجل النبتة','Plant record')) ?></a></div>
 <button class="btn" type="submit" id="gp-plant-save"><?= e(L('إضافة النبتة','Add plant')) ?></button>
 <button class="link danger gp-remove" type="button" id="gp-unmap"><?= e(L('إزالة من الخريطة فقط','Remove from map only')) ?></button>

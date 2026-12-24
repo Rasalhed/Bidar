@@ -1,0 +1,10 @@
+/* Keep square cells, visible axis labels and the pipe layer aligned after a quarter turn. */
+#gp-lattice.gp-portrait{max-width:536px;margin-inline:auto}
+.gp-portrait .gp-columns{grid-template-columns:repeat(8,1fr)}
+.gp-portrait .gp-rows{grid-template-rows:repeat(12,1fr)}
+.gp-portrait #gp-field{aspect-ratio:2/3;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(12,minmax(0,1fr))}
+.gp-cell[data-band="0"]{background:#eef1e6}
+.gp-cell[data-band="1"]{background:#f2f4ec}
+@media screen{
+  #gp-lattice.gp-portrait:not(.fit){min-width:464px}
+}

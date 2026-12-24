@@ -75,7 +75,7 @@ function plant_facts(array $p): array
     if (isset(irrigations()[$p['irrigation']])) $f[L('الري', 'Irrigation')] = irrigations()[$p['irrigation']][0];
     if (isset(waters()[$p['water']])) $f[L('مصدر الماء', 'Water source')] = waters()[$p['water']];
     if ($p['place'] !== '') $f[L('المكان', 'Place')] = $p['place'];
-    if ($p['irrigation_group'] !== '') $f[L('مجموعة الاحتياج المائي', 'Water needs group')] = $p['irrigation_group'];
+    if ($group=farm_group_label($p)) $f[L('مجموعة الاحتياج المائي', 'Water needs group')] = $group;
     return $f;
 }
 

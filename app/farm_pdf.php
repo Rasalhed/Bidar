@@ -1,8 +1,10 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/farm_pdf_layout.php';
+
 /**
- * Read the text tables in Bidar plant-map exports only. Never execute PDF
+ * Read text tables and positioned labels in Bidar plant-map exports. Never execute PDF
  * instructions, follow links, unpack files to disk or trust file names.
  * Other PDF diagrams remain available to the ordinary drawing importer.
  */
@@ -79,9 +81,10 @@ function farm_pdf_table(string $page): array
 }
 
 /** A single standalone PDF may be one part. A bundle must contain every part once. */
-function farm_pdf_read(array $files, bool $bundle): array
+function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?array &$coverage = null): array
 {
     $parts = [];
+    $layout = null;
     $title = $total = null;
     $streams = $expanded = 0;
     $filter = '#/Filter\s*\[\s*/ASCII85Decode\s*/FlateDecode\s*\]\s*/Length\s+(\d{1,8})\s*>>\s*stream\r?\n#';
@@ -100,6 +103,11 @@ function farm_pdf_read(array $files, bool $bundle): array
             $page = farm_pdf_decode(substr($data, $start, $length));
             $expanded += strlen($page);
             farm_pdf_check($expanded <= 2097152);
+            if ($physical && str_contains($page,'Physical layout') && str_contains($page,'planting positions')) {
+                farm_pdf_check($layout === null);
+                $layout = $page;
+                continue;
+            }
             if (!str_contains($page, 'BIDAR PLANT MAP') && !str_contains($page, 'RECORDED AGE')) continue;
             [$name,$number,$declared,$rows] = farm_pdf_table($page);
             $title ??= $name;
@@ -112,10 +120,17 @@ function farm_pdf_read(array $files, bool $bundle): array
     if (!$bundle && !$parts) return [];
     farm_pdf_check(count($parts) === $total || (!$bundle && $streams === 1));
     ksort($parts);
+    $coverage = ['title'=>$title,'total'=>$total,'parts'=>array_keys($parts)];
     $result = array_merge(...array_values($parts));
     farm_pdf_check(count($result) <= 96 && count(array_unique(array_column($result,'cell'))) === count($result)
         && count(array_unique(array_map('strtolower', array_column($result,'ref')))) === count($result));
-    return $result;
+    return $layout === null ? $result : farm_pdf_layout($layout,$title,$result);
+}
+
+// The master file can include a physical arrangement in addition to editable cells.
+function farm_pdf_records(string $data, ?array &$coverage = null): array
+{
+    return farm_pdf_read([$data], false, true, $coverage);
 }
 
 function farm_pdf_rows(string $data): array

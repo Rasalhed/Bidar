@@ -12,7 +12,9 @@
 <label><?= e(L('طريقة الري', 'Irrigation')) ?><select name="irrigation"><option value=""><?= e(L('غير محدد', 'Not set')) ?></option><?= opts2(irrigations(), $v('irrigation')) ?></select></label>
 <label><?= e(L('مصدر الماء', 'Water source')) ?><select name="water"><option value=""><?= e(L('غير محدد', 'Not set')) ?></option><?= opts2(waters(), $v('water')) ?></select></label>
 <label><?= e(L('المكان في الحديقة', 'Place in the garden')) ?><input name="place" value="<?= e($v('place')) ?>" maxlength="120"></label>
-<label><?= e(garden_words('Plant water needs group', 'مجموعة الاحتياج المائي')) ?><input name="irrigation_group" value="<?= e($v('irrigation_group')) ?>" maxlength="120"></label>
+<?php $group = farm_group_info($r); ?>
+<label><?= e(garden_words('Plant water needs group', 'مجموعة الاحتياج المائي')) ?><input name="irrigation_group" dir="auto" value="<?= e($group['group']) ?>" maxlength="120">
+<?php if ($group['source']==='suggested'): ?><span class="hint"><?= e(L('اقتراح حسب النوع. يمكنك تعديله.', 'Suggested from plant type. Edit if needed.')) ?></span><?php endif; ?></label>
 </div>
 <label><?= e(L('ملاحظات', 'Notes')) ?><textarea name="notes" rows="3" maxlength="2000"><?= e($v('notes')) ?></textarea></label>
 <details class="more"><summary><?= e(L('رمز النبتة وأسماء لورقة عامل الحديقة', 'Plant ID and names for the gardener’s sheet')) ?></summary><div class="row2">

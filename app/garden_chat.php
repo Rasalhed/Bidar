@@ -182,8 +182,8 @@ function h_garden_chat(): void
                     $plan = $_FILES['plan'] ?? [];
                     if (($plan['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && is_string($plan['name'] ?? null)
                         && in_array(strtolower(pathinfo($plan['name'],PATHINFO_EXTENSION)), ['pdf','json','zip'],true)) {
-                        $records = farm_files($plan, true);
-                        if ($records) farm_preview($uid, $records);
+                        $records = farm_files($plan, true,$missingParts);
+                        if ($records) farm_preview($uid, $records,$missingParts);
                     }
                     $thread=chat_send($uid,$thread,$rows);
                     redirect('/garden/chat?thread='.$thread.'#reply');

@@ -26,6 +26,14 @@ function garden_zone_settings(array $values): array
 
 function garden_layout_write(int $uid): void
 {
+    if (post('act')==='orient') {
+        garden_orient($uid);
+        redirect('/garden/layout#planner');
+    }
+    if (in_array(post('act'),['optimise','drop_proposal'],true)) {
+        irrigation_write($uid);
+        redirect('/garden/layout?design=1#optimise');
+    }
     if(post('act')==='remove_mark') {
         $id=garden_integer('id');
         garden_record($uid,'landmarks',$id);

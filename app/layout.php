@@ -83,6 +83,7 @@ function page(string $title, string $html, array $o = []): void
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>?v=<?= $css ?>">
 <?php if ($path === '/garden/layout'): ?>
 <link rel="stylesheet" href="<?= e(asset('garden.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.css') ?>">
+<link rel="stylesheet" href="<?= e(asset('garden-orientation.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-orientation.css') ?>">
 <?php endif; ?>
 <?php if (in_array($path, ['/garden/import','/garden/layout','/garden/chat'], true)): ?>
 <link rel="stylesheet" href="<?= e(asset('farm-physical.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/farm-physical.css') ?>">
@@ -124,7 +125,9 @@ function page(string $title, string $html, array $o = []): void
 </div></footer>
 <?= tab_nav($path) ?>
 <?php if ($path === '/garden/chat'): ?><script src="<?= e(asset('chat.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/chat.js') ?>" defer></script><?php endif; ?>
-<?php if ($path === '/garden/layout'): ?><script src="<?= e(asset('garden.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.js') ?>" defer></script><?php endif; ?>
+<?php if ($path === '/garden/layout'): ?>
+<script src="<?= e(asset('garden-orientation.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-orientation.js') ?>" defer></script>
+<script src="<?= e(asset('garden.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.js') ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('app.js')) ?>?v=<?= $js ?>" defer></script>
 </body>
 </html><?php

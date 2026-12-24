@@ -19,49 +19,107 @@ if (!$byRow && !isset($index['site']) && !isset($index['feature']) && !isset($in
 $live = array_column($plants, null, 'plant_ref');
 $nameOf = static fn(array $r) => garden_label($r, 'name') ?: (string)($r['ref'] ?? $r['plant_ref']);
 $metre = L('م', 'm');
-$rows = $index['row'] ?? [];
-$orientations = array_unique(array_column($rows, 'orientation'));
-$directions = count($orientations) === 1 && count(array_column($rows, 'orientation')) === count($rows) ? reset($orientations) : '';
-if (strtolower((string)$directions) === 'west to east') $directions = L('من الغرب إلى الشرق', 'West to east');
+require_once APP_DIR.'/physical_helpers.php';
+$chart = physical_diagram($index, $byRow, $north ?? '');
+$sourcePlants = $index['plant'] ?? [];
+$missing = $preview ? [] : array_diff_key($sourcePlants,$live);
+$matched = count($sourcePlants) - count($missing);
+$shared = count(array_filter($at, static fn($items)=>count($items)>1));
+$visibility = $preview ? sprintf(L('%d سجلات نباتية','%d plant records'), count($sourcePlants))
+    : sprintf(L('%d من %d نبتة في السجل','%d of %d plants in inventory'),$matched,count($sourcePlants));
+$rows = array_values($chart['rows']);
+$features = $chart['features'];
+$compass = $chart['compass'];
 ?>
 <div class="farm-physical">
 <div class="farm-heading">
 <h2><?= e(L('المخطط الميداني', 'Physical layout')) ?></h2>
-<?php if ($directions): ?><span class="badge"><bdi><?= e($directions) ?></bdi></span><?php endif; ?>
+<?php if ($chart['direction']): ?><span class="badge"><bdi dir="ltr"><?= e($chart['direction']) ?></bdi></span><?php endif; ?>
 </div>
-<p class="muted small"><?= e(L('رسم تقريبي حسب ترتيب الملف. تظهر النباتات التي تتشارك موقعاً في خانة واحدة.', 'Schematic in file order. Plants sharing a position appear together.')) ?></p>
+<div class="farm-audit">
+<strong><?= e($visibility) ?></strong>
+<?php foreach ([[$at,L('مواقع زراعة','planting positions')],[$uses,L('مواقع موسمية','seasonal positions')]] as [$items,$label]):
+    if ($items): ?><span><?= count($items) ?> <?= e($label) ?></span><?php endif; endforeach; ?>
+<?php if ($shared): ?><span><?= $shared ?> <?= e(L('مواقع مشتركة','shared positions')) ?></span><?php endif; ?>
+<?php if ($water): ?><span><?= (int)array_sum($water) ?> <?= e(L('مخارج ري','water outlets')) ?></span><?php endif; ?>
+</div>
+<?php if ($missing): ?>
+<p class="farm-missing"><?= e(L('رموز غير موجودة في سجل النباتات','IDs missing from inventory')) ?> · <bdi><?= e(implode(', ',array_keys($missing))) ?></bdi></p>
+<?php endif; ?>
 <?php if ($byRow): ?>
+<p class="muted small"><?= e(L('رسم تقريبي. تظهر النباتات التي تتشارك موقعاً معاً. مرّر أفقياً لرؤية جميع المواقع.',
+    'Schematic layout. Plants sharing a hole appear together. Scroll sideways to see the entire plan.')) ?></p>
 <div class="farm-scroll" dir="ltr" tabindex="0" role="region" aria-label="<?= e(L('صفوف الحديقة ومواقع النباتات', 'Garden rows and planting positions')) ?>">
-<?php foreach ($rows as $line):
+<div class="farm-diagram">
+<?php if ($compass): ?>
+<div class="farm-end"><bdi><?= e($compass['top']) ?></bdi></div>
+<?php endif; ?>
+<?php foreach ($rows as $i=>$line):
+    $row = $line['ref'];
     $area = $index['area'][$line['area'] ?? ''] ?? [];
-    $positions = $byRow[$line['ref']] ?? [];
-    if (!$positions) continue; ?>
+    $positions = $byRow[$row];
+    $split = $chart['splits'][$row] ?? null;
+    $sides = $split === null ? [$positions] : [array_slice($positions,0,$split),array_slice($positions,$split)];
+    $tank = $chart['tanks'][$row] ?? null;
+    $bed = $chart['beds'][$row] ?? null;
+    $previous = $rows[$i-1]['ref'] ?? '';
+    $next = $rows[$i+1]['ref'] ?? '';
+    $wall = $chart['divisions'][$previous][$row] ?? null;
+    $door = $features['door'][0] ?? $features['gate'][0] ?? null;
+    if ($wall): ?>
+<div class="farm-divider"><span><?= e($wall) ?></span><?php if ($door): ?><bdi><?= e($door['name']) ?></bdi><?php endif; ?></div>
+<?php endif; ?>
 <div class="farm-row" role="group" aria-label="<?= e($nameOf($line)) ?>">
 <div class="farm-line" title="<?= e($nameOf($line)) ?>">
-<bdi><?= e($line['ref']) ?></bdi>
+<bdi><?= e($row) ?></bdi>
 <?php if (isset($area['level_m'])): ?><small><?= e($area['level_m'].' '.$metre) ?></small><?php endif; ?>
 </div>
-<?php foreach ($positions as $position): $ref = $position['ref']; ?>
-<div class="farm-spot<?= isset($uses[$ref]) ? ' seasonal' : '' ?>" dir="<?= dir_attr() ?>">
-<?php if (!isset($at[$ref]) || count($at[$ref]) > 1 || $at[$ref][0]['ref'] !== $ref): ?>
+<?php foreach ($sides as $side=>$group):
+if ($side): $steps = isset($features['steps']) && ($area['level_m'] ?? 0)<0; ?>
+<div class="farm-path<?= $steps?' steps':'' ?>"><bdi><?= e($steps?L('درج','Steps'):L('ممر','Path')) ?></bdi></div>
+<?php endif; ?>
+<div class="farm-band<?= $split !== null && !$side ? ' west' : '' ?>">
+<?php if (!$side && $bed):
+    $continued = ($chart['beds'][$previous]['ref'] ?? '') === $bed['ref'];
+    $continues = ($chart['beds'][$next]['ref'] ?? '') === $bed['ref']; ?>
+<div class="farm-bed<?= $continued?' continued':'' ?><?= $continues?' continues':'' ?>">
+<?php if (!$continued): ?>
+<strong dir="auto"><?= e($bed['name']) ?></strong>
+<?php if (isset($bed['length_m'],$bed['width_m'])): ?><small><?= e($bed['length_m'].' × '.$bed['width_m'].' '.$metre) ?></small><?php endif; ?>
+<?php endif; ?>
+</div>
+<?php elseif (!$side && $split !== null && $chart['tanks']): ?>
+<div class="farm-margin"><?php if ($tank): ?><div class="farm-tank"><?= icon('drop') ?><bdi><?= e($tank['name']) ?></bdi></div><?php endif; ?></div>
+<?php endif; ?>
+<?php foreach ($group as $position): $ref = $position['ref'];
+    $seasonal = isset($uses[$ref]);
+    $slots = $at[$ref] ?? [];
+    $vacant = [];
+    if (preg_match('/\bslot ([a-z]) vacant\b/i',$position['notes'] ?? '',$match)) {
+        $slot = $ref.'-'.strtoupper($match[1]);
+        if (!in_array($slot,array_column($slots,'ref'),true)) $vacant[] = $slot;
+    } ?>
+<div class="farm-spot<?= $seasonal ? ' seasonal' : '' ?>" dir="<?= dir_attr() ?>">
+<?php if (!$slots || count($slots)>1 || $slots[0]['ref'] !== $ref): ?>
 <strong><bdi><?= e($ref) ?></bdi></strong>
 <?php endif; ?>
-<?php foreach ($at[$ref] ?? [] as $source):
+<?php foreach ($vacant as $slot): ?><span class="farm-vacant"><bdi><?= e($slot) ?></bdi> · <?= e(L('شاغر', 'Vacant')) ?></span><?php endforeach; ?>
+<?php foreach ($slots as $source):
     $current = $preview ? null : ($live[$source['ref']] ?? null);
     $p = $current ?? $source; ?>
 <div class="farm-slot">
 <?php if ($current): ?><a href="<?= e(url('/garden/plant/'.(int)$current['id'])) ?>"><?php endif; ?>
 <bdi><?= e($source['ref']) ?></bdi>
-<span dir="auto"><?= e($nameOf($p)) ?><?= (int)($p['qty'] ?? 1) > 1 ? ' ×'.(int)$p['qty'] : '' ?></span>
+<span dir="auto"><?= e($nameOf($p)) ?><?= (int)($p['qty'] ?? 1)>1 ? ' ×'.(int)$p['qty'] : '' ?></span>
+<?php if (($p['age'] ?? '') !== ''): ?><small dir="auto"><?= e($p['age']) ?></small><?php endif; ?>
 <?php if ($current): ?></a><?php endif; ?>
-<?php if (!$preview && !$current): ?><small class="farm-missing"><?= e(L('غير موجودة في السجل', 'Missing from inventory')) ?></small>
-<?php elseif (($p['age'] ?? '') !== ''): ?><small dir="auto"><?= e($p['age']) ?></small><?php endif; ?>
+<?php if (!$preview && !$current): ?><small class="farm-missing"><?= e(L('غير موجودة في السجل', 'Missing from inventory')) ?></small><?php endif; ?>
 </div>
 <?php endforeach; ?>
 <?php foreach ($uses[$ref] ?? [] as $batchRef): $batch = $index['batch'][$batchRef]; ?>
 <span dir="auto"><?= e($nameOf($batch)) ?></span><small dir="auto"><?= e($batch['season'] ?? $batchRef) ?></small>
 <?php endforeach; ?>
-<?php if (!isset($at[$ref]) && !isset($uses[$ref])): ?>
+<?php if (!$slots && !$seasonal && !$vacant): ?>
 <span><?= e(($position['state'] ?? '') === 'reserved' ? L('محجوز', 'Reserved') : L('شاغر', 'Vacant')) ?></span>
 <?php endif; ?>
 <?php if (isset($water[$ref])): ?><small class="farm-outlet"><?= icon('drop') ?><?= e(L('مخارج الري', 'Outlets').' ×'.$water[$ref]) ?></small><?php endif; ?>
@@ -70,6 +128,15 @@ if (strtolower((string)$directions) === 'west to east') $directions = L('من ا
 </div>
 <?php endforeach; ?>
 </div>
+<?php endforeach; ?>
+<?php if ($compass): ?>
+<div class="farm-end farm-edges">
+<bdi><?= e($compass['left']) ?></bdi>
+<strong><bdi><?= e($compass['bottom']) ?></bdi></strong>
+<bdi><?= e($compass['right']) ?></bdi>
+</div>
+<?php endif; ?>
+</div></div>
 <?php endif; ?>
 <?php foreach ($index['batch'] ?? [] as $batch): ?>
 <div class="farm-batch small">

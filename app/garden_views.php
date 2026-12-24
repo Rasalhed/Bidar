@@ -161,25 +161,42 @@ function garden_layout_view(int $uid): void
     $rows=all('SELECT m.*,p.plant_ref,p.name_en,p.name_ar,p.name_bn,p.crop,p.irrigation_group,z.name AS valve FROM garden_map m JOIN garden_plants p ON p.user_id=m.user_id AND p.id=m.plant_id LEFT JOIN garden_zones z ON z.id=m.zone_id AND z.user_id=m.user_id WHERE m.user_id=? ORDER BY m.y,m.x',[$uid]);
     $cells=[]; $marks=[];
     foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r;
-    foreach(garden_landmarks($uid) as $mark) $marks[$mark['x'].'-'.$mark['y']]=$mark; ?>
-<?= view('grid_planner',['plan'=>grid_planner_data($uid)]) ?>
-<noscript>
-<?= view('farm_link') ?>
-</noscript>
-<?php if ($records = farm_saved_layout($uid, $savedAt)): ?>
-<details class="card" id="source-layout">
-<summary><?= e(L('المخطط الميداني المستورد','Imported physical layout')) ?></summary>
+    foreach(garden_landmarks($uid) as $mark) $marks[$mark['x'].'-'.$mark['y']]=$mark;
+    $plants = plants_of($uid);
+    $source = farm_saved_layout($uid,$savedAt);
+    $records = $source ?: farm_rows_from_ids($plants);
+    $plan = grid_planner_data($uid);
+    $proposal = garden_map_option($uid,'proposal');
+    $ctx = irrigation_context($uid,$plan,$plants,$records);
+    echo view('irrigation_advice',compact('ctx','proposal','plan'));
+    if ($records): ?>
+<details class="card" id="source-layout" open>
+<summary><?= e($source ? L('المخطط الميداني المستورد','Imported physical layout') : L('الصفوف حسب رموز النباتات','Rows from plant IDs')) ?></summary>
+<div class="cta"><a class="link" href="#planner"><?= e(L('تحرير الشبكة والري','Edit grid and irrigation')) ?> <?= icon('forward') ?></a>
+<?php if ($source): ?>
+<form method="post" action="<?= e(url('/garden/import')) ?>"><?php garden_hidden('reconcile'); ?>
+<button class="btn ghost small"><?= e(L('البحث عن نباتات ناقصة','Check for missing plants')) ?></button></form>
+<?php else: ?>
+<a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('ارفع ملف PDF الرئيسي أو JSON لاستعادة الممرات ومصادر المياه والأحواض الموسمية.', 'Upload the master PDF or JSON once to restore paths, water sources and seasonal beds.')) ?></a>
+<?php endif; ?></div>
+<?php if ($source): ?>
 <p class="muted small"><?= e(L('يعرض ترتيب المواقع في الملف الأصلي. تعديلات الشبكة لا تغيّر هذا الترتيب.', 'This keeps the original arrangement from the file. Moving plants on the grid leaves that arrangement intact.')) ?></p>
-<div id="source-plants"><?= view('farm_physical',['records'=>$records,'plants'=>plants_of($uid),'preview'=>false]) ?></div>
+<?php endif; ?>
+<div id="source-plants"><?= view('farm_physical',compact('records','plants')+['preview'=>false]) ?></div>
+<?php if ($source): ?>
 <details class="more">
 <summary><?= e(L('إدارة المخطط المستورد','Manage imported layout')) ?></summary>
 <form action="<?= e(url('/garden/import')) ?>" method="post" class="form">
 <?php garden_hidden('forget',['saved'=>$savedAt]); ?>
 <label class="check"><input type="checkbox" name="confirm" value="1" required><span><?= e(L('احذف المخطط الميداني فقط واحتفظ بنباتاتي وخاناتها وملف الحديقة.', 'Remove only the imported physical layout. Keep my plants, grid and garden profile.')) ?></span></label>
 <button type="submit" class="btn ghost danger small"><?= e(L('حذف المخطط الميداني','Remove physical layout')) ?></button>
-</form></details></details>
+</form></details>
 <?php endif; ?>
+</details>
+<?php endif; ?>
+<?= view('grid_planner',compact('plan')) ?>
 <noscript>
+<?= view('farm_link') ?>
 <section class="card"><h2><?= e(garden_words('Plant positions','مواقع النباتات')) ?></h2>
 <p><?= e(garden_words('Each planted cell shows its map code and plant ID. Select a cell to edit its position or assign a plant.', 'تظهر في الخانة المزروعة إحداثياتها ورمز النبتة. اختر خانة لتعديل الموقع أو إضافة نبتة.')) ?></p>
 <div class="gridscroll" dir="ltr"><div class="garden-grid" dir="ltr">
@@ -203,7 +220,7 @@ function garden_layout_view(int $uid): void
 <a href="<?= e(url('/garden/zones')) ?>"><?= e(garden_words('Manage valves and sensors','إدارة الصمامات والحساسات')) ?></a>
 <?php foreach($rows as $r): ?><article class="garden-record">
 <bdi><?= e(chat_cell((int)$r['x'],(int)$r['y'])) ?></bdi> · <a href="<?= e(url('/garden/plant/'.(int)$r['plant_id'])) ?>"><strong><?= e($r['plant_ref'].' · '.garden_label($r,'name')) ?></strong></a>
-<p><?= e(garden_words('Needs group','مجموعة الاحتياج').' · '.($r['irrigation_group']?:'—').' / '.garden_words('Valve','الصمام').' · '.($r['valve']?:'—')) ?></p>
+<p><?= e(garden_words('Needs group','مجموعة الاحتياج').' · '.(farm_group_label($r)?:'—').' / '.garden_words('Valve','الصمام').' · '.($r['valve']?:'—')) ?></p>
 <form method="post"><?php garden_hidden('unmap',['plant_id'=>$r['plant_id']]); ?><button class="link"><?= e(garden_words('Remove from map','إزالة من الخريطة')) ?></button></form></article><?php endforeach; ?>
 </section>
 </noscript>
