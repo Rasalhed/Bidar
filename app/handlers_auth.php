@@ -158,7 +158,7 @@ function h_account(): void
             q('DELETE FROM answers WHERE user_id = ?', [$u['id']]);
             foreach (all('SELECT id FROM diagnoses WHERE user_id = ?', [$u['id']]) as $r) delete_photos('DG', (int)$r['id']);
             foreach (['diagnoses', 'care_trees', 'my_crops', 'garden_log', 'garden_care', 'garden_runs', 'garden_samples', 'garden_map', 'garden_zones', 'garden_calcs', 'garden_lab',
-                      'garden_shifts', 'garden_sites', 'garden_plans', 'garden_tasks', 'garden_plants', 'garden_observations', 'garden_profiles'] as $table) {
+                      'garden_imports', 'garden_records', 'garden_revisions', 'garden_shifts', 'garden_sites', 'garden_plans', 'garden_tasks', 'garden_plants', 'garden_observations', 'garden_profiles'] as $table) {
                 q("DELETE FROM $table WHERE user_id = ?", [$u['id']]);
             }
             q('DELETE FROM users WHERE id = ?', [$u['id']]);

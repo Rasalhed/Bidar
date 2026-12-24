@@ -8,6 +8,9 @@ function garden_plan_inputs(int $uid,array $plant,string $start,int $months): ar
     $p=one('SELECT location,elevation FROM garden_profiles WHERE user_id=?',[$uid]);
     $obs=one('SELECT observed_date,rain,moisture FROM garden_observations WHERE user_id=? ORDER BY observed_date DESC,id DESC LIMIT 1',[$uid]);
     $lab=one('SELECT measured,readings FROM garden_lab WHERE user_id=? ORDER BY measured DESC,id DESC LIMIT 1',[$uid]);
+    $context=gd_plan_context($uid,$plant);
+    // Account-wide samples cannot be attributed to an imported site.
+    if($context['site_specific']) { $obs=null; $lab=null; $p=null; }
     $monthsData=[];
     $first=new DateTimeImmutable(substr($start,0,7).'-01');
     foreach(range(0,$months-1) as $offset) {
@@ -21,7 +24,7 @@ function garden_plan_inputs(int $uid,array $plant,string $start,int $months): ar
     }
     return [
         'species'=>$plant['crop'] ?: garden_label($plant,'name'), 'age'=>$plant['age'] ?: (['young'=>'under 3 years','mid'=>'3-7 years','old'=>'over 7 years'][$plant['age_band']??'']??null),
-        'quantity'=>(int)$plant['qty'],'town'=>$p['location']??null,'elevation_m'=>$p['elevation']??null,
+        'layout_context'=>$context,'quantity'=>(int)$plant['qty'] ?: null,'town'=>$p['location']??null,'elevation_m'=>$context['site_elevation_m']??$p['elevation']??null,
         'latest_observation'=>$obs,'latest_lab'=>$lab ? ['date'=>$lab['measured'],'values'=>json_decode($lab['readings'],true)] : null,
         'start'=>$start,'months'=>$monthsData,
     ];
@@ -32,7 +35,8 @@ function garden_plan_rules(array $inputs): array
     $out=[];
     foreach($inputs['months'] as $ym=>$rules) {
         $checks=$rules;
-        if (!$checks) $checks=['inspect_water','inspect_pests'];
+        if(!empty($inputs['layout_context']['shared_position'])) array_unshift($checks,'inspect_water');
+        if (!$rules) $checks=['inspect_water','inspect_pests'];
         if (!$out && !$inputs['latest_lab']) $checks[]='review_nutrition';
         if (!$out && $inputs['latest_observation']) {
             $checks[]=in_array($inputs['latest_observation']['moisture'],['standing','saturated'],true) ? 'check_drainage' : 'inspect_water';
@@ -78,7 +82,7 @@ function garden_make_plan(array $inputs,bool $ai): array
     return ask('garden_plan',
         'Plan monthly garden checks in Oman. Return each listed year-month exactly once in order. For each select one to four distinct checks in priority order. '
         .'Use species, age, elevation, season, dated observations, laboratory data and monthly crop guide tags. Prioritise review_nutrition if a test is missing. '
-        .'inspect_water means verify soil moisture, not irrigate. review_prune is an assessment only. inspect_pests is a visual check. Do not assume future conditions.',
+        .'inspect_water means verify soil moisture, not irrigate. review_prune is an assessment only. inspect_pests is a visual check. For shared positions prioritise checking water distribution. Do not assume future conditions.',
         $shape,$inputs,$validate,$rules);
 }
 

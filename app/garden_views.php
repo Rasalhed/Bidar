@@ -51,7 +51,7 @@ function garden_plan_view(int $uid): void
 </div>
 <p class="muted small"><?= e(garden_words('Starts in the selected month. Review the checks before adding them to tasks. Dates are for inspections and reviews only.', 'يبدأ البرنامج في الشهر المحدد. راجع الفحوص قبل إضافتها للمهام. المواعيد للفحص والمراجعة فقط.')) ?></p>
 <button class="btn ghost" name="method" value="guide"><?= e(garden_words('Draft from Daleeluk','مسودة من دليلك')) ?></button>
-<?php garden_ai_status(); garden_confirm('consent','Share this plant’s crop or name, age, quantity, town, elevation, last moisture and rain check, lab values and guide tags with OpenAI for this draft.','أوافق على إرسال نوع النبات أو اسمه وعمره وعدده والبلدة والارتفاع وآخر رصد للرطوبة والأمطار ونتائج المختبر ووسوم الدليل إلى OpenAI لهذه المسودة.',false); ?>
+<?php garden_ai_status(); garden_confirm('consent','Share this plant’s crop or name, age, quantity, town, elevation, age date, position sharing, outlet count, terrace level, last moisture and rain check, lab values and guide tags with OpenAI for this draft.','أوافق على إرسال نوع النبات أو اسمه وعمره وعدده والبلدة والارتفاع وتاريخ العمر والموقع المشترك وعدد المخارج ومستوى المدرج وآخر رصد للرطوبة والأمطار ونتائج المختبر ووسوم الدليل إلى OpenAI لهذه المسودة.',false); ?>
 <button class="btn" name="method" value="ai"><?= e(garden_words('Personalise with OpenAI','خصّص البرنامج مع OpenAI')) ?></button>
 </form><?php endif; ?></section>
 <?php foreach($plans as $index=>$plan):
@@ -158,6 +158,7 @@ garden_numeric('ceiling_g',garden_words('Maximum product for this area (g)','ا�
 
 function garden_layout_view(int $uid): void
 {
+    garden_positions_view($uid);
     $rows=all('SELECT m.*,p.plant_ref,p.name_en,p.name_ar,p.name_bn,p.crop,p.irrigation_group,z.name AS valve FROM garden_map m JOIN garden_plants p ON p.user_id=m.user_id AND p.id=m.plant_id LEFT JOIN garden_zones z ON z.id=m.zone_id AND z.user_id=m.user_id WHERE m.user_id=? ORDER BY m.y,m.x',[$uid]);
     $cells=[];
     foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r; ?>

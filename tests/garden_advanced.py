@@ -116,6 +116,8 @@ def run_advanced(u, v, db):
     save('forecast','disconnect')
     check('disconnection removes personal location',not row('SELECT user_id FROM garden_sites WHERE user_id=?',uid))
 
+    from garden_import_checks import check_imports
+    check_imports(u,v,db,uid)
     # Remove only this synthetic CI account, including all of its private garden records.
     status, _, _ = req(u, '/account', dict(act='delete_account', confirm='DELETE', csrf=csrf(req(u, '/account')[1])))
     check('fixture owner deleted',status==302 and not row('SELECT id FROM users WHERE id=?',uid))

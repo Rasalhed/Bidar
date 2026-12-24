@@ -13,6 +13,7 @@
 <?php if (!$plants): ?><?= empty_state(L('أضف نبتتك الأولى لتظهر مهامها كل شهر ويُحفظ تاريخها.', 'Add your first plant to see its monthly tasks and keep its history.'), '/garden/plants?add=1', L('أضف نبتة', 'Add a plant'), 'garden-rows') ?>
 <?php else: ?><div class="plantgrid"><?= plant_cards($plants) ?></div><?php endif; ?>
 <p class="muted"><b><?= (int)$total ?></b> <?= e(garden_words('Plants recorded', 'النباتات المسجلة')) ?></p>
+<a class="link" href="<?= e(url('/garden/data')) ?>"><?= icon('plus') ?> <?= e(L('استيراد قائمة أو وصف للحديقة','Import a list or garden description')) ?></a>
 <div class="duo">
 <section class="group"><h2><?= e(L('العناية', 'Care')) ?></h2><div class="lc">
 <a href="<?= e(url('/garden/tasks')) ?>"><?= icon('calendar') ?><span class="grow"><b><?= e(L('كل المهام', 'All tasks')) ?></b><span class="sub"><?= e(sprintf(L('%d مفتوحة · %d متأخرة', '%d open · %d overdue'), $open, $overdue)) ?></span></span><span class="end"><?= icon('chev') ?></span></a>

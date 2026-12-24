@@ -1,13 +1,14 @@
 <?php
 declare(strict_types=1);
 
-foreach (['garden_ai', 'garden_plan', 'garden_weather', 'garden_lab', 'garden_zones', 'garden_device', 'garden_views'] as $module) {
+foreach (['garden_ai', 'garden_plan', 'garden_weather', 'garden_lab', 'garden_zones', 'garden_device', 'garden_views', 'garden_data', 'garden_import', 'garden_data_view'] as $module) {
     require_once __DIR__ . "/$module.php";
 }
 
 function garden_tools(): array
 {
     return [
+        'data' => garden_words('Import & garden records','استيراد وسجلات الحديقة'),
         'plan' => garden_words('Programmes', 'البرامج'),
         'forecast' => garden_words('Weather', 'الطقس'),
         'lab' => garden_words('Lab & fertiliser', 'التحاليل والسماد'),
@@ -65,6 +66,7 @@ function garden_tool_write(int $uid, string $tab): never
 {
     try {
         match ($tab) {
+            'data' => garden_data_write($uid),
             'plan' => garden_plan_write($uid),
             'forecast' => garden_weather_write($uid),
             'lab' => garden_lab_write($uid),
@@ -83,6 +85,7 @@ function garden_tool_write(int $uid, string $tab): never
 function garden_tool_view(int $uid, string $tab): void
 {
     match ($tab) {
+        'data' => garden_data_view($uid),
         'plan' => garden_plan_view($uid),
         'forecast' => garden_forecast_view($uid),
         'lab' => garden_lab_view($uid),
