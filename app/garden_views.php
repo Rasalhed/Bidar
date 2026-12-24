@@ -170,11 +170,12 @@ function garden_layout_view(int $uid): void
     $source = farm_saved_layout($uid,$savedAt);
     $records = $source ?: farm_rows_from_ids($plants);
     $plan = grid_planner_data($uid);
+    $drawing = grid_drawing($source);
     $proposal = garden_map_option($uid,'proposal');
     $ctx = irrigation_context($uid,$plan,$plants,$records);
     echo view('irrigation_advice',compact('ctx','proposal','plan'));
     if ($records): ?>
-<details class="card" id="source-layout" open>
+<details class="card" id="source-layout"<?= $drawing?'':' open' ?>>
 <summary><?= e($source ? L('المخطط الميداني المستورد','Imported physical layout') : L('الصفوف حسب رموز النباتات','Rows from plant IDs')) ?></summary>
 <div class="cta"><a class="link" href="#planner"><?= e(L('تحرير الشبكة والري','Edit grid and irrigation')) ?> <?= icon('forward') ?></a>
 <?php if ($source): ?>
@@ -198,7 +199,7 @@ function garden_layout_view(int $uid): void
 <?php endif; ?>
 </details>
 <?php endif; ?>
-<?= view('grid_planner',compact('plan')) ?>
+<?= view('grid_planner',compact('plan','drawing')) ?>
 <noscript>
 <?= view('farm_link') ?>
 <section class="card"><h2><?= e(garden_words('Plant positions','مواقع النباتات')) ?></h2>

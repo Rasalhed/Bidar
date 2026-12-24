@@ -1,0 +1,82 @@
+/* Use the imported path as the common axis. Each side divides its own space
+   between the actual planting positions in that row. */
+#gp-views{display:flex;gap:20px;border-bottom:1px solid var(--line)}
+#gp-views button{cursor:pointer;border:0;border-bottom:3px solid transparent;color:var(--muted);background:none;font:700 var(--t-sm)/1.35 Almarai,system-ui,sans-serif;padding:13px 4px 10px;min-height:44px}
+#gp-views [aria-pressed=true]{border-color:var(--action);color:var(--action-deep)}
+#gp-outside{padding-bottom:8px;text-align:start}
+#gp-views + .gp-intro{min-height:50px;padding:3px 0}
+#gp-views + .gp-intro p{margin:0}
+#gp-selected{display:none}
+@media(max-width:1039px){
+  #planner[data-mode=plant] #gp-selected{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--action-soft);color:var(--action-deep);width:100%;border:0;border-radius:8px;font:700 13px/1.5 Almarai,system-ui,sans-serif;margin-top:6px;padding:8px 10px;min-height:44px;text-align:start;cursor:pointer}
+  #gp-selected span{display:flex;gap:4px;align-items:center}
+  #gp-selected svg{height:16px;width:16px;transform:rotate(-90deg)}
+  #gp-inspector{scroll-margin-top:calc(var(--bar) + 12px)}
+}
+#planner #gp-lattice.in-plan{display:block;max-width:none;min-width:704px}
+#planner #gp-lattice.in-plan.fit{min-width:0}
+.in-plan .gp-columns,.in-plan .gp-rows,.in-plan #gp-field>.gp-cell{display:none}
+#gp-lattice.in-plan #gp-field{aspect-ratio:auto;display:block;background:#faf9f4}
+#gp-plot{--label:42px;--path:26px;--gap:3px;--slot:53px;--west:36%;color:#194636;line-height:1.25;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}
+.plot-edge{display:flex;align-items:center;justify-content:space-between;gap:4px;background:#18483c;color:white;font-weight:700;padding:7px 10px}
+.plot-edge:first-child{justify-content:center;margin-bottom:var(--gap)}
+.plot-row,.plot-divider{display:grid;grid-template-columns:var(--label) var(--west) var(--path) minmax(0,1fr);gap:var(--gap);padding-right:var(--gap);padding-bottom:var(--gap)}
+.plot-label,.plot-path,.plot-season,.plot-tank,.plot-bed{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-width:0}
+.plot-label{font-weight:800;font-size:13px;background:#f2f1e9;position:sticky;left:0;z-index:5;border-radius:0 4px 4px 0}
+.plot-label small{font-size:10px;font-weight:400}
+.plot-path,.plot-divider bdi:last-child{background:#eae0cc;color:#7c501f;font-weight:700;margin-block:calc(-1 * var(--gap)) 0}
+.plot-path bdi{writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.05em}
+.plot-step{box-shadow:inset 0 -3px #eae0cc,inset 0 -4px #a36a33,inset 0 -6px #eae0cc,inset 0 -7px #a36a33,inset 0 -9px #eae0cc,inset 0 -10px #a36a33}
+.plot-divider{font-size:10px;font-weight:700}
+.plot-divider bdi:first-child,.plot-divider:after{display:flex;align-items:center;gap:6px}
+.plot-divider bdi:first-child{grid-column:2}
+.plot-divider bdi:first-child:before,.plot-divider bdi:first-child:after,.plot-divider:after{content:'';background:#345848;height:3px;flex:1;align-self:center}
+.plot-divider bdi:last-child{font-size:9px;padding:6px 0}
+.plot-side{display:flex;gap:var(--gap);min-width:0}
+.plot-spot,.plot-margin,.plot-bed{min-width:0;flex:1 1 0;border-radius:5px}
+.plot-tank{background:#d6eaf4;color:#185674;font-weight:800;height:100%;border-radius:inherit}
+.plot-tank svg{width:16px;height:16px}
+.plot-bed,.plot-season{color:#814214;background:#fae7c5;font-weight:700;padding:3px}
+.plot-bed{font-size:13px}
+.plot-bed.continues{border-radius:5px 5px 0 0;justify-content:end;padding-bottom:0}
+.plot-bed.continued{margin-top:calc(-1 * var(--gap));border-radius:0 0 5px 5px;justify-content:start;padding-top:0}
+.plot-bed.continued:after{content:'';margin-top:5px;width:86%;height:12px;background:repeating-linear-gradient(to bottom,#ce9555 0 2px,transparent 2px 5px)}
+.plot-season{height:100%;border-radius:inherit}
+.plot-spot{display:flex;flex-direction:column;overflow:hidden}
+.plot-spot.paired{outline:1px solid #92b9a4;outline-offset:-1px;gap:1px;background:#92b9a4}
+.plot-slot{display:flex;flex:1 1 0;min-height:var(--slot);min-width:0}
+#gp-plot .gp-cell{width:100%;padding:4px 1px;gap:2px;border:none;min-width:0}
+#gp-plot .gp-cell .i{display:none}
+#gp-plot .gp-cell.planted{color:#134938;background:#deeee5}
+#gp-plot .plot-row:nth-child(odd) .gp-cell.planted{background:#eaf0df}
+#gp-plot .gp-cell:not(.landmark):not(.planted){color:#58664f;background:#f4f4eb;outline:1px dashed #75866d;outline-offset:-3px;border-radius:5px}
+#gp-plot .gp-cell:hover{background:#c8e3d4}
+#gp-plot .gp-cell[aria-pressed=true]{background:#ffedc4}
+#gp-plot .gp-ref{order:-1;font-size:10.5px;color:#1a654c;font-weight:800}
+#gp-plot .gp-variety,#gp-plot .gp-vacancy{font-size:11.5px;font-weight:400;line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;padding:0 1px}
+#gp-plot .gp-vacancy{font-style:italic}
+#gp-plot .gp-device{width:21px;height:21px;left:auto;right:2px;top:3px;z-index:3}
+#gp-plot .gp-cell:has(.gp-device) .gp-ref{max-width:calc(100% - 20px);margin-right:20px}
+.in-plan #gp-lines polyline{stroke-width:4}
+.in-plan #gp-lines .branch,.in-plan #gp-lines .drip{stroke-width:3}
+.in-plan #gp-lines .drip{stroke-dasharray:4 6}
+@media(max-width:790px){
+  .fit #gp-plot{--label:27px;--path:14px;--gap:2px;--slot:clamp(32px,7vw,46px);font-size:9px}
+  .fit #gp-plot .gp-cell .i{display:block;width:18px;height:18px}
+  .fit #gp-plot .gp-variety,.fit #gp-plot .gp-ref,.fit #gp-plot .plot-label small,.fit #gp-plot .plot-divider bdi:last-child,.fit #gp-plot .plot-tank bdi{display:none}
+  .fit #gp-plot .plot-label,.fit #gp-plot .plot-bed{font-size:10px}
+  .fit #gp-plot .plot-season{font-size:8px;padding:0}
+  .fit #gp-plot .plot-margin,.fit #gp-plot .plot-spot{min-height:var(--slot)}
+  .fit #gp-plot .gp-device{width:15px;height:15px;top:1px;right:1px}
+  .fit #gp-plot .gp-cell:has(.gp-device) .i{margin-top:12px;width:14px;height:14px}
+  .fit #gp-plot .plot-divider:after{grid-column:4}
+  .fit #gp-plot .gp-vacancy{font-size:0}
+  .fit #gp-plot .gp-vacancy:after{content:'+';font-size:16px}
+  .fit #gp-plot .plot-edge{font-size:9px;padding:5px 4px}
+}
+@media print{
+  #planner #gp-lattice.in-plan{min-width:0}
+  #gp-plot{--slot:40px;--label:32px;--path:24px;print-color-adjust:exact}
+  #gp-views,#gp-outside{display:none}
+  .plot-row{break-inside:avoid}
+}

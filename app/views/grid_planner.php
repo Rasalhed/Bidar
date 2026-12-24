@@ -29,17 +29,30 @@ $path = e(url('/garden/layout'));
 <div class="gp-workspace">
 <div class="gp-left">
 <div class="gp-board card">
+<?php if (!empty($drawing)): ?>
+<div id="gp-views" role="group" aria-label="<?= e(L('طريقة عرض الخريطة','Map view')) ?>" hidden>
+<button type="button" data-view="plan" aria-pressed="false"><?= e(L('حسب المخطط','Plan layout')) ?></button>
+<button type="button" data-view="grid" aria-pressed="true"><?= e(L('شبكة الخانات','Cell grid')) ?></button>
+</div>
+<?php endif; ?>
 <div class="gp-intro"><p id="gp-hint"></p><button type="button" id="gp-fit" class="link" aria-pressed="false"><?= e(L('عرض الكل','Fit map')) ?></button></div>
+<?php if (!empty($drawing)): ?>
+<button type="button" class="link small" id="gp-outside" hidden><?= e(L('توجد عناصر خارج المخطط. اعرض شبكة الخانات لرؤيتها.', 'Some items are outside the plan. Show them in the cell grid.')) ?></button>
+<?php endif; ?>
 <div id="gp-scroll" dir="ltr" tabindex="0" role="region" aria-label="<?= e(L('شبكة الحديقة','Farm grid')) ?>">
 <div id="gp-lattice">
 <div class="gp-columns" aria-hidden="true"><?php foreach(range('A','L') as $c): ?><span><?= $c ?></span><?php endforeach; ?></div>
 <div class="gp-rows" aria-hidden="true"><?php foreach(range(1,8) as $n): ?><span><?= $n ?></span><?php endforeach; ?></div>
 <div id="gp-field">
+<?php if (!empty($drawing)) echo view('grid_drawing',compact('drawing','plan')); ?>
 <svg id="gp-lines" viewBox="0 0 1200 800" aria-hidden="true" preserveAspectRatio="none"></svg>
 <?php for ($y=1;$y<=8;$y++): for ($x=1;$x<=12;$x++): $cell = chat_cell($x,$y); ?>
 <button type="button" class="gp-cell" data-cell="<?= $cell ?>" aria-label="<?= $cell ?>" aria-pressed="false"></button>
 <?php endfor; endfor; ?>
 </div></div></div>
+<?php if (!empty($drawing)): ?>
+<button type="button" id="gp-selected"><bdi dir="auto"></bdi><span><?= e(L('تعديل','Edit')) ?> <?= icon('chev') ?></span></button>
+<?php endif; ?>
 <div class="gp-caption">
 <label class="check"><input id="gp-overlay" type="checkbox" checked><?= e(L('شبكة الري','Irrigation overlay')) ?></label>
 <span id="gp-total"></span>

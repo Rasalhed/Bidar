@@ -28,7 +28,8 @@
   const view = window.BidarGridOrientation?.(root,plan,cells);
   const xy = view?.xy ?? (cell => [cell.charCodeAt(0)-65, +cell[1]-1]);
   const cellAt = view?.cellAt ?? ((x,y) => String.fromCharCode(65+x) + (y+1));
-  let mode = 'plant', selected = cellAt(0,0), route = [], moving = false, busy = false, dirty = false;
+  const plot = window.BidarGridPlot?.(root,cells,draw,enterPlan);
+  let mode = 'plant', selected = plot?.active ? plot.first : cellAt(0,0), route = [], moving = false, busy = false, dirty = false;
   const inCell = cell => plan.plants.find(p => p.cell === cell);
   const devices = cell => plan.water.nodes.filter(n => n.cell === cell);
   const canLeave = () => !busy && (!dirty || confirm(tr('Discard unsaved changes?', 'تجاهل التغييرات غير المحفوظة؟')));
@@ -41,11 +42,12 @@
     s.hidden = false;
     if (error) s.scrollIntoView({block:'nearest'});
   };
-  // The pipe viewBox is 100 units per grid square, independent of zoom or interface language.
+  // Use the center of each visible button when the rows are not evenly spaced.
   function line(points, kind, drafting = false) {
-    if (points.length < 2) return;
+    if (points.length < 2 || (plot?.active && points.some(c=>!plot.ref(c)))) return;
     const path = document.createElementNS('http://www.w3.org/2000/svg','polyline');
-    path.setAttribute('points',points.map(c => xy(c).map(n => n*100+50).join(',')).join(' '));
+    const center = c => plot?.active ? plot.center(c) : xy(c).map(n => n*100+50);
+    path.setAttribute('points',points.map(c => center(c).join(',')).join(' '));
     path.setAttribute('class',kind + (drafting ? ' drawing' : ''));
     el('lines').append(path);
   }
@@ -75,14 +77,12 @@
     const onPipe = mode === 'pipe';
     const layer = el('lines');
     layer.replaceChildren();
-    if (show) for (const p of plan.water.pipes) {
-      if (!(onPipe && p.id === +pipe.id.value)) line(p.cells,p.kind);
-    }
-    if (onPipe) line(route,pipe.kind.value,true);
     const at = new Map(plan.plants.filter(p=>p.cell).map(p => [p.cell,p]));
     for (const [cell,b] of cells) {
       const p = at.get(cell), mark = plan.marks[cell], equip = show ? devices(cell) : [];
-      const hint = [cell, mark?.label, p?.ref, p?.label,p?.age || p?.band,...equip.map(n => n.name)].filter(Boolean).join(' · ');
+      const slot = plot?.active && plot.ref(cell);
+      const vacant = slot && !p && !mark ? tr('Vacant','شاغر') : '';
+      const hint = [cell, slot && slot!==p?.ref ? slot : '', vacant, mark?.label, p?.ref, p?.label,p?.age || p?.band,...equip.map(n => n.name)].filter(Boolean).join(' · ');
       b.setAttribute('aria-label',hint);
       b.title = hint;
       b.setAttribute('aria-pressed',String(selected === cell));
@@ -93,6 +93,8 @@
         b.append(el(mark ? 'pin':'sprout').content.cloneNode(true));
         if (p) b.append(text('bdi',p.label,'gp-variety'));
         b.append(text('bdi',mark ? mark.label : p.ref,'gp-ref'));
+      } else if (vacant) {
+        b.append(text('bdi',vacant,'gp-vacancy'),text('bdi',slot,'gp-ref'));
       } else b.append(text('span',cell,'gp-coord'));
       if (equip.length) {
         const badge = text('span','','gp-device');
@@ -101,11 +103,25 @@
         b.append(badge);
       }
     }
+    if (plot) {
+      const outside = c => !plot.ref(c);
+      el('outside').hidden = !plot.active || !([...at.keys()].some(outside) || Object.keys(plan.marks).some(outside)
+        || (show && (plan.water.nodes.some(n=>outside(n.cell)) || plan.water.pipes.some(p=>p.cells.some(outside)))));
+      const current = at.get(selected);
+      el('selected').querySelector('bdi').textContent = [current?.ref || (plot.active && plot.ref(selected)) || selected,
+        current?.label || plan.marks[selected]?.label || tr('Vacant','شاغر'),current?.age].filter(Boolean).join(' · ');
+      el('selected').hidden = !!plan.marks[selected] || moving;
+      plot.measure();
+    }
+    if (show) for (const p of plan.water.pipes) {
+      if (!(onPipe && p.id === +pipe.id.value)) line(p.cells,p.kind);
+    }
+    if (onPipe) line(route,pipe.kind.value,true);
     el('address').textContent = onPipe && !route.length ? '—' : selected;
     const unmapped = plan.plants.length - at.size;
     el('total').textContent = at.size + tr(' mapped',' على الخريطة')
       + (unmapped ? ' · ' + unmapped + tr(' unmapped',' خارج الخريطة') : '')
-      + ' · ' + cells.size + tr(' grid cells',' خانة');
+      + (plot?.active ? '' : ' · ' + cells.size + tr(' grid cells',' خانة'));
     el('overlay').disabled = mode !== 'plant';
     root.querySelector('.gp-route').hidden = !show && !onPipe;
     root.querySelector('.gp-drawing').hidden = !onPipe;
@@ -114,11 +130,13 @@
     el('hint').textContent = moving ? tr('Select the destination, then save.','اختر الموقع الجديد ثم احفظ.')
       : onPipe ? tr('Tap the start, bends and end of the line in order.','اختر بداية الخط وانحناءاته ونهايته بالترتيب.')
       : mode === 'node' ? tr('Select a square to add or edit equipment.','اختر خانة لإضافة معدّة أو تعديلها.')
+      : plot?.active ? tr('Select a plant or vacant slot to edit.','اختر نبتة أو مكاناً شاغراً للتعديل.')
       : tr('Select a square to place or edit a plant.','اختر خانة لإضافة نبتة أو تعديلها.');
     el('near').replaceChildren();
     if (mode === 'plant') {
       const [x,y] = xy(selected);
       const neighbours = [...at.values()].filter(p => {
+        if (plot?.active) return plot.nearby(selected,p.cell);
         const [a,b] = xy(p.cell);
         return Math.max(Math.abs(a-x),Math.abs(b-y)) === 1;
       });
@@ -236,8 +254,19 @@
     }
     draw();
   }
+  function enterPlan() {
+    if (plot.ref(selected) && (mode!=='pipe' || route.every(c=>plot.ref(c)))) return true;
+    if (moving) {
+      report(tr('Finish or cancel the move before changing views.', 'أكمل النقل أو ألغِه قبل تغيير العرض.'),true);
+      return false;
+    }
+    if (!canLeave()) return false;
+    select(mode,plot.first);
+    return true;
+  }
   function jump(type,cell,item) {
     if (!canLeave()) return;
+    if (plot?.active && (!plot.ref(cell) || item?.cells?.some(c=>!plot.ref(c)))) plot.showGrid();
     select(type,cell,item);
     cells.get(cell).scrollIntoView({block:'nearest',inline:'center'});
   }
@@ -280,7 +309,8 @@
       if (!move) return;
       event.preventDefault();
       const [x,y] = xy(cell);
-      cells.get(cellAt(x+move[0],y+move[1]))?.focus();
+      const target = plot?.active ? plot.next(cell,...move) : cellAt(x+move[0],y+move[1]);
+      cells.get(target)?.focus();
     };
   }
   plant.plant_id.onchange = () => plantForm(plan.plants.find(p=>p.id===+plant.plant_id.value));
@@ -294,10 +324,20 @@
   };
   el('clear').onclick = () => { route=[]; dirty=true; draw(); };
   el('overlay').onchange = draw;
-  el('fit').onclick = () => {
-    const fit = el('lattice').classList.toggle('fit');
+  function setFit(fit) {
+    el('lattice').classList.toggle('fit',fit);
     el('fit').setAttribute('aria-pressed',String(fit));
     el('fit').textContent = fit ? tr('Zoom in','تكبير') : tr('Fit map','عرض الكل');
+  }
+  if (plot) {
+    if (plot.active && matchMedia('(max-width: 790px)').matches) setFit(true);
+    el('selected').onclick = () => {
+      el('inspector').scrollIntoView({block:'start'});
+      (el('choice').hidden ? plant.name : plant.plant_id).focus({preventScroll:true});
+    };
+  }
+  el('fit').onclick = () => {
+    setFit(!el('lattice').classList.contains('fit'));
     cells.get(selected).scrollIntoView({inline:'center',block:'nearest'});
   };
   pipe.kind.onchange = draw;
@@ -360,6 +400,6 @@
   for (const type of ['pipe','node']) el('remove-'+type).onclick = () => save(forms[type],'plan_remove_'+type);
   window.addEventListener('beforeunload',e=>{ if (dirty) { e.preventDefault(); e.returnValue=''; } });
   listNetwork();
-  select('plant',selected);
   root.hidden = false;
+  select('plant',selected);
 })();

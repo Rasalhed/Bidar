@@ -193,6 +193,7 @@ rejected(fn()=>farm_apply($owner,$collision), 'occupied cell prevents the whole 
 verify(count(plants_of($owner))===2,'no partial import');
 
 require __DIR__.'/grid_plants.php';
+require __DIR__.'/grid_drawing.php';
 require __DIR__.'/water_plan.php';
 require __DIR__.'/farm_classify.php';
 require __DIR__.'/pdf_layout.php';

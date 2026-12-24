@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/grid_drawing.php';
 
 /** Private drawing data. Only expose a pairing flag, never controller credentials or sensor settings. */
 function grid_planner_data(int $uid): array
