@@ -175,6 +175,9 @@ function h_account(): void
             foreach (all('SELECT id FROM listings WHERE user_id = ?', [$u['id']]) as $r) { delete_photos('l', (int)$r['id']); }
             q('DELETE FROM listings WHERE user_id = ?', [$u['id']]);
             q('DELETE FROM answers WHERE user_id = ?', [$u['id']]);
+            foreach (['garden_tasks', 'garden_plants', 'garden_observations', 'garden_profiles'] as $table) {
+                q("DELETE FROM $table WHERE user_id = ?", [$u['id']]);
+            }
             q('DELETE FROM users WHERE id = ?', [$u['id']]);
             logout_user(); flash('ok', t('account_deleted')); redirect('/');
         }

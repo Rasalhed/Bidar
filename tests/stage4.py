@@ -63,9 +63,12 @@ req(guest,'/lang/en')
 s,h,_ = req(guest,'/')
 check('English home', s == 200 and 'dir="ltr"' in h and 'Heal your plant' in h and 'Free to read, no sign-in needed' in h)
 paths = h.partition('aria-label="Explore Bidar"')[2].partition('</nav>')[0]
-check('all four visitor destinations', all('href="/' + p + '"' in paths for p in ['questions', 'heal', 'crops', 'market']))
+check('all five visitor destinations', all('href="/' + p + '"' in paths for p in ['questions', 'heal', 'crops', 'market', 'garden']))
 reading = h.partition('id="free"')[2].partition('</section>')[0]
 check('seasonal advice and fixes start collapsed', reading.count('<details>') == 2 and 'This season' in reading and 'Quick fixes' in reading)
 news = reading.partition('<details open>')[2].partition('</details>')[0]
 check('active alerts visible without expanding news', 'Heat wave warning' in news and 'Water early' in news)
+# Manage My Garden is included in the standard CI run.
+from garden_checks import run_garden_checks
+run_garden_checks(u, v, db)
 done()

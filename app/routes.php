@@ -44,6 +44,14 @@ function dispatch(): void
         case '/crops': h_crops(); break;
         case '/library': h_library(); break;
         case '/care': h_care(); break;
+        case '/garden': h_garden(); break;
+        case '/garden/profile': h_garden('profile'); break;
+        case '/garden/plants': h_garden('plants'); break;
+        case '/garden/watering': h_garden('watering'); break;
+        case '/garden/pruning': h_garden('pruning'); break;
+        case '/garden/nutrition': h_garden('nutrition'); break;
+        case '/garden/tasks': h_garden('tasks'); break;
+        case '/garden/sheet': h_garden_sheet(); break;
         case '/soil': h_soil(); break;
         case '/my-crops': h_my_crops(); break;
         case '/heal': h_heal(); break;

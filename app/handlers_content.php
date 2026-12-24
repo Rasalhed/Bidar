@@ -62,7 +62,7 @@ foreach ($tasks as [$type,$task]): ?>
 
 /**
  * Public opening page for visitors (wording approved by Dr. Ali, 24 Dec 2026, in Arabic and English).
- * Keep the four destinations visible. Readers can expand the guides, with active alerts open by default.
+ * Keep the five destinations visible. Readers can expand the guides, with active alerts open by default.
  */
 function home_visitor(array $alerts, string $tip, int $month): void
 {
@@ -81,6 +81,7 @@ function home_visitor(array $alerts, string $tip, int $month): void
         ['sidr', L('عالج نبتتك', 'Heal your plant'), L('صوّر الورقة المصابة، واعرف ما بها وكيف تعالجها.', 'photograph a sick leaf and find out what it is and how to treat it.'), '/heal'],
         ['lemon', L('دليلك', 'Daleeluk'), L('دليل لكل محصول، مكتوب لبيئة عُمان.', 'a guide for every crop, written for Oman.'), '/crops'],
         ['produce', L('السوق', 'Marketplace'), L('بِع واشترِ النباتات والتمور والعسل والمستلزمات بالقرب منك، مجاناً.', 'buy and sell plants, dates, honey and supplies near you, free.'), '/market'],
+        ['fig', L('إدارة حديقتي', 'Manage My Garden'), L('نظّم نباتاتك والري والتقليم والتسميد والوقاية في جدول مهام.', 'Organise your plants, watering, pruning, nutrition and pest prevention in one task calendar.'), '/garden'],
     ];
     ob_start(); ?>
 <section class="welcome-hero" aria-labelledby="welcome-title">
@@ -182,6 +183,7 @@ function h_home(): void {
 </div></section>
 <a class="healcard" href="<?= e(url('/heal')) ?>"><div class="row"><div><strong><?= e(L('عالج نبتتك', 'Heal your plant')) ?></strong><small><?= e(L('صوّر الورقة أو الثمرة المصابة واحصل على التشخيص وطرق العلاج', 'Photograph the affected leaf or fruit and get a diagnosis and treatment options')) ?></small></div><span class="cam"><?= icon('cam') ?></span></div>
 <div class="steps"><span><?= e(L('١ صوّر', '1 Snap')) ?></span><?= icon('chev') ?><span><?= e(L('٢ شخّص', '2 Diagnose')) ?></span><?= icon('chev') ?><span><?= e(L('٣ عالج', '3 Treat')) ?></span></div></a>
+<a class="tipcard" href="<?= e(url('/garden')) ?>"><span class="ico"><?= icon('garden') ?></span><span><small><?= e(L('الري والتقليم والتغذية والوقاية', 'Watering, pruning, nutrition & pest prevention')) ?></small><strong><?= e(L('إدارة حديقتي', 'Manage My Garden')) ?></strong></span><?= icon('forward') ?></a>
 <div class="tiles2">
 <a href="<?= e(url('/library')) ?>"><span class="ico t"><?= icon('book') ?></span><?= e(L('الأدلة ومكتبة الآفات', 'Guides and pest library')) ?></a>
 <a href="<?= e(url('/questions')) ?>"><span class="ico"><?= icon('q') ?></span><?= e(L('اسأل المجتمع والخبراء', 'Ask the community and experts')) ?></a>
@@ -310,7 +312,7 @@ function h_sitemap(): void
 {
     header('Content-Type: application/xml; charset=utf-8');
     $b = rtrim((string)cfg('base_url', ''), '/') . base_path();
-    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/experts', $b . '/crops', $b . '/library', $b . '/groups', $b . '/events', $b . '/growers', $b . '/shops'];
+    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/experts', $b . '/crops', $b . '/library', $b . '/groups', $b . '/events', $b . '/growers', $b . '/shops', $b . '/garden'];
     foreach (all('SELECT slug FROM library WHERE published = 1') as $r) $u[] = $b . '/library/' . $r['slug'];
     foreach (page_crops() as $k => $_) $u[] = $b . '/crops/' . $k;
     foreach (all("SELECT id FROM questions WHERE status='visible' AND group_id=0 ORDER BY id DESC LIMIT 2000") as $r) $u[] = $b . '/questions/' . $r['id'];

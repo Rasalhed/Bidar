@@ -4,6 +4,7 @@ declare(strict_types=1);
 function icon(string $n): string
 {
     $p = [
+        'garden' => '<path d="M12 21v-9M12 14C5 14 3 9 3 5c5 0 9 3 9 9Zm0 2c0-6 4-9 9-9 0 5-4 9-9 9ZM4 21h16"/>',
         'leaf' => '<path d="M20 3C17 6 7 2 5 10c-2 9 9 11 13 5 2-3 2-8 2-12ZM3 21l11-11"/>',
         'drop' => '<path d="M12 2C9 7 5 11 5 15a7 7 0 1014 0c0-4-4-8-7-13Z"/>',
         'forward' => '<path d="M4 12h16m-7-7 7 7-7 7"/>',
@@ -118,7 +119,7 @@ function page(string $title, string $html, array $o = []): void
 function parent_path(string $path): string
 {
     $seg = explode('/', trim($path, '/'));
-    $map = ['questions' => '/questions', 'q' => '/questions', 'market' => '/market', 'crops' => '/crops', 'library' => '/library', 'guides' => '/guides', 'groups' => '/groups', 'expert' => '/experts', 'heal' => '/heal', 'orders' => '/my-listings', 'quotes' => '/quotes', 'notifications' => '/account'];
+    $map = ['questions' => '/questions', 'q' => '/questions', 'market' => '/market', 'crops' => '/crops', 'library' => '/library', 'guides' => '/guides', 'groups' => '/groups', 'expert' => '/experts', 'heal' => '/heal', 'garden' => '/garden', 'orders' => '/my-listings', 'quotes' => '/quotes', 'notifications' => '/account'];
     if (count($seg) > 1 && isset($map[$seg[0]])) return $map[$seg[0]];
     return '/';
 }

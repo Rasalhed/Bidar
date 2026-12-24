@@ -59,6 +59,15 @@ function menu_def(): array
             ['محلات موثقة', 'Verified shops', '/shops'],
             ['أضف إعلانك', 'Post a listing', '/sell'],
         ]],
+        ['garden', 'إدارة حديقتي', 'Manage My Garden', [
+            ['حديقتي', 'My garden', '/garden'],
+            ['بيانات الحديقة', 'Garden profile', '/garden/profile'],
+            ['سجل النباتات', 'Plant inventory', '/garden/plants'],
+            ['الري', 'Watering', '/garden/watering'],
+            ['التقليم', 'Pruning', '/garden/pruning'],
+            ['التغذية والوقاية من الآفات', 'Minerals, fertiliser & pest control', '/garden/nutrition'],
+            ['جدول المهام', 'Task calendar', '/garden/tasks'],
+        ]],
         ['account', 'حسابي', 'My account', $account],
     ];
 }
@@ -96,13 +105,13 @@ function menu_items_html(array $items, int $depth = 0): string
     return $h . '</ul>';
 }
 
-/** Desktop and drawer navigation: Home + five drop-downs (native <details>, so it works without JavaScript). */
+/** Desktop and drawer navigation: Home + six drop-downs (native <details>, so it works without JavaScript). */
 function site_nav(string $path): string
 {
     $h = '<nav class="main" id="mainnav" aria-label="Main"><a class="mhome' . ($path === '/' ? ' on' : '') . '" href="' . e(url('/')) . '">' . icon('home') . '<span>' . e(t('nav_home')) . '</span></a>';
     foreach (menu_def() as [$key, $ar, $en, $items]) {
         $section = explode('/',trim($path,'/'))[0];
-        $match = ['daleeluk'=>['crops','my-crops','soil','library','guides','care'],'heal'=>['heal'],'market'=>['market','sell','shops','orders'],'community'=>['questions','ask','groups','growers','experts','events'],'account'=>['login','signup','account','notifications']];
+        $match = ['daleeluk'=>['crops','my-crops','soil','library','guides','care'],'heal'=>['heal'],'market'=>['market','sell','shops','orders'],'community'=>['questions','ask','groups','growers','experts','events'],'garden'=>['garden'],'account'=>['login','signup','account','notifications']];
         $h .= '<details class="dd' . (in_array($section,$match[$key],true) ? ' current' : '') . '" data-key="' . e($key) . '"><summary>' . icon($key) . '<span>' . e($key === 'account' && !current_user() ? L('دخول','Sign in') : (lang() === 'ar' ? $ar : $en)) . '</span></summary><div class="panel">' . menu_items_html($items) . '</div></details>';
     }
     return $h . '</nav>';

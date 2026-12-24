@@ -361,7 +361,7 @@ nav.main details.sub>summary::after{content:"‹";width:auto;height:auto;border:
 .welcome-note{display:flex;align-items:flex-start;gap:7px;font-size:13px;color:#546351;line-height:1.6}
 .welcome-note .i{width:16px;height:16px;margin-top:2px}
 [lang=en] .welcome-note{font-size:12px;max-width:33em}
-.welcome-paths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:26px 0 32px}
+.welcome-paths{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:26px 0 32px}
 .welcome-paths a{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 14px 12px;text-decoration:none;color:var(--grove);text-align:center}
 .welcome-paths a+a::before{content:"";position:absolute;inset-inline-start:0;top:15%;height:70%;border-inline-start:1px solid var(--line)}
 .welcome-paths .plant-art{width:clamp(108px,9.7vw,132px)}
@@ -451,3 +451,28 @@ nav.main details.sub>summary::after{content:"‹";width:auto;height:auto;border:
  [lang=en] .welcome-actions .btn{padding-inline:10px;font-size:13px}
  .welcome-actions .i{display:none}
 }
+
+
+/* Manage My Garden, using the existing Bidar palette and card system. */
+.garden-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.garden-stats,.garden-pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.garden-stats a,.garden-pillars>a{display:flex;flex-direction:column;gap:7px;text-decoration:none;color:var(--grove)}
+.garden-stats strong{font-size:1.65rem}
+.garden-pillars>a>.i:first-child{width:28px;height:28px}
+.garden-pillars>a>.i:last-child{align-self:end}
+.garden-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.garden-record{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.garden-record h3,.garden-record p{margin:5px 0}
+.garden-links,.garden-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.garden-links a{display:inline-flex;align-items:center;gap:5px}
+.garden-links .i{width:16px;height:16px}
+.garden-print{overflow-wrap:anywhere}
+@media(max-width:680px){.garden-pillars{grid-template-columns:1fr}.garden-stats{gap:6px}.garden-stats .card{padding:10px}.garden-stats span{font-size:.8rem}.garden-fields{grid-template-columns:1fr}}
+@media print{
+ body:has(.garden-print) .top,body:has(.garden-print) .foot,body:has(.garden-print) .bottom,body:has(.garden-print) .skip,body:has(.garden-print) .print-help,body:has(.garden-print) .flash{display:none!important}
+ body:has(.garden-print) main{width:100%;max-width:none;padding:0;margin:0}
+ body:has(.garden-print) .garden-print{box-shadow:none;border:0;padding:0}
+ .garden-print .garden-record{break-inside:avoid}
+}
+
+@media(min-width:1060px) and (max-width:1250px){nav.main{gap:0}nav.main>.dd>summary,nav.main>a.mhome{padding-inline:6px;font-size:.82rem}.main>.dd[data-key=account]>summary{padding-inline:10px}}
