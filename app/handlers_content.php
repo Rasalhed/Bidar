@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 function not_found(): void { http_response_code(404); page(t('err_404'), '<div class="card center"><h1>' . e(t('err_404')) . '</h1><p><a class="btn" href="' . e(url('/')) . '">' . e(t('nav_home')) . '</a></p></div>', ['noindex' => true]); }
 
-/** Sprites are separate from member-uploaded photographs. */
+/** Site illustrations are separate from member-uploaded photographs. */
 function botanical(string $key): string {
+    if (in_array($key, ['garden-rows', 'market-nursery'], true)) {
+        return '<img class="plant-art" src="'.e(asset('img/'.$key.'.webp')).'" width="384" height="384" alt="">';
+    }
     $keys = ['date','lemon','mango','grape','pomegranate','banana','fig','guava','papaya','sidr','bee','people','produce'];
     $i = array_search($key,$keys,true);
     if ($i === false) return '';
@@ -80,8 +83,8 @@ function home_visitor(array $alerts, string $tip, int $month): void
         ['people', L('اسأل المجتمع والخبراء', 'Ask the community and experts'), L('اطرح سؤالك مع صورة، واحصل على إجابات من المزارعين والخبراء الموثّقين.', 'post a question with a photo and get answers from growers and verified experts.'), '/questions'],
         ['sidr', L('عالج نبتتك', 'Heal your plant'), L('صوّر الورقة المصابة، واعرف ما بها وكيف تعالجها.', 'photograph a sick leaf and find out what it is and how to treat it.'), '/heal'],
         ['lemon', L('دليلك', 'Daleeluk'), L('دليل لكل محصول، مكتوب لبيئة عُمان.', 'a guide for every crop, written for Oman.'), '/crops'],
-        ['produce', L('السوق', 'Marketplace'), L('بِع واشترِ النباتات والتمور والعسل والمستلزمات بالقرب منك، مجاناً.', 'buy and sell plants, dates, honey and supplies near you, free.'), '/market'],
-        ['fig', L('إدارة حديقتي', 'Manage My Garden'), L('سجّل الدخول لتنظيم نباتاتك ومتابعة مواعيد الري والتقليم والتسميد.', 'Sign in to organise your plants and plan watering, pruning and feeding.'), '/garden'],
+        ['market-nursery', L('السوق', 'Marketplace'), L('بِع واشترِ النباتات والتمور والعسل والمستلزمات بالقرب منك، مجاناً.', 'buy and sell plants, dates, honey and supplies near you, free.'), '/market'],
+        ['garden-rows', L('إدارة حديقتي', 'Manage My Garden'), L('سجّل الدخول لتنظيم نباتاتك ومتابعة مواعيد الري والتقليم والتسميد.', 'Sign in to organise your plants and plan watering, pruning and feeding.'), '/garden'],
     ];
     ob_start(); ?>
 <section class="welcome-hero" aria-labelledby="welcome-title">

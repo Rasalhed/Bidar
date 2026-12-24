@@ -365,6 +365,7 @@ nav.main details.sub>summary::after{content:"‹";width:auto;height:auto;border:
 .welcome-paths a{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 14px 12px;text-decoration:none;color:var(--grove);text-align:center}
 .welcome-paths a+a::before{content:"";position:absolute;inset-inline-start:0;top:15%;height:70%;border-inline-start:1px solid var(--line)}
 .welcome-paths .plant-art{width:clamp(108px,9.7vw,132px)}
+.welcome-paths img.plant-art{height:auto;scale:.94}
 .welcome-link{display:inline-flex;gap:10px;align-items:center;font-weight:800;line-height:1.5;text-decoration:none;color:var(--g)}
 .welcome-paths .welcome-link{font-size:clamp(17px,1.5vw,20px);color:inherit;text-wrap:balance}
 [lang=en] .welcome-paths .welcome-link{font-size:clamp(15px,1.3vw,18px);max-width:12em}
