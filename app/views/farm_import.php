@@ -13,6 +13,7 @@
 <?php else:
 $counts = array_count_values(array_column($records, 'kind'));
 $change = $review['actions'] || $review['saveLayout'] || $review['createProfile'];
+$revision = $review['revision'] ?? null;
 ?>
 <section class="card">
 <div class="farm-heading"><h2 dir="auto"><?= e($review['site']['name'] ?? L('معاينة المخطط','Plan preview')) ?></h2>
@@ -21,7 +22,7 @@ $change = $review['actions'] || $review['saveLayout'] || $review['createProfile'
 <?php foreach (['plant'=>L('سجلات نباتات','Plant records'),'row'=>L('صفوف','Rows'),'position'=>L('مواقع ميدانية','Physical positions'),'outlet'=>L('مخارج الري','Outlets'),'feature'=>L('معالم','Features')] as $key=>$label):
 if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></div><?php endif; endforeach; ?>
 </div>
-<p><?= e(sprintf(L('سجلات جديدة %d · استكمال بيانات %d · دون تغيير %d', '%d new · %d with missing details to fill · %d unchanged'),$review['new'],$review['filled'],$review['unchanged'])) ?></p>
+<p><?= e(sprintf(L('سجلات جديدة %d · تحديث بيانات %d · دون تغيير %d', '%d new · %d to update · %d unchanged'),$review['new'],$review['filled'],$review['unchanged'])) ?></p>
 <p><?= e(farm_group_summary($records)) ?></p>
 <?php if (!empty($draft['missingParts'])): ?>
 <p role="alert" class="notice"><?= e(L('المخطط جزئي. الأجزاء الناقصة من ملفات PDF','Partial plan. Missing PDF sections')) ?> · <bdi><?= e(implode(', ',$draft['missingParts'])) ?></bdi>.
@@ -29,7 +30,25 @@ if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></
 <?php endif; ?>
 <p class="muted small"><?= e(L('المجموعات المقترحة مبنية على أنواع النباتات. لا يتغيّر ربط الصمامات.', 'Suggested groups use plant types. Existing valve assignments stay unchanged.')) ?></p>
 <?php if ($review['kept']): ?><p><?= e(L('نُبقي المواقع المعدلة كما هي','Keeping your edited positions')) ?> · <bdi><?= e(implode(' · ',$review['kept'])) ?></bdi></p><?php endif; ?>
-<?php if ($review['replaceLayout']): ?><p><?= e(L('سيُحدّث الملف الأكثر تفصيلاً المخطط لنفس مواقع الزراعة.', 'The more detailed file will update the diagram for the same planting positions.')) ?></p><?php endif; ?>
+<?php if ($revision): ?>
+<h3><?= e(L('التغييرات في المخطط المحفوظ', 'Changes to your saved drawing')) ?></h3>
+<p><?= e(L('سيحلّ هذا الرسم محل المخطط السابق. ستبقى النباتات المحذوفة من الرسم في سجلك وعلى شبكتك.',
+    'This drawing will replace your saved plan. Plants removed from the drawing will stay in your inventory and on your grid.')) ?></p>
+<?php if ($revision['outletPositions']): ?>
+<p><?= e(sprintf(L('مخارج الري المذكورة في المخطط من %d إلى %d.', 'Outlets marked on the drawing change from %d to %d.'),
+    $revision['beforeOutlets'],$revision['afterOutlets'])) ?> <bdi><?= e(implode(' · ',$revision['outletPositions'])) ?></bdi></p>
+<?php endif; ?>
+<?php foreach (['added'=>L('نباتات أُضيفت للرسم','Plants added to the drawing'), 'removed'=>L('نباتات حُذفت من الرسم','Plants removed from the drawing'),
+    'addedFeatures'=>L('معالم جديدة','Features added'), 'removedFeatures'=>L('معالم محذوفة','Features removed'),
+    'preserved'=>L('سنحتفظ بتعديلاتك على بيانات النباتات','Keeping your edited plant details')] as $key=>$label):
+    if ($revision[$key]): ?><p><?= e($label) ?> · <bdi><?= e(implode(' · ',$revision[$key])) ?></bdi></p><?php endif; endforeach; ?>
+<?php if ($revision['updated']): ?>
+<h4><?= e(L('تصحيحات سجل النباتات','Plant inventory corrections')) ?></h4>
+<?php $labels = ['name_en'=>L('الاسم','Name'),'age'=>L('العمر','Age'),'crop'=>L('المحصول','Crop'),'irrigation_group'=>L('المجموعة المقترحة','Suggested group')];
+foreach ($review['actions'] as $a): foreach ($a['corrections'] as $field=>[$from,$to]): ?>
+<div><bdi><?= e($a['record']['ref']) ?></bdi> · <?= e($labels[$field]) ?> · <bdi><?= e($from ?: '—') ?></bdi> → <bdi><?= e($to ?: '—') ?></bdi></div>
+<?php endforeach; endforeach; endif; ?>
+<?php elseif ($review['replaceLayout']): ?><p><?= e(L('سيُحدّث الملف الأكثر تفصيلاً المخطط لنفس مواقع الزراعة.', 'The more detailed file will update the diagram for the same planting positions.')) ?></p><?php endif; ?>
 <?php if ($review['createProfile']): ?><p class="muted"><?= e(L('سننشئ ملف الحديقة من بيانات الموقع في الملف.', 'Your garden profile will use the site details in the file.')) ?></p>
 <?php elseif ($review['site']): ?><p class="muted"><?= e(L('سيبقى ملف حديقتك الحالي كما هو.', 'Your existing garden profile will stay as it is.')) ?></p>
 <?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('هذه شبكة النباتات فقط. تأكد من إدراج كل الأجزاء أو اختر ملف PDF الرئيسي أو JSON للصفوف والمعالم.', 'This is the plant grid only. Check that all sections are present, or choose the master PDF or JSON for physical rows and features.')) ?></p><?php endif; ?>
@@ -49,7 +68,8 @@ if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></
 <section class="card">
 <?php if (!$review['conflicts'] && $change): ?>
 <form action="<?= e(url('/garden/import')) ?>" method="post" class="form">
-<?php garden_hidden('apply', ['token'=>$draft['token']]); ?>
+<?php garden_hidden('apply', ['token'=>$draft['token'],'revision'=>$revision['token'] ?? '']); ?>
+<?php if ($revision) garden_confirm('replace_plan','Replace the saved drawing and apply the changes listed above.','استبدال الرسم المحفوظ وتطبيق التغييرات الموضحة أعلاه.'); ?>
 <label class="check"><input type="checkbox" name="reviewed" value="1" required><span><?= e(L('راجعت النباتات ومواقعها. لن تتغير مواقع محفوظة أو إعدادات الري.', 'I’ve reviewed the plants and positions. Existing locations and irrigation settings will stay unchanged.')) ?></span></label>
 <button type="submit" class="btn block"><?= icon('check') ?><?= e(L('حفظ المخطط والنباتات','Save map and plants')) ?></button>
 </form>

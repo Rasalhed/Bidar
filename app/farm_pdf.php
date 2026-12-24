@@ -81,6 +81,25 @@ function farm_pdf_table(string $page): array
     return [$part[1], (int)$part[2], (int)$part[3], $rows];
 }
 
+// Original exports use one ASCII85/Flate stream per table or cover. Never
+// scan old streams from incremental saves, even inside a ZIP of map parts.
+function farm_pdf_export_pages(string $data): array
+{
+    if (farm_pdf_revised($data)) return farm_pdf_drawing_pages($data);
+    $pages = [];
+    $offset = 0;
+    $filter = '#/Filter\s*\[\s*/ASCII85Decode\s*/FlateDecode\s*\]\s*/Length\s+(\d{1,8})\s*>>\s*stream\r?\n#';
+    while (preg_match($filter, $data, $match, PREG_OFFSET_CAPTURE, $offset)) {
+        $start = $match[0][1] + strlen($match[0][0]);
+        $length = (int)$match[1][0];
+        $offset = $start + $length;
+        if ($length>65536 || $offset>strlen($data) || count($pages)>=32) return [];
+        $pages[] = farm_pdf_decode(substr($data,$start,$length));
+    }
+    if (!$pages) return farm_pdf_drawing_pages($data);
+    return $pages;
+}
+
 /** A single standalone PDF may be one part. A bundle must contain every part once. */
 function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?array &$coverage = null): array
 {
@@ -88,28 +107,21 @@ function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?arra
     $layout = null;
     $title = $total = null;
     $streams = $expanded = 0;
-    $filter = '#/Filter\s*\[\s*/ASCII85Decode\s*/FlateDecode\s*\]\s*/Length\s+(\d{1,8})\s*>>\s*stream\r?\n#';
     foreach ($files as $data) {
         farm_pdf_check(strlen($data) <= 5000000 && str_starts_with($data, '%PDF-') && str_contains(substr($data,-2048), '%%EOF'));
         $before = count($parts);
-        $offset = 0;
-        while (preg_match($filter, $data, $match, PREG_OFFSET_CAPTURE, $offset)) {
-            $start = $match[0][1] + strlen($match[0][0]);
-            $length = (int)$match[1][0];
-            $offset = $start + $length;
-            if ($length > 65536 || $offset > strlen($data) || ++$streams > 32) {
-                if (!$bundle && !$parts) return [];
-                farm_pdf_check(false);
-            }
-            $page = farm_pdf_decode(substr($data, $start, $length));
+        $pages = farm_pdf_export_pages($data);
+        foreach ($pages as $page) {
+            farm_pdf_check(++$streams <= 32);
             $expanded += strlen($page);
             farm_pdf_check($expanded <= 2097152);
-            if ($physical && str_contains($page,'Physical layout') && str_contains($page,'planting position')) {
+            $table = str_contains($page,'BIDAR PLANT MAP') || str_contains($page,'RECORDED AGE');
+            if ($physical && !$table && (count($pages)===1 || (str_contains($page,'Physical layout') && str_contains($page,'planting position')))) {
                 farm_pdf_check($layout === null);
                 $layout = $page;
                 continue;
             }
-            if (!str_contains($page, 'BIDAR PLANT MAP') && !str_contains($page, 'RECORDED AGE')) continue;
+            if (!$table) continue;
             [$name,$number,$declared,$rows] = farm_pdf_table($page);
             $title ??= $name;
             $total ??= $declared;
@@ -120,9 +132,7 @@ function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?arra
     }
     if (!$bundle && !$parts) {
         if (!$physical || count($files)!==1) return [];
-        $page = $layout ?? farm_pdf_drawing($files[0]);
-        if (!str_contains($page,'Physical layout') || !str_contains($page,'planting position')) return [];
-        return farm_pdf_layout($page,null,[]);
+        return $layout===null ? [] : farm_pdf_layout($layout,null,[]);
     }
     farm_pdf_check(count($parts) === $total || (!$bundle && $streams === 1));
     ksort($parts);

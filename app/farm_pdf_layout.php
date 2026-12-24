@@ -2,25 +2,76 @@
 declare(strict_types=1);
 require_once __DIR__.'/farm_pdf_water.php';
 
+// A new text block resets the line origin. Editors may group many labels
+// in one block, positioning each relative to the previous line (Td or TD).
+function farm_pdf_labels(string $page): array
+{
+    $number = '([-+]?(?:\d{1,10}(?:\.\d{0,8})?|\.\d{1,8}))\s+';
+    $operators = '~(?:\bBT\b|\bET\b|(?<!\S)(?:'.str_repeat($number,4).')?'.$number.$number.'(Tm|Td|TD)\b'
+        .'|\(([^()\r\n]{1,255})\)\s*Tj\b|\[([^\[\]]{1,2048})\]\s*TJ\b|%[^\r\n]*)~';
+    $labels = [];
+    $inside = $positioned = false;
+    $offset = $steps = 0;
+    while (preg_match($operators,$page,$op,PREG_OFFSET_CAPTURE,$offset)) {
+        if (++$steps>8192) return [];
+        [$token,$at] = $op[0];
+        $offset = $at + strlen($token);
+        if ($token==='BT' || $token==='ET') {
+            $inside = $token==='BT';
+            $positioned = false;
+            [$a,$b,$c,$d,$x,$y] = [1,0,0,1,0,0];
+        } elseif ($inside && isset($op[8])) {
+            if (!$positioned) continue;
+            $positioned = false;
+            $text = $op[8][0];
+            if (isset($op[9])) {
+                // TJ can split a single label into fragments separated by kerning values.
+                $parts = $op[9][0];
+                if (preg_match('/[^\d\s.+-]/',preg_replace('/\([^()]{0,255}\)/','',$parts))) continue;
+                preg_match_all('/\(([^()]{0,255})\)/',$parts,$pieces);
+                $text = implode('',$pieces[1]);
+                if (strlen($text)>255) return [];
+            }
+            $labels[] = [$x,$y,trim(preg_replace('/\s+/', ' ', $text))];
+            if (count($labels)>1024) return [];
+        } elseif ($inside && isset($op[7])) {
+            $dx = (float)$op[5][0];
+            $dy = (float)$op[6][0];
+            if ($op[7][0]==='Tm') {
+                if ($op[1][1]<0) return [];
+                [$a,$b,$c,$d] = [(float)$op[1][0],(float)$op[2][0],(float)$op[3][0],(float)$op[4][0]];
+                [$x,$y] = [$dx,$dy];
+            } else {
+                $x += $a*$dx + $c*$dy;
+                $y += $b*$dx + $d*$dy;
+            }
+            $positioned = true;
+        }
+    }
+    return $labels;
+}
+
 /**
  * Recover a Bidar master drawing separately from its rotated map tables. Only
  * use the exporter's positioned text operators. No measurement from page scale.
  */
 function farm_pdf_layout(string $page, ?string $title, array $plants): array
 {
-    preg_match_all('~^[ \t]*BT 1 0 0 1 (-?[\d.]{1,16}) (-?[\d.]{1,16}) Tm [^()\r\n]{1,80}\(([^()\r\n]{1,255})\) Tj\b~m', $page,$m);
-    $t = array_map(static fn($s)=>trim(preg_replace('/\s+/', ' ', $s)), $m[3]);
-    if (!preg_match('~^(.{1,120}) / Physical layout$~D',$t[1]??'',$name)
-        || !preg_match('/^(\d+) perennials? .+? (\d+) planting positions?$/D',$t[2]??'',$counts)) return $plants;
-    farm_pdf_check(count($t)<=1024 && mb_check_encoding($page,'UTF-8'));
+    $page = str_replace(["\\\r\n","\\\r","\\\n"],'',$page);
+    $placed = farm_pdf_labels($page);
+    $t = array_column($placed,2);
+    $labels = implode("\n",$t);
+    // Revision labels can appear before or between the title and totals.
+    if (!preg_match('~^([^\n]{1,120}) / Physical layout$~m',$labels,$name)
+        || !preg_match('/^(\d+) perennials? .+? (\d+) planting positions?$/m',$labels,$counts)) return $plants;
+    farm_pdf_check(mb_check_encoding($page,'UTF-8'));
     $site = trim($name[1]);
     $standalone = $title===null;
     farm_pdf_check((int)$counts[1]>=1 && (int)$counts[1]<=96
         && ($standalone || (strcasecmp($site,$title)===0 && count($plants)===(int)$counts[1])));
-    $labels = implode("\n",$t);
     if (!preg_match('/^NORTH \//m',$labels) || !preg_match('/^SOUTH \//m',$labels)
         || !str_contains($labels,'WEST WALL') || !str_contains($labels,'EAST WALL')) return $plants;
-    $path = preg_match('~0 1 -1 0 ([\d.]+) [\d.]+ cm[^()]{0,160}\(P A T H\) Tj~', $page,$match)
+    $path = preg_match('~0 1 -1 0 ([\d.]+) [\d.]+ (?:cm|Tm)[^()]{0,160}\(P A T H\)\s*Tj~', $page,$match)
         ? (float)$match[1] : null;
     $records = [
         ['kind'=>'site','ref'=>'SITE','name'=>$site,'notes'=>'Rows run west to east. Lines run north to south. Schematic, not to scale.'],
@@ -31,8 +82,7 @@ function farm_pdf_layout(string $page, ?string $title, array $plants): array
     $equipment = [];
     $divider = null;
     foreach ($t as $i=>$s) {
-        $x = (float)$m[1][$i];
-        $y = (float)$m[2][$i];
+        [$x,$y] = $placed[$i];
         if ($kind = farm_pdf_water_kind($s)) {
             $equipment[] = [$x,$y,$kind,$s];
             continue;
@@ -159,10 +209,10 @@ function farm_pdf_layout(string $page, ?string $title, array $plants): array
         $bed = ['kind'=>'area','ref'=>'BED-AREA','site'=>'SITE','name'=>ucfirst(strtolower($s))];
         $feature = ['ref'=>'BED','name'=>$bed['name'],'feature_type'=>'bed','area'=>$bed['ref']];
         if ($path !== null) {
-            $feature['notes'] = ($m[1][$i]<$path?'West':'East').' of path.';
+            $feature['notes'] = ($placed[$i][0]<$path?'West':'East').' of path.';
             // Use only the rows physically covered by the labelled bed rectangle.
-            if (preg_match('~^n [\d.]+ ([\d.]+) [\d.]+ ([\d.]+) re f\*\s+[\d. ]+ rg\s+BT [^()]{1,100}\('
-                .preg_quote($s,'~').'\) Tj~m',$page,$rect)) {
+            if (preg_match('~^(?:n )?[\d.]+ ([\d.]+) [\d.]+ ([\d.]+) re\s+f\*\s+(?:BT\s+)?[\d. ]+ rg\s+(?:BT\s+)?[^()]{1,100}\('
+                .preg_quote($s,'~').'\)\s*Tj~m',$page,$rect)) {
                 $low = (float)$rect[1];
                 $high = $low + (float)$rect[2];
                 $covered = array_keys(array_filter($rows,static fn($y)=>$y>=$low && $y<=$high));

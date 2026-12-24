@@ -65,6 +65,65 @@ function farm_source_upgrade(array $before, array $after): bool
     return farm_source_positions($before) === farm_source_positions($after);
 }
 
+// A corrected PDF can remove information. Match the site and the shared plant links
+// before offering to replace the drawing. The generic SITE reference is not an identity.
+function farm_pdf_revision(array $before, array $after): ?array
+{
+    $old = $new = [];
+    foreach ($before as $r) $old[$r['kind']][$r['ref']] = $r;
+    foreach ($after as $r) $new[$r['kind']][$r['ref']] = $r;
+    $site = static fn($index) => mb_strtolower(trim(array_values($index['site'] ?? [])[0]['name'] ?? ''));
+    if ($site($old)==='' || $site($old) !== $site($new)) return null;
+    $links = farm_source_positions($before);
+    $next = farm_source_positions($after);
+    $shared = array_intersect_key($links,$next);
+    if (!$shared || $shared !== array_intersect_key($next,$links)) return null;
+    foreach ($shared as [, $position]) {
+        if (!isset($old['position'][$position], $new['position'][$position])
+            || $old['position'][$position]['row'] !== $new['position'][$position]['row']) return null;
+    }
+    $outlets = static function ($index) {
+        $counts = [];
+        foreach ($index['outlet'] ?? [] as $r) $counts[$r['position']] = ($counts[$r['position']] ?? 0) + $r['count'];
+        return $counts;
+    };
+    $from = $outlets($old);
+    $to = $outlets($new);
+    $features = static fn($index) => array_column($index['feature'] ?? [],'name');
+    return [
+        'added'=>array_keys(array_diff_key($next,$links)), 'removed'=>array_keys(array_diff_key($links,$next)),
+        'beforeOutlets'=>array_sum($from), 'afterOutlets'=>array_sum($to),
+        'outletPositions'=>array_keys(array_diff_assoc($from,$to) + array_diff_assoc($to,$from)),
+        'addedFeatures'=>array_diff($features($new),$features($old)),
+        'removedFeatures'=>array_diff($features($old),$features($new)),
+        'updated'=>[], 'preserved'=>[],
+    ];
+}
+
+// Apply a correction only to values still matching the previously imported drawing.
+// A member's own edits (including blanking a field) take precedence.
+function farm_pdf_corrections(array $live, array $prior, array $incoming, array &$revision): array
+{
+    $changes = [];
+    foreach (['name_en','age','crop','irrigation_group'] as $field) {
+        $from = $prior[$field] ?? '';
+        $to = $incoming[$field] ?? '';
+        if ($from === $to || $live[$field] === $to) continue;
+        if ($live[$field] !== $from) {
+            $revision['preserved'][$incoming['ref']] = $incoming['ref'];
+            continue;
+        }
+        if ($field==='crop' || $field==='irrigation_group') {
+            // Only recompute a suggestion when correcting the name from which it was inferred.
+            if (!isset($changes['name_en'])) continue;
+            if ($field==='crop' && $from !== farm_crop_slug(['name_en'=>$live['name_en']])) continue;
+            if ($field==='irrigation_group' && $from!=='' && !str_starts_with($from,FARM_SUGGESTED)) continue;
+        } elseif ($to==='') continue;
+        $changes[$field] = [$from,$to];
+    }
+    return $changes;
+}
+
 // Older table imports have no physical drawing. Reconstruct only what explicit row/slot IDs establish.
 // No coordinates, paths, seasonal crops or equipment are invented.
 function farm_rows_from_ids(array $plants): array
