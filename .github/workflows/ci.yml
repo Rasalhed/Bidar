@@ -15,14 +15,35 @@ jobs:
   test:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: garden_ci
+          MYSQL_USER: garden_ci
+          MYSQL_PASSWORD: ephemeral-ci-only
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_sqlite, gd, mbstring
+          extensions: pdo_sqlite, pdo_mysql, gd, mbstring
       - name: Syntax check
         run: find app public tests bin -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Exercise garden migration and provider contracts on SQLite and MySQL
+        env:
+          BIDAR_CI_DB_PASS: ephemeral-ci-only
+        run: |
+          php tests/garden_contract.php
+          php tests/garden_contract.php mysql
+      - name: Test the sensor and controller client over local HTTPS
+        run: python3 -B tests/garden_bridge_https.py
       - name: Exercise release guards and rollback
         run: bash tests/krystal-release.sh
       - name: Smoke test (sqlite)

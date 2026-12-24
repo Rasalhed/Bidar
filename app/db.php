@@ -150,7 +150,77 @@ function schema_sql2(): array
     )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS points ( id $pk, user_id INT NOT NULL, delta INT NOT NULL, reason VARCHAR(120) NOT NULL DEFAULT '', created_at INT NOT NULL )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS taps ( id $pk, listing_id INT NOT NULL, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, created_at INT NOT NULL )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_profiles (
+      user_id INT NOT NULL PRIMARY KEY, name VARCHAR(120) NOT NULL, location VARCHAR(160) NOT NULL DEFAULT '',
+      elevation VARCHAR(40) NOT NULL DEFAULT '', water_source VARCHAR(120) NOT NULL DEFAULT '',
+      soil TEXT, irrigation TEXT, visit_schedule VARCHAR(120) NOT NULL DEFAULT '',
+      updated_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_plants (
+      id $pk, user_id INT NOT NULL, plant_ref VARCHAR(60) NOT NULL, name_en VARCHAR(120) NOT NULL,
+      name_ar VARCHAR(120) NOT NULL DEFAULT '', name_bn VARCHAR(120) NOT NULL DEFAULT '',
+      crop VARCHAR(30) NOT NULL DEFAULT '', age VARCHAR(40) NOT NULL DEFAULT '',
+      qty INT NOT NULL DEFAULT 1, irrigation_group VARCHAR(120) NOT NULL DEFAULT '', notes TEXT,
+      created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_tasks (
+      id $pk, user_id INT NOT NULL, category VARCHAR(20) NOT NULL, plant_ref VARCHAR(180) NOT NULL DEFAULT '',
+      due_date VARCHAR(10) NOT NULL, template_key VARCHAR(40) NOT NULL DEFAULT '', title VARCHAR(160) NOT NULL, title_ar VARCHAR(160) NOT NULL DEFAULT '', title_bn VARCHAR(160) NOT NULL DEFAULT '', notes TEXT,
+      completed_at INT NOT NULL DEFAULT 0, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_observations (
+      id $pk, user_id INT NOT NULL, observed_date VARCHAR(10) NOT NULL,
+      rain VARCHAR(12) NOT NULL, moisture VARCHAR(12) NOT NULL, notes TEXT, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_plans (
+      id $pk, user_id INT NOT NULL, plant_id INT NOT NULL, first_day VARCHAR(10) NOT NULL,
+      source VARCHAR(24) NOT NULL, evidence TEXT NOT NULL, items TEXT NOT NULL,
+      created_at INT NOT NULL, approved_at INT NOT NULL DEFAULT 0
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_sites (
+      user_id INT PRIMARY KEY, grid_key VARCHAR(40) NOT NULL, enabled_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_forecasts (
+      grid_key VARCHAR(40) PRIMARY KEY, issued_at INT NOT NULL, fetched_at INT NOT NULL, hours TEXT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_shifts (
+      id $pk, user_id INT NOT NULL, task_id INT NOT NULL, old_day VARCHAR(10) NOT NULL,
+      new_day VARCHAR(10) NOT NULL, rain_mm DOUBLE NOT NULL, issued_at INT NOT NULL, approved_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_lab (
+      id $pk, user_id INT NOT NULL, measured VARCHAR(10) NOT NULL, source VARCHAR(160) NOT NULL,
+      readings TEXT NOT NULL, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_calcs (
+      id $pk, user_id INT NOT NULL, lab_id INT NOT NULL, nutrient VARCHAR(6) NOT NULL,
+      target_g DOUBLE NOT NULL, pct DOUBLE NOT NULL, product_g DOUBLE NOT NULL, product VARCHAR(120) NOT NULL,
+      ceiling_g DOUBLE NOT NULL, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_zones (
+      id $pk, user_id INT NOT NULL, name VARCHAR(80) NOT NULL, settings TEXT NOT NULL,
+      secret_hash VARCHAR(64) UNIQUE, created_at INT NOT NULL, UNIQUE(user_id,name)
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_map (
+      plant_id INT PRIMARY KEY, user_id INT NOT NULL, x INT NOT NULL, y INT NOT NULL, zone_id INT NOT NULL,
+      UNIQUE(user_id,x,y)
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_samples (
+      id $pk, user_id INT NOT NULL, zone_id INT NOT NULL, measured_at INT NOT NULL,
+      vwc DOUBLE NOT NULL, rain_mm DOUBLE NOT NULL, standing INT NOT NULL, origin VARCHAR(10) NOT NULL,
+      UNIQUE(zone_id,measured_at)
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_runs (
+      id $pk, user_id INT NOT NULL, zone_id INT NOT NULL, sample_id INT NOT NULL UNIQUE,
+      start_at INT NOT NULL, seconds INT NOT NULL, litres DOUBLE NOT NULL, status VARCHAR(16) NOT NULL,
+      created_at INT NOT NULL, updated_at INT NOT NULL
+    )$tail";
     $idx = [
+        'CREATE INDEX idx_gplan_owner ON garden_plans (user_id, id)',
+        'CREATE INDEX idx_grun_owner ON garden_runs (user_id, zone_id, start_at)',
+        'CREATE INDEX idx_glab_owner ON garden_lab (user_id, measured)',
+        'CREATE INDEX idx_gplant_owner ON garden_plants (user_id, id)',
+        'CREATE INDEX idx_gtask_owner ON garden_tasks (user_id, due_date)',
+        'CREATE INDEX idx_gobs_owner ON garden_observations (user_id, observed_date)',
         'CREATE INDEX idx_notif_u ON notifications (user_id, read_at)',
         'CREATE INDEX idx_diag_u ON diagnoses (user_id, created_at)',
         'CREATE INDEX idx_cs_crop ON crop_sections (crop, section)',
@@ -187,7 +257,7 @@ function migrate_columns(): void
     add_column('listings', 'sold_at', 'INT NOT NULL DEFAULT 0');
 }
 
-const SCHEMA_VERSION = 3; // 3: starter groups renamed to the menus PDF names (Dec 2026)
+const SCHEMA_VERSION = 5; // Garden programmes, observations, laboratory and hardware connections
 
 function install_schema(): void
 {
