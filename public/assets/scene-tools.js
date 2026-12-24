@@ -256,10 +256,11 @@ window.BidarSceneTools = options => {
       if (!await save(data)) return;
       const saved = getScene().features.find(item=>id ? item.id===id : !before.has(item.id));
       open(deleting ? null : saved);
+      return true;
     } finally { saving = false; }
   }
   form.onsubmit = e => { e.preventDefault(); commit('scene_save'); };
   el('remove').onclick = () => commit('scene_remove');
   el('restore').onclick = () => commit('scene_restore');
-  return {open,tap,drag,draft,reset,hint,isDrawing};
+  return {open,tap,drag,draft,reset,hint,isDrawing,commit};
 };

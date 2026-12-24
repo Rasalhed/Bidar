@@ -26,6 +26,16 @@ declare(strict_types=1);
         'feature-only preview displays the drawing, coordinates and first-save confirmation');
     farm_apply($empty,$records);
     $plan = grid_planner_data($empty);
+    $mapHtml = view('grid_planner',compact('plan'));
+    verify(str_contains($mapHtml,'id="planner" hidden data-mode="view"')
+        && str_contains($mapHtml,'id="gp-inspector" class="card" hidden')
+        && str_contains($mapHtml,'id="gp-edit" aria-pressed="false"')
+        && str_contains($mapHtml,'id="gp-info" aria-live="polite" hidden'),
+        'the map opens for inspection with the editor closed until Edit is selected');
+    verify(substr_count($mapHtml,'id="scene-board"')===1 && str_contains($mapHtml,'id="gp-locate"')
+        && str_contains($mapHtml,'id="gp-expand"') && str_contains($mapHtml,'id="gp-wide"')
+        && str_contains($mapHtml,'id="gp-fit"') && str_contains($mapHtml,'id="gp-overlay"'),
+        'the map viewer offers search, expand, fit and irrigation on one drawing');
     $features = array_column($plan['scene']['features'],null,'ref');
     verify(!$plan['plants'] && !$plan['scene']['slots'] && $features['P1']['points']===$path['points']
         && $features['P1']['level_m']===-0.5 && $features['P1']['width']===21 && $features['B1']['points']===$bed['points']

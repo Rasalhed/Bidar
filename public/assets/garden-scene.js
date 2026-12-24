@@ -2,7 +2,7 @@
 // the page never changes the saved geometry or the direction of a label.
 window.BidarGardenScene = options => {
   'use strict';
-  const {el,tr,plan,icons,tap,drag} = options;
+  const {el,tr,plan,icons,tap,drag,editing,inspect} = options;
   const board = document.getElementById('scene-board'), scroll = el('scroll');
   const edges = ['top','right','bottom','left'];
   const turns = plan.viewNorth ? (4 + edges.indexOf(plan.viewNorth) - edges.indexOf(plan.scene.north || plan.north))%4 : 0;
@@ -11,24 +11,52 @@ window.BidarGardenScene = options => {
   const raw = ([x,y]) => [[x,y],[y,900-x],[1200-x,900-y],[1200-y,x]][turns];
   const clamp = (n,min,max) => Math.max(min,Math.min(n,max));
   const zooms = [1,1.4,2,3,4,6,8];
-  let scale = 0, gesture, cursor, cross, editLayer;
+  let scale = 0, gesture, cursor, cross, editLayer, selection;
   board.setAttribute('viewBox',[0,0,W,H].join(' '));
+  // Record the visible centre before a resize can clamp the scroll offsets.
+  // When one dimension is letterboxed, its centre is always halfway across.
+  let frame, centre = [.5,.5];
+  function remember() {
+    if (!frame || scroll.clientWidth!==frame.w || scroll.clientHeight!==frame.h) return;
+    centre = [
+      frame.w<frame.width ? (scroll.scrollLeft+frame.w/2)/frame.width : .5,
+      frame.h<frame.height ? (scroll.scrollTop+frame.h/2)/frame.height : .5
+    ];
+  }
+  scroll.addEventListener('scroll',remember,{passive:true});
+  function pan(x,y) {
+    if (!frame) return;
+    scroll.scrollTo(x*frame.width-frame.w/2,y*frame.height-frame.h/2);
+    remember();
+  }
   function size() {
-    const width = Math.floor(scroll.clientWidth*zooms[scale]);
-    board.setAttribute('width',width);
-    board.setAttribute('height',Math.round(width*H/W));
+    // Measure the fixed frame independently of the SVG and its scrollbars.
+    // Using clientWidth as the fit width can repeatedly create and remove
+    // a vertical scrollbar at the fit threshold.
+    const style = getComputedStyle(scroll);
+    const availableW = scroll.offsetWidth-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth);
+    const availableH = scroll.offsetHeight-parseFloat(style.borderTopWidth)-parseFloat(style.borderBottomWidth);
+    if (availableW<4 || availableH<4) return; // hidden planner
+    remember();
+    const fit = Math.min(availableW/W,availableH/H);
+    const width = Math.floor(W*fit*zooms[scale]), height = Math.floor(H*fit*zooms[scale]);
+    if (width!==frame?.width) board.setAttribute('width',width);
+    if (height!==frame?.height) board.setAttribute('height',height);
+    frame = {width,height,w:scroll.clientWidth,h:scroll.clientHeight};
+    scroll.toggleAttribute('data-pannable',width>frame.w || height>frame.h);
+    if (scale) pan(...centre);
+    else pan(.5,.5);
     el('less').disabled = !scale;
     el('plus').disabled = scale===zooms.length-1;
   }
   const resize = new ResizeObserver(size);
-  resize.observe(scroll);
+  resize.observe(scroll,{box:'border-box'});
   function zoom(index) {
-    const before = board.getBoundingClientRect(), frame = scroll.getBoundingClientRect();
-    const center = [(scroll.scrollLeft+frame.width/2)/before.width,(scroll.scrollTop+frame.height/2)/before.height];
-    scale = index;
+    scale = clamp(index,0,zooms.length-1);
+    // A narrow phone has spare height. Grow the panning surface only on
+    // an explicit zoom, without feeding the SVG size back into the observer.
+    scroll.style.setProperty('--map-zoom',String(zooms[scale]));
     size();
-    scroll.scrollTo(scale ? center[0]*board.clientWidth-frame.width/2 : 0,
-      scale ? center[1]*board.clientHeight-frame.height/2 : 0);
   }
   el('plus').onclick = () => zoom(scale+1);
   el('less').onclick = () => zoom(scale-1);
@@ -51,6 +79,33 @@ window.BidarGardenScene = options => {
     const g = svg(parent,'g',{'data-hit':type,'data-id':id,role:'button',tabindex:'0','aria-label':title});
     svg(g,'title',{},title);
     return g;
+  }
+  // Highlight the actual geometry, including paths, without changing the
+  // underlying item. Direct taps keep the map still. Finder jumps can pan.
+  function focus(type,id,reveal=true) {
+    board.querySelector('[data-outline]')?.remove();
+    board.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    selection = type && !editing() ? [type,String(id)] : null;
+    if (!selection) return false;
+    const group = [...board.querySelectorAll('g[data-hit]')].find(g=>
+      g.dataset.hit===type && g.dataset.id===selection[1]);
+    const shape = group?.querySelector('rect,circle,polygon,polyline');
+    if (!shape) return false;
+    group.setAttribute('aria-current','true');
+    const outline = shape.cloneNode(false);
+    outline.setAttribute('data-outline','');
+    outline.setAttribute('pointer-events','none');
+    outline.setAttribute('fill','none');
+    outline.setAttribute('stroke','#b4520b');
+    outline.setAttribute('stroke-width','3');
+    outline.setAttribute('vector-effect','non-scaling-stroke');
+    outline.removeAttribute('stroke-dasharray');
+    group.insertBefore(outline,group.querySelector('text'));
+    if (reveal) {
+      const box = shape.getBBox();
+      pan((box.x+box.width/2)/W,(box.y+box.height/2)/H);
+    }
+    return true;
   }
   // Measure the name in the same font as the SVG. Always keep the full name
   // in the accessible label, tooltip and inspector.
@@ -125,6 +180,10 @@ window.BidarGardenScene = options => {
     });
   }
   function paint({scene,plants,water,show,mode,selected,resolve,draft,route,pipeId,pipeKind,nodeId,pending}) {
+    if (!editing()) {
+      mode = 'view';
+      draft = cursor = null;
+    } else selection = null;
     // During a drag, leave the garden beneath the handles in place.
     if (gesture?.moved && gesture.vertex!==null && draft && editLayer) {
       editLayer.replaceChildren();
@@ -134,7 +193,7 @@ window.BidarGardenScene = options => {
     const page = document.createDocumentFragment();
     const defs = svg(page,'defs');
     const pattern = (id,n) => svg(defs,'pattern',{id,width:n,height:n,patternUnits:'userSpaceOnUse'});
-    const snapping = el('snap').checked, pitch = snapping?20:40;
+    const snapping = editing() && el('snap').checked, pitch = snapping?20:40;
     const grid = pattern('gs-grid',pitch);
     if (snapping) line(grid,[[0,pitch],[0,0],[pitch,0]],'#c6d5bf',2);
     dot(grid,0,0,snapping?3:2.5,{fill:snapping?'#73946c':'#c3d3be'});
@@ -215,6 +274,7 @@ window.BidarGardenScene = options => {
     if (draft) feature(editLayer,draft,true);
     cross = dot(page,0,0,11,{visibility:'hidden',fill:'none',stroke:'#b4520b','stroke-width':4,'pointer-events':'none'});
     board.replaceChildren(page);
+    if (selection) focus(...selection,false);
     showCursor();
   }
   function showCursor() {
@@ -226,16 +286,18 @@ window.BidarGardenScene = options => {
   }
   function position(e) {
     const p = new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());
-    const n = el('snap').checked?20:1;
+    const n = editing() && el('snap').checked?20:1;
     return raw([clamp(Math.round(p.x/n)*n,0,W),clamp(Math.round(p.y/n)*n,0,H)]);
   }
   board.onpointerdown = e => {
     if (!e.isPrimary || e.button) return;
     cursor = null;
     showCursor();
-    const handle = e.target.closest('[data-vertex]'), hit = e.target.closest('[data-hit]');
-    gesture = {pointer:e.pointerId,vertex:handle?+handle.dataset.vertex:null,hit:hit?.dataset,
-      start:position(e),x:e.clientX,y:e.clientY,moved:false};
+    const edit = editing();
+    const handle = edit && e.target.closest('[data-vertex]'), hit = e.target.closest('[data-hit]');
+    gesture = {pointer:e.pointerId,edit,vertex:handle?+handle.dataset.vertex:null,hit:hit?.dataset,
+      start:handle?position(e):null,x:e.clientX,y:e.clientY,moved:false,
+      left:scroll.scrollLeft,top:scroll.scrollTop};
     if (handle && gesture.vertex!==-1) {
       const circle = handle.querySelector('circle');
       gesture.original = raw([circle.cx.baseVal.value,circle.cy.baseVal.value]);
@@ -245,29 +307,52 @@ window.BidarGardenScene = options => {
   function pointer(e,final) {
     const g = gesture;
     if (!g || g.pointer!==e.pointerId) return;
-    if (final) gesture = null;
+    if (final) {
+      gesture = null;
+      scroll.removeAttribute('data-panning');
+    }
+    if (g.edit!==editing()) return;
     if (Math.hypot(g.x-e.clientX,g.y-e.clientY)>4) g.moved = true;
-    const point = position(e);
-    if (g.moved && g.vertex!==null) {
+    if (!g.edit) {
+      // Touch uses native momentum scrolling and pointercancel. Mouse drags
+      // pan the frame, even when they begin over an interactive item.
+      if (g.moved && e.pointerType==='mouse' && scroll.hasAttribute('data-pannable')) {
+        if (!final) scroll.toggleAttribute('data-panning',true);
+        scroll.scrollTo(g.left+g.x-e.clientX,g.top+g.y-e.clientY);
+      } else if (final && !g.moved) inspect(g.hit,position(e));
+    } else if (g.moved && g.vertex!==null) {
+      const point = position(e);
       drag(g.vertex,g.vertex===-1?point.map((v,i)=>v-g.start[i]):point,final);
-    } else if (final && !g.moved) tap(point,g.hit);
+    } else if (final && !g.moved) tap(position(e),g.hit);
   }
   board.onpointermove = e => pointer(e,false);
   board.onpointerup = e => pointer(e,true);
-  board.onpointercancel = () => {
-    if (gesture?.moved && gesture.vertex!==null) drag(gesture.vertex,gesture.vertex===-1?[0,0]:gesture.original,true);
+  board.onpointercancel = board.onlostpointercapture = e => {
+    if (gesture?.pointer!==e.pointerId) return;
+    if (editing() && gesture.moved && gesture.vertex!==null) drag(gesture.vertex,gesture.vertex===-1?[0,0]:gesture.original,true);
     gesture = null;
+    scroll.removeAttribute('data-panning');
   };
   board.onkeydown = e => {
     const hit = e.target.closest('[data-hit]');
     if (e.key==='Enter' || e.key===' ') {
       e.preventDefault();
       const box = hit?.getBBox();
-      tap(raw(cursor || (box?[box.x+box.width/2,box.y+box.height/2]:[W/2,H/2])),cursor?null:hit?.dataset);
+      const point = raw(cursor || (box?[box.x+box.width/2,box.y+box.height/2]:[W/2,H/2]));
+      if (editing()) tap(point,cursor?null:hit?.dataset);
+      else inspect(hit?.dataset,point);
       return;
     }
     const dir = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
     if (!dir) return;
+    if (!editing()) {
+      if (scroll.hasAttribute('data-pannable')) {
+        e.preventDefault();
+        const step = e.shiftKey?160:48;
+        scroll.scrollBy(dir[0]*step,dir[1]*step);
+      }
+      return;
+    }
     e.preventDefault();
     const pitch = e.shiftKey?1:20;
     cursor = (cursor || [W/2,H/2]).map((v,i)=>clamp(v+dir[i]*pitch,0,i?H:W));
@@ -275,5 +360,5 @@ window.BidarGardenScene = options => {
     cross.scrollIntoView({block:'nearest',inline:'nearest'});
   };
   board.onfocusout = () => { cursor=null; showCursor(); };
-  return {paint,size};
+  return {paint,size,focus};
 };

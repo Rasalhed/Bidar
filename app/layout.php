@@ -150,6 +150,7 @@ function page(string $title, string $html, array $o = []): void
 <?php if ($path === '/garden/layout'): ?>
 <script src="<?= e(asset('garden-scene.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-scene.js') ?>" defer></script>
 <script src="<?= e(asset('scene-tools.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/scene-tools.js') ?>" defer></script>
+<script src="<?= e(asset('garden-inspect.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-inspect.js') ?>" defer></script>
 <script src="<?= e(asset('garden.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.js') ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('app.js')) ?>?v=<?= $js ?>" defer></script>
 </body>

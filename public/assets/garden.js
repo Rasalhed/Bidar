@@ -26,20 +26,24 @@
   root.removeAttribute('data-plan');
   const featureForm = document.getElementById('scene-tools');
   const quick = [...el('quick').querySelectorAll('[data-kind]')];
-  let mode = 'feature', route = [], selected = '', pending = null;
+  let editing = false, inspected = null;
+  let mode = 'view', route = [], selected = '', pending = null;
   let moving = false, busy = false, dirty = false;
   const inCell = cell => plan.plants.find(p => p.cell === cell);
   const devices = cell => plan.water.nodes.filter(n => n.cell === cell);
   const canLeave = () => !busy && (!dirty || confirm(tr('Discard unsaved changes?', 'تجاهل التغييرات غير المحفوظة؟')));
   const displayAddress = cell => cell.startsWith('@') ? '('+cell.slice(1)+')' : inCell(cell)?.ref || cell;
   const routeLabel = points => points.map(displayAddress).join(' → ');
-  const clearStatus = () => { el('status').hidden = true; };
+  let statusTimer;
+  const clearStatus = () => { clearTimeout(statusTimer); el('status').hidden = true; };
   const report = (message, error = false) => {
+    clearTimeout(statusTimer);
     const s = el('status');
     s.textContent = message;
     s.classList.toggle('bad',error);
     s.hidden = false;
     if (error) s.scrollIntoView({block:'nearest'});
+    else statusTimer = setTimeout(clearStatus,3200);
   };
   const nodeIcons = {
     source:'M12 2C10 6 5 10 5 15a7 7 0 1 0 14 0c0-5-5-9-7-13Z',
@@ -54,9 +58,109 @@
     controller:'M3 4h18v16H3zM7 8h10v5H7zM7 17h1m4 0h1m4 0h1'
   };
 
-  const scene = window.BidarGardenScene({el,tr,plan,icons:nodeIcons,tap:pointAt,drag:(...args)=>tools.drag(...args)});
+  const board = document.getElementById('scene-board'), viewLabel = board.getAttribute('aria-label');
+  const scene = window.BidarGardenScene({el,tr,plan,icons:nodeIcons,editing:()=>editing,
+    inspect:hit=>inspect(hit,false),tap:pointAt,drag:(...args)=>{ if (editing && !busy) tools.drag(...args); }});
+  const details = window.BidarGardenInspect({el,tr,root,getPlan:()=>plan,resolve,choose:inspect});
   const tools = window.BidarSceneTools({root,tr,getScene:()=>plan.scene,save:persist,paint:draw,
-    setDirty:flag=>{ dirty=flag; if (flag) clearStatus(); },report});
+    setDirty:markDirty,report});
+  function markDirty(flag) {
+    dirty = flag;
+    el('discard').hidden = !dirty;
+    if (dirty) clearStatus();
+  }
+  function inspect(hit,reveal=true) {
+    if (editing || busy) return;
+    clearStatus();
+    inspected = hit ? {hit:hit.hit,id:String(hit.id)} : null;
+    if ((hit?.hit==='node' || hit?.hit==='pipe') && !el('overlay').checked) {
+      el('overlay').checked = true;
+      draw();
+    }
+    details.show(inspected);
+    scene.focus(hit?.hit,hit?.id,reveal);
+    // Place the desktop details opposite the selection, without moving the map.
+    const frame = el('scroll').getBoundingClientRect();
+    const item = board.querySelector('[aria-current]')?.getBoundingClientRect();
+    el('info').classList.toggle('gp-west',!!item && item.left+item.right>frame.left+frame.right);
+  }
+  el('locate').onchange = e => inspect(e.target.value ? JSON.parse(e.target.value) : null);
+  function setEditing(on) {
+    const previous = inspected;
+    inspected = null;
+    scene.focus();
+    editing = on;
+    el('edit').setAttribute('aria-pressed',String(on));
+    el('edit').querySelector('span').textContent = on ? tr('Save editing','حفظ التعديلات') : tr('Edit','تعديل');
+    board.setAttribute('aria-label',on ? board.dataset.editLabel : viewLabel);
+    el('inspector').hidden = !on;
+    el('discard').hidden = true;
+    details.show(null);
+    listNetwork();
+    if (!on) {
+      el('snap').checked = false;
+      details.populate();
+      select('view');
+    } else if (previous) {
+      const {hit,id} = previous;
+      if (hit==='plant') select('plant',id);
+      else if (hit==='feature') select('feature','',plan.scene.features.find(f=>f.id===id));
+      else {
+        const item = plan.water[hit+'s'].find(v=>v.id===+id);
+        select(hit,item?.cell || item?.cells[0] || '',item);
+      }
+    } else select('feature');
+  }
+
+  // Use the same validation and server acknowledgement as the individual
+  // forms. An unfinished drawing or a failed save stays open for correction.
+  el('edit').onclick = async () => {
+    if (busy) return;
+    if (!editing) return setEditing(true);
+    const changed = dirty;
+    if (changed) {
+      const form = mode==='feature' ? featureForm : forms[mode];
+      if (!form.reportValidity()) return;
+      const saved = mode==='feature' ? await tools.commit('scene_save') : await save(form,form.elements.act.value);
+      if (!saved) return;
+    }
+    setEditing(false);
+    if (changed) report(tr('Changes saved.','حُفظت التعديلات.'));
+    el('edit').focus({preventScroll:true});
+    root.scrollIntoView({block:'start'});
+  };
+  el('discard').onclick = () => {
+    if (editing && canLeave()) {
+      setEditing(false);
+      el('edit').focus({preventScroll:true});
+      root.scrollIntoView({block:'start'});
+    }
+  };
+  const wide = el('wide'), expand = el('expand');
+  function expanded(on) {
+    expand.title = on ? tr('Exit expanded view','تصغير العرض') : tr('Expand map','تكبير الخريطة');
+    expand.setAttribute('aria-label',expand.title);
+    expand.querySelector('span').textContent = on ? tr('Exit','تصغير') : tr('Expand','تكبير العرض');
+    expand.setAttribute('aria-expanded',String(on));
+    scene.size();
+  }
+  // Move the same planner into a modal so drafts, focusable controls and zoom
+  // survive expansion. Native Escape and the Exit button share the close path.
+  expand.onclick = () => {
+    if (wide.open) return wide.close();
+    if (wide.contains(root)) return;
+    wide.append(root);
+    wide.showModal();
+    expanded(true);
+    expand.focus({preventScroll:true});
+  };
+  wide.onclose = () => {
+    wide.before(root);
+    expanded(false);
+    expand.focus({preventScroll:true});
+    root.scrollIntoView({block:'start'});
+  };
+
   function resolve(cell) {
     if (!cell) return null;
     if (cell.startsWith('@')) return cell.slice(1).split(',').map(Number);
@@ -89,10 +193,13 @@
     if (drawing) el('title').textContent = draft?.id ? tr('Edit feature','تعديل المعلم') :
       draft ? tr('Draw a feature','رسم معلم') : tr('Removed feature','معلم محذوف');
     el('selected').querySelector('bdi').textContent = [el('title').textContent,draft?.name].filter(Boolean).join(' · ');
+    el('discard').hidden = !dirty;
     el('save').hidden = !dirty || (drawing && !draft);
     for (const b of quick) b.setAttribute('aria-pressed',String(!draft?.id && draft?.kind===b.dataset.kind && (tools.isDrawing() || dirty)));
     const mapped = plan.plants.filter(p=>p.cell);
     const unplaced = plan.scene.features.filter(i=>!i.points.length).length;
+    const empty = !mapped.length && !plan.scene.features.length && !plan.water.nodes.length && !plan.water.pipes.length;
+    root.toggleAttribute('data-empty',empty);
     el('total').textContent = mapped.length + tr(' plants',' نباتات') + ' · ' + plan.scene.features.length + tr(' features',' معالم')
       + (unplaced ? ' · '+unplaced+tr(' to place',' بانتظار التحديد') : '');
     el('overlay').disabled = mode==='node' || onPipe;
@@ -100,7 +207,10 @@
     root.querySelector('.gp-drawing').hidden = !onPipe;
     el('points').textContent = route.length ? routeLabel(route) : tr('Choose a starting point','اختر نقطة البداية');
     el('undo').disabled = el('clear').disabled = !route.length;
-    el('hint').textContent = moving ? tr('Tap the destination, then save.','اختر الموقع الجديد ثم احفظ.')
+    el('hint').textContent = !editing ? (empty
+      ? tr('Choose Edit to start drawing, or import a plan.','اختر تعديل لبدء الرسم أو استورد مخططاً.')
+      : tr('Select a plant, feature or water line to see its details.','اختر نبتة أو معلماً أو خط مياه لعرض التفاصيل.'))
+      : moving ? tr('Tap the destination, then save.','اختر الموقع الجديد ثم احفظ.')
       : drawing ? (!draft?.id && draft && !dirty && !tools.isDrawing()
         ? tr('Select an item to edit, or choose a tool to draw.','اختر عنصراً لتعديله أو أداة للرسم.') : tools.hint())
       : onPipe ? tr('Tap the start, bends and end. Tap a plant to link the pipe to it.','اختر البداية والمنعطفات والنهاية. اضغط على نبتة لربط الأنبوب بها.')
@@ -132,7 +242,9 @@
     for (const type of ['node','pipe']) {
       const box = el(type+'s'), records = plan.water[type+'s'];
       box.replaceChildren();
-      if (!records.length) {
+      if (!records.length && !editing) {
+        box.append(text('p',type==='node'?tr('No equipment mapped.','لا توجد معدّات على الخريطة.'):tr('No lines mapped.','لا توجد خطوط على الخريطة.'),'muted small'));
+      } else if (!records.length) {
         button(box,type==='node'?tr('+ Place equipment','+ أضف معدّة'):tr('+ Draw a pipe','+ ارسم أنبوباً'),()=>jump(type,selected,null),'link');
       }
       for (const record of records) {
@@ -200,6 +312,7 @@
   }
 
   function select(type,cell='',item,kind='',point=null) {
+    if (!editing && type!=='view') return;
     mode = type;
     selected = cell;
     moving = dirty = false;
@@ -216,6 +329,7 @@
     el('finder').hidden = mode!=='plant' || el('find').options.length<2;
     el('find').value = inCell(cell) ? cell : '';
     root.dataset.mode = mode;
+    if (mode==='view') return draw();
     if (mode==='feature') return tools.open(item,kind);
     if (mode==='plant') {
       const p = inCell(cell);
@@ -240,6 +354,13 @@
     draw();
   }
   function jump(type,cell,item) {
+    if (!editing) {
+      if (item) {
+        inspect({hit:type,id:item.id});
+        el('info').scrollIntoView({block:'nearest'});
+      }
+      return;
+    }
     if (!canLeave()) return;
     select(type,cell,item);
     el('hint').scrollIntoView({block:'nearest'});
@@ -254,7 +375,7 @@
   }
 
   function pointAt(point,hit) {
-    if (busy) return;
+    if (!editing || busy) return;
     clearStatus();
     const id = hit?.id, type = hit?.hit;
     const cell = type==='plant' ? id : '';
@@ -338,10 +459,13 @@
     draw();
   };
   el('clear').onclick = () => { route=[]; dirty=true; draw(); };
-  el('overlay').onchange = draw;
+  el('overlay').onchange = () => {
+    if (!el('overlay').checked && ['node','pipe'].includes(inspected?.hit)) inspect(null);
+    draw();
+  };
   pipe.kind.onchange = draw;
   async function save(form, action) {
-    if (busy) return;
+    if (!editing || busy) return false;
     const remove = action==='grid_unmap' || action.startsWith('plan_remove');
     if (remove && !confirm(action==='grid_unmap'
       ? tr('Remove from the map and keep the plant in inventory?', 'إزالة النبتة من الخريطة مع الاحتفاظ بها في السجل؟')
@@ -365,10 +489,11 @@
       const item = mode==='plant' || remove ? undefined : plan.water[mode+'s'].find(p=>p.id===id);
       select(mode,remove?'':selected,item);
       report(remove ? tr('Removed from the map.','أُزيل من الخريطة.') : tr('Saved to your garden.','حُفظ في حديقتك.'));
+      return true;
     }
   }
   async function persist(data) {
-    if (busy) return false;
+    if (!editing || busy) return false;
     busy = true;
     root.setAttribute('aria-busy','true');
     root.inert = true;
@@ -386,7 +511,7 @@
       if (refresh) refresh.hidden = false;
       if (result.physical && document.getElementById('source-plants')) document.getElementById('source-plants').innerHTML = result.physical;
       listNetwork();
-      dirty = false;
+      markDirty(false);
       report(tr('Saved to your garden.','حُفظ في حديقتك.'));
       return true;
     } catch {
@@ -398,7 +523,7 @@
     }
   }
   for (const form of Object.values(forms)) {
-    form.oninput = () => { dirty = true; clearStatus(); el('save').hidden = false; };
+    form.oninput = () => { if (editing) { markDirty(true); el('save').hidden = false; } };
     form.onsubmit = event => { event.preventDefault(); save(form,form.elements.act.value); };
   }
   el('unmap').onclick = () => save(forms.plant,'grid_unmap');
@@ -415,8 +540,8 @@
   });
   for (const type of ['pipe','node']) el('remove-'+type).onclick = () => save(forms[type],'plan_remove_'+type);
   window.addEventListener('beforeunload',e=>{ if (dirty) { e.preventDefault(); e.returnValue=''; } });
-  listNetwork();
   root.hidden = false;
-  scene.size();
-  select('feature');
+  root.toggleAttribute('data-portrait',board.viewBox.baseVal.height>board.viewBox.baseVal.width);
+  setEditing(false);
+  expanded(false);
 })();

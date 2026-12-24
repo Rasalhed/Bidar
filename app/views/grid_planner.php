@@ -16,17 +16,30 @@ $noteField = static function (): void { ?>
 <?php };
 $path = e(url('/garden/layout'));
 ?>
-<div id="planner" hidden data-plan="<?= e(garden_json($plan)) ?>" data-plant-url="<?= e(url('/garden/plant/')) ?>">
-<?= view('garden_orientation',compact('plan')) ?>
-<div class="gp-head">
+<div id="planner" hidden data-mode="view" data-plan="<?= e(garden_json($plan)) ?>" data-plant-url="<?= e(url('/garden/plant/')) ?>">
+<div class="gp-bar">
+<h1><?= e(L('خريطة الحديقة','Garden map')) ?></h1>
+<label class="gp-lookup"><?= icon('search') ?><select id="gp-locate" aria-label="<?= e(L('ابحث على الخريطة','Find on map')) ?>"></select></label>
 <div class="gp-tools" role="group" aria-label="<?= e(L('أدوات المخطط','Plan tools')) ?>">
 <button type="button" data-mode="feature" aria-pressed="true"><?= icon('pin') ?><?= e(L('المعالم','Features')) ?></button>
 <button type="button" data-mode="plant" aria-pressed="false"><?= icon('garden') ?><?= e(L('النباتات','Plants')) ?></button>
 <button type="button" data-mode="node" aria-pressed="false"><?= icon('drop') ?><?= e(L('معدات الري','Equipment')) ?></button>
 <button type="button" data-mode="pipe" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 17V5h12"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="5" r="2.5"/></svg><?= e(L('الأنابيب','Pipes')) ?></button>
 </div>
-<a class="link" href="<?= e(url('/garden/import')) ?>"><?= icon('image') ?> <?= e(L('استيراد مخطط','Import a plan')) ?></a>
+<div id="gp-zoom" dir="ltr">
+<button type="button" id="gp-less" aria-label="<?= e(L('تصغير','Zoom out')) ?>">−</button>
+<button type="button" id="gp-fit"><?= e(L('عرض الكل','Fit')) ?></button>
+<button type="button" id="gp-plus" aria-label="<?= e(L('تكبير','Zoom in')) ?>">+</button>
 </div>
+<button type="button" id="gp-expand" aria-haspopup="dialog" aria-controls="gp-wide">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
+<span><?= e(L('تكبير العرض','Expand')) ?></span></button>
+<button type="button" class="btn small" id="gp-edit" aria-pressed="false" aria-controls="gp-inspector">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+<path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5"/></svg><?= icon('check') ?><span><?= e(L('تعديل','Edit')) ?></span></button>
+</div>
+<p id="gp-status" role="status" aria-live="polite" hidden></p>
 <div class="gp-workspace">
 <div class="gp-left">
 <div class="gp-board card">
@@ -36,18 +49,16 @@ $path = e(url('/garden/layout'));
 <?php endforeach; ?>
 <button type="button" id="gp-more"><?= icon('plus') ?><?= e(L('المزيد','More')) ?></button>
 </div>
-<div class="gp-intro"><p id="gp-hint"></p>
-<div id="gp-zoom" dir="ltr">
-<button type="button" id="gp-less" aria-label="<?= e(L('تصغير','Zoom out')) ?>">−</button>
-<button type="button" id="gp-fit"><?= e(L('عرض الكل','Fit')) ?></button>
-<button type="button" id="gp-plus" aria-label="<?= e(L('تكبير','Zoom in')) ?>">+</button>
-</div></div>
+<div class="gp-intro"><p id="gp-hint"></p></div>
+<div class="gp-frame">
 <div id="gp-scroll" dir="ltr" role="region" aria-label="<?= e(L('مخطط الحديقة','Garden plan')) ?>">
-<svg xmlns="http://www.w3.org/2000/svg" id="scene-board" viewBox="0 0 1200 900" tabindex="0" role="group"
-  aria-label="<?= e(L('خريطة قابلة للتعديل. استخدم الأسهم ثم مفتاح الإدخال لتحديد نقطة.', 'Editable map. Use arrows and Enter to place a point.')) ?>"></svg>
+<svg xmlns="http://www.w3.org/2000/svg" id="scene-board" aria-label="<?= e(L('خريطة الحديقة. استخدم مفتاح الجدولة ثم الإدخال لعرض التفاصيل.', 'Garden map. Use Tab and Enter to inspect items.')) ?>" viewBox="0 0 1200 900" tabindex="0" role="group"
+  data-edit-label="<?= e(L('خريطة قابلة للتعديل. استخدم الأسهم ثم مفتاح الإدخال لتحديد نقطة.', 'Editable map. Use arrows and Enter to place a point.')) ?>"></svg>
+</div>
+<div id="gp-info" aria-live="polite" hidden></div>
 </div>
 <div class="gp-caption">
-<label class="check"><input id="gp-snap" type="checkbox"><?= e(L('محاذاة للشبكة','Snap to grid')) ?></label>
+<label class="check gp-snapping"><input id="gp-snap" type="checkbox"><?= e(L('محاذاة للشبكة','Snap to grid')) ?></label>
 <label class="check"><input id="gp-overlay" type="checkbox" checked><?= e(L('شبكة الري','Irrigation overlay')) ?></label>
 <span id="gp-total"></span>
 </div>
@@ -65,11 +76,11 @@ $path = e(url('/garden/layout'));
 </div>
 <div id="gp-near" class="gp-near"></div>
 </div>
-<aside id="gp-inspector" class="card">
+<aside id="gp-inspector" class="card" hidden>
 <div class="gp-title"><span id="gp-address" dir="ltr"></span><h2 id="gp-title"></h2></div>
 <label id="gp-finder" hidden><?= e(L('النباتات على المخطط','Plants on the map')) ?><select id="gp-find"></select></label>
 <div id="gp-here"></div>
-<p id="gp-status" role="status" aria-live="polite" hidden></p>
+<button type="button" class="link small" id="gp-discard" hidden><?= e(L('تجاهل التعديل','Discard change')) ?></button>
 <?= view('scene_tools') ?>
 <form method="post" action="<?= $path ?>" class="form" id="gp-plant">
 <?php garden_hidden('grid_plant',['from_cell'=>'','cell'=>'']); ?>
@@ -121,6 +132,10 @@ $path = e(url('/garden/layout'));
 </form>
 </aside>
 </div>
+<div class="gp-head gp-links">
+<?= view('garden_orientation',compact('plan')) ?>
+<a class="link" href="<?= e(url('/garden/import')) ?>"><?= icon('image') ?> <?= e(L('استيراد مخطط','Import a plan')) ?></a>
+</div>
 <section class="card gp-network">
 <div class="gp-head"><h2><?= e(L('شبكة الري','Irrigation network')) ?></h2><a class="link" href="<?= e(url('/garden/zones')) ?>"><?= e(L('المناطق وربط الأجهزة','Zones and device pairing')) ?> <?= icon('forward') ?></a></div>
 <p class="muted small" id="gp-paired"></p>
@@ -128,3 +143,4 @@ $path = e(url('/garden/layout'));
 <div><h3><?= e(L('خطوط المياه','Water lines')) ?></h3><div id="gp-pipes"></div></div></div>
 </section>
 </div>
+<dialog id="gp-wide" aria-label="<?= e(L('خريطة الحديقة','Garden map')) ?>"></dialog>
