@@ -102,7 +102,7 @@ function page(string $title, string $html, array $o = []): void
 </main>
 <footer class="foot">
   <div class="wrap">
-    <a href="<?= e(url('/')) ?>"><img width="134" src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>"></a>
+    <a class="<?= $path === '/' ? 'deskonly' : '' ?>" href="<?= e(url('/')) ?>"><img width="134" src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>"></a>
     <p class="sandbox"><?= e(t('sandbox_notice')) ?></p>
     <p><a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a> · <a href="<?= e(url('/privacy')) ?>"><?= e(t('privacy')) ?></a> · <a href="<?= e(url('/about')) ?>"><?= e(t('about')) ?></a></p>
     <p class="small"><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? (cfg('owner_name_ar') ?: 'غذاء المستقبل') : (cfg('owner_name_en') ?: 'Future Foods LLC')) ?></p>
@@ -139,7 +139,7 @@ function app_head(string $path, string $title, array $o): string
     if ($u) { $nn = function_exists('unread_count') ? unread_count((int)$u['id']) : 0; $tools .= '<a class="ah-icon" href="' . e(url('/notifications')) . '" aria-label="' . e(t('m_notifications')) . '">' . icon('bell') . ($nn ? '<b>' . (int)$nn . '</b>' : '') . '</a>'; }
     $tools .= '<a class="ah-icon menubtn" id="menubtn" href="' . e(url('/menu')) . '" aria-label="' . e(t('menu')) . '" aria-controls="mainnav" aria-expanded="false">' . icon('menu') . '</a>';
     if ($path === '/') {
-        return '<div class="apphead home"><a class="ah-brand" href="' . e(url('/')) . '"><img src="' . e(asset('img/logo-icon.svg')) . '" alt=""><span>' . e(L('بيدار', 'Bidar')) . '</span></a><span class="ah-gap"></span>' . $tools . '</div>';
+        return '<div class="apphead home"><a class="ah-brand" href="' . e(url('/')) . '"><img src="' . e(asset('img/logo-wide.svg')) . '" alt="' . e(t('site_name')) . '" width="134" style="width:134px;max-width:100%;height:auto;border-radius:0"></a><span class="ah-gap"></span>' . $tools . '</div>';
     }
     $t = $h['title'] ?? $title;
     if (!empty($h['band'])) {
