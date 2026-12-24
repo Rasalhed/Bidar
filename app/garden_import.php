@@ -104,6 +104,7 @@ function gd_preview(int $uid): void
         $r=$entry['row']; $key=$r['kind'].'/'.gd_key($r['ref']);
         garden_require(!isset($seen[$key]),L('رمز مكرر','Duplicate reference').' '.$key);
         $seen[$key]=true;
+        garden_require(empty($inventory[$key]['_ambiguous']),L('وحّد رموز النباتات أولاً','Resolve duplicate inventory labels first.'));
         $entries[$i]['before']=$inventory[$key]??[];
     }
     $payload=garden_json($entries);
@@ -144,11 +145,14 @@ function gd_apply(int $uid,int $id,array $selected,array $edits): void
         garden_require((bool)$changes,L('لا توجد تغييرات جديدة','No new changes.'));
         garden_require(count($inventory)<=10000);
         foreach($changes as [$prior,$next]) gd_validate($next,$inventory,$uid);
-        foreach($changes as [$prior,$next]){
+        $audit=[];
+        foreach($changes as $key=>[$prior,$next]){
             gd_store($uid,$next);
+            foreach($preview as $entry) if($entry['row']['kind'].'/'.gd_key($entry['row']['ref'])===$key) $audit[]=$entry;
             q('INSERT INTO garden_revisions (user_id,import_id,kind,ref,prior_data,accepted_data,approved_at) VALUES (?,?,?,?,?,?,?)',
                 [$uid,$id,$next['kind'],$next['ref'],garden_json($prior),garden_json($next),now()]);
         }
+        q('UPDATE garden_imports SET preview=? WHERE id=? AND user_id=?',[garden_json($audit),$id,$uid]);
     });
 }
 
@@ -171,6 +175,6 @@ function garden_data_export(): void
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="bidar-records.json"');
     $rows=array_values(gd_inventory($uid));
-    foreach($rows as &$r) unset($r['_id']);
+    foreach($rows as &$r) unset($r['_id'],$r['_ambiguous']);
     echo garden_json($rows);
 }

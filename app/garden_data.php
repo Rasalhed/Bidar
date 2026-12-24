@@ -128,7 +128,11 @@ function gd_inventory(int $uid): array
             if($p[$k]!=='' && ($k!=='qty'||(int)$p[$k]>0)) $r[$k]=$k==='qty'?(int)$p[$k]:$p[$k];
         }
         $key='plant/'.mb_strtolower($p['plant_ref']);
-        $out[$key]=$r+($extra[$p['id']]??[])+['_id'=>(int)$p['id']];
+        if(isset($out[$key])){
+            $out[$key]['_ambiguous']=true;
+            $out[$key.'#'.$p['id']]=$r+($extra[$p['id']]??[])+['_id'=>(int)$p['id']];
+        }
+        else $out[$key]=$r+($extra[$p['id']]??[])+['_id'=>(int)$p['id']];
     }
     return $out;
 }
@@ -167,4 +171,35 @@ function gd_positions(array $rows): array
         if(isset($places[$key])) $places[$key][$r['kind']][]=$r;
     }
     return $places;
+}
+
+// Only derived, non-identifying facts can enter a programme request.
+function gd_plan_context(int $uid,array $plant): array
+{
+    $rows=gd_inventory($uid);
+    $p=$rows['plant/'.mb_strtolower($plant['plant_ref'])]??[];
+    $position=$p['position']??'';
+    $cell=gd_positions($rows)[mb_strtolower($position)]??null;
+    $row=$rows['row/'.mb_strtolower($cell['place']['row']??'')]??[];
+    $area=$rows['area/'.mb_strtolower($row['area']??'')]??[];
+    $site=$rows['site/'.mb_strtolower($area['site']??'')]??[];
+    return [
+        'age_as_of'=>$p['age_as_of']??null,
+        'shared_position'=>$cell ? count($cell['plant'])>1 : null,
+        'registered_outlets'=>$cell && $cell['outlet'] ? count($cell['outlet']) : null,
+        'level_m'=>$area['level_m']??null,
+        'site_elevation_m'=>$site['elevation_m']??null,
+        'site_specific'=>isset($area['site']),
+    ];
+}
+
+function gd_rename(int $uid,int $id,string $from,string $to): void
+{
+    q('UPDATE garden_records SET ref=? WHERE user_id=? AND plant_id=?',[$to,$uid,$id]);
+    foreach(all("SELECT id,payload FROM garden_records WHERE user_id=? AND kind IN ('inspection','harvest','application')",[$uid]) as $row){
+        $data=gd_decode($row['payload']);
+        if(mb_strtolower($data['plant_ref']??'')!==mb_strtolower($from)) continue;
+        $data['plant_ref']=$to;
+        q('UPDATE garden_records SET payload=?,revision=revision+1,updated_at=? WHERE user_id=? AND id=?',[garden_json($data),now(),$uid,$row['id']]);
+    }
 }

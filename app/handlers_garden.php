@@ -102,9 +102,13 @@ function garden_write(int $uid, string $tab): never
             $old = plant_of($uid, $id);
             if (!$old) garden_error(garden_words('Plant not found.','النبات غير موجود.'), 'plants');
             if ($ref === '') $v['plant_ref'] = $old['plant_ref'];
-            q('UPDATE garden_plants SET plant_ref=?,name_en=?,name_ar=?,name_bn=?,crop=?,age=?,qty=?,irrigation_group=?,notes=?,age_band=?,irrigation=?,water=?,place=? WHERE user_id=? AND id=?',[...array_values($v),$uid,$id]);
-            // Tasks point at the plant ID, so they follow a renamed plant.
-            if ($v['plant_ref'] !== $old['plant_ref']) q('UPDATE garden_tasks SET plant_ref=? WHERE user_id=? AND plant_ref=?',[$v['plant_ref'],$uid,$old['plant_ref']]);
+            garden_tx(function() use ($uid,$id,$v,$old) {
+                q('UPDATE garden_plants SET plant_ref=?,name_en=?,name_ar=?,name_bn=?,crop=?,age=?,qty=?,irrigation_group=?,notes=?,age_band=?,irrigation=?,water=?,place=? WHERE user_id=? AND id=?',[...array_values($v),$uid,$id]);
+                if ($v['plant_ref'] !== $old['plant_ref']) {
+                    q('UPDATE garden_tasks SET plant_ref=? WHERE user_id=? AND plant_ref=?',[$v['plant_ref'],$uid,$old['plant_ref']]);
+                    gd_rename($uid,$id,$old['plant_ref'],$v['plant_ref']);
+                }
+            });
         } else {
             garden_limit('garden_plants',$uid,1000,'plants');
             $id = add_plant($uid, $v);

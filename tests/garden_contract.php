@@ -120,3 +120,10 @@ rejected(fn()=>gd_clean(['kind'=>'plant','ref'=>'Z','qty'=>'1.2']),'fractional p
 rejected(fn()=>gd_clean(['kind'=>'plant','ref'=>'Z','user_id'=>1]),'ownership fields rejected');
 rejected(fn()=>gd_validate(['kind'=>'result','ref'=>'R','sample'=>'S','analyte'=>'EC','value'=>1,'unit'=>'kg'],['sample/s'=>[]],$uid),'EC units enforced');
 verify(gd_clean(['kind'=>'plant','ref'=>'Z','qty'=>'٣'])['qty']===3,'localized quantity normalized');
+
+gd_store($uid,['kind'=>'position','ref'=>'Hole','state'=>'shared']);
+gd_store($uid,['kind'=>'plant','ref'=>'Q7','position'=>'Hole']+gd_inventory($uid)['plant/q7']);
+gd_store($uid,['kind'=>'plant','ref'=>'Q8','position'=>'Hole','name_en'=>'Mint']);
+gd_store($uid,['kind'=>'outlet','ref'=>'Single','position'=>'Hole']);
+$context=gd_plan_context($uid,['plant_ref'=>'Q7']);
+verify($context['shared_position'] && $context['registered_outlets']===1,'two plant entries use one outlet in planner');
