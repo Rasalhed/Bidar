@@ -1,20 +1,7 @@
 ---
-# cPanel "Git Version Control" deployment. EDIT the two paths below before the first deploy:
-#   CPANELUSER = your Krystal cPanel username
-#   WEB        = the document root of the domain that will show Bidar
-#                (main domain: /home/adfbface/public_html — a subdomain gets its own folder, see cPanel > Domains)
-# The application code goes OUTSIDE the web folder (bidar_app); only /public is exposed.
-# Uploaded photos (WEB/uploads) and the config file (~/bidar-config.php) are never touched by a deploy.
+# cPanel's manual Deploy HEAD must never bypass CI or overwrite Directory Privacy.
+# Only the pinned forced SSH command can apply an approved revision.
 deployment:
   tasks:
-    - export APP=/home/adfbface/bidar_app
-    - export WEB=/home/adfbface/public_html
-    - /bin/mkdir -p $APP $WEB
-    - /bin/rm -rf $APP/*
-    - /bin/cp -R app/. $APP/
-    - /bin/mkdir -p $APP/bin
-    - /bin/cp -R bin/. $APP/bin/
-    # Keep cPanel's password protection (Directory Privacy) section of .htaccess across deploys.
-    - /bin/sed -n '/cp:ppd/,$p' $WEB/.htaccess > /home/adfbface/.bidar-ppd 2>/dev/null || /bin/true
-    - /bin/cp -R public/. $WEB/
-    - /bin/cat /home/adfbface/.bidar-ppd >> $WEB/.htaccess
+    - /bin/echo "Use GitHub Actions CI to release or roll back thebidar.com"
+    - /bin/false

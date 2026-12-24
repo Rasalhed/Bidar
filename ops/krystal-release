@@ -1,0 +1,115 @@
+#!/bin/bash
+# Installed at ~/bidar-ops/release, never run the repository copy via SSH.
+set -Eeuo pipefail
+umask 077
+export PATH=/usr/local/cpanel/3rdparty/bin:/usr/local/bin:/usr/bin:/bin GIT_TERMINAL_PROMPT=0
+cd "$HOME"
+ops=$HOME/bidar-ops
+repo=$HOME/repositories/Bidar
+marker=$HOME/bidar-deployed.txt
+fail() { echo "Bidar: $*" >&2; exit 1; }
+[[ $SSH_ORIGINAL_COMMAND =~ ^(deploy|rollback|check)\ ([0-9a-f]{40})$ ]] || fail "invalid release command"
+action=${BASH_REMATCH[1]}
+target=${BASH_REMATCH[2]}
+exec 9>"$ops/lock"
+flock -n 9 || fail "release already running"
+[[ ! -e $ops/pending ]] || fail "interrupted release; inspect pending snapshot"
+current=$(cat "$marker")
+[[ $current =~ ^[0-9a-f]{40}$ ]] || fail "missing current revision"
+[[ -d bidar_app && -d public_html && ! -L bidar_app && ! -L public_html ]]
+grep -Eiq '^[[:space:]]*Require[[:space:]]+valid-user' public_html/.htaccess || fail "Directory Privacy missing"
+privacy=$(sha256sum public_html/.htaccess)
+work=$(mktemp -d "$ops/run.XXXXXXXX")
+log() { echo "$(date -u +%FT%TZ) $action $current -> $target $*" | tee -a "$ops/history"; }
+# Only previously managed, explicitly permitted regular files are replaced.
+safe() {
+    [[ $1 =~ ^(bidar_app/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.php|bidar_app/\.htaccess|public_html/(assets/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+\.(js|css|svg|png|webp|ico|woff2?|jpe?g|avif|json)|index\.php|deployment-check\.txt|favicon\.svg))$ ]] &&
+    [[ $(realpath -m -- "$1") == "$HOME/$1" && ! -L $1 && ( ! -e $1 || -f $1 ) ]]
+}
+apply() {
+    local file
+    while read -r file; do
+        safe "$file" || return 1
+        if [[ -f $1/files/$file ]]; then
+            cmp -s "$file" "$1/files/$file" && continue
+            (umask 022; mkdir -p "$(dirname "$file")") || return 1
+            install -m 644 "$1/files/$file" "$work/swap" || return 1
+            mv -f "$work/swap" "$file" || return 1
+            cmp -s "$file" "$1/files/$file" || return 1
+        else
+            rm -f -- "$file" || return 1
+        fi
+    done < "$1/list"
+    [[ $(sha256sum public_html/.htaccess) == "$privacy" ]] || return 1
+    cp "$1/revision" "$work/marker" && mv "$work/marker" "$marker"
+}
+finish() {
+    rc=$?
+    trap - EXIT HUP TERM INT
+    if [[ -d $ops/pending ]]; then
+        if apply "$ops/pending"; then
+            mv "$ops/pending" "$work/restored"
+            log "FAILED, original files restored"
+        else
+            log "RECOVERY REQUIRED; retained pending snapshot"
+            exit 1
+        fi
+        rc=1
+    elif (( rc )); then log FAILED; fi
+    rm -rf -- "$work"
+    exit "$rc"
+}
+trap finish EXIT
+trap 'exit 1' HUP TERM INT
+log START
+if [[ $action == rollback ]]; then
+    [[ $target == "$current" && -f $ops/previous/from && $(cat "$ops/previous/from") == "$current" ]] || fail "no matching previous release"
+    target=$(cat "$ops/previous/revision")
+    next=$ops/previous
+else
+    git -C "$repo" fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main
+    [[ $(git -C "$repo" rev-parse refs/remotes/origin/main) == "$target" ]] || fail "refusing superseded main commit"
+    next=$work/next
+    for rev in "$current" "$target"; do
+        root=$work/$rev
+        mkdir -p "$root"
+        git -C "$repo" archive "$rev" app bin public | tar -x -C "$root" --exclude=public/.htaccess --exclude=public/uploads
+        [[ -z $(find "$root" -type l -print -quit) ]] || fail "symlink in release"
+        if [[ ! -e $root/bidar_app ]]; then
+            mv "$root/app" "$root/bidar_app"
+            mv "$root/bin" "$root/bidar_app/bin"
+            mv "$root/public" "$root/public_html"
+        fi
+        (cd "$root"; find bidar_app public_html -type f | LC_ALL=C sort > manifest)
+        [[ -s $root/public_html/index.php && -s $root/bidar_app/bootstrap.php && -s $root/bidar_app/bin/cron.php ]]
+        [[ $current != "$target" ]] || break
+    done
+    mkdir "$next"
+    ln -s "$work/$target" "$next/files"
+    LC_ALL=C sort -u "$work/$current/manifest" "$work/$target/manifest" > "$next/list"
+    echo "$target" > "$next/revision"
+fi
+backup=$work/backup
+mkdir "$backup"
+cp "$next/list" "$backup/list"
+echo "$current" > "$backup/revision"
+echo "$target" > "$backup/from"
+while read -r file; do
+    safe "$file" || fail "unmanaged or unsafe path: $file"
+    if [[ -f $file ]]; then
+        if [[ $action != rollback ]]; then
+            cmp -s "$file" "$work/$current/$file" || fail "local changes or collision at $file"
+        fi
+        mkdir -p "$backup/files/$(dirname "$file")"
+        cp "$file" "$backup/files/$file"
+    fi
+    if [[ $file == *.php && -f $next/files/$file ]]; then
+        php -l "$next/files/$file" >/dev/null
+    fi
+done < "$next/list"
+if [[ $action == check || $target == "$current" ]]; then log VERIFIED; exit 0; fi
+mv "$backup" "$ops/pending"
+apply "$next" || fail "file verification failed"
+if [[ -d $ops/previous ]]; then mv "$ops/previous" "$work/old"; fi
+mv "$ops/pending" "$ops/previous"
+log SUCCESS

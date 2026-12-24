@@ -1,7 +1,19 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      rollback_from:
+        description: 'Rollback only. Enter the full currently deployed SHA to restore its previous snapshot.'
+        required: true
+        type: string
+permissions:
+  contents: read
 jobs:
   test:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -11,6 +23,8 @@ jobs:
           extensions: pdo_sqlite, gd, mbstring
       - name: Syntax check
         run: find app public tests bin -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Exercise release guards and rollback
+        run: bash tests/krystal-release.sh
       - name: Smoke test (sqlite)
         run: |
           mkdir -p data
@@ -21,3 +35,13 @@ jobs:
           python3 tests/stage2.py
           python3 tests/stage3.py
           python3 tests/stage4.py
+
+  production:
+    needs: test
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && needs.test.result == 'success') ||
+       (github.event_name == 'workflow_dispatch' && needs.test.result == 'skipped'))
+    uses: ./.github/workflows/krystal.yml
+    secrets:
+      deploy_key: ${{ secrets.KRYSTAL_DEPLOY_KEY }}
