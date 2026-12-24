@@ -20,7 +20,8 @@ $path = e(url('/garden/layout'));
 <?= view('garden_orientation',compact('plan')) ?>
 <div class="gp-head">
 <div class="gp-tools" role="group" aria-label="<?= e(L('أدوات المخطط','Plan tools')) ?>">
-<button type="button" data-mode="plant" aria-pressed="true"><?= icon('garden') ?><?= e(L('النباتات','Plants')) ?></button>
+<button type="button" data-mode="feature" aria-pressed="true"><?= icon('pin') ?><?= e(L('المعالم','Features')) ?></button>
+<button type="button" data-mode="plant" aria-pressed="false"><?= icon('garden') ?><?= e(L('النباتات','Plants')) ?></button>
 <button type="button" data-mode="node" aria-pressed="false"><?= icon('drop') ?><?= e(L('معدات الري','Equipment')) ?></button>
 <button type="button" data-mode="pipe" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 17V5h12"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="5" r="2.5"/></svg><?= e(L('الأنابيب','Pipes')) ?></button>
 </div>
@@ -29,33 +30,30 @@ $path = e(url('/garden/layout'));
 <div class="gp-workspace">
 <div class="gp-left">
 <div class="gp-board card">
-<?php if (!empty($drawing)): ?>
-<div id="gp-views" role="group" aria-label="<?= e(L('طريقة عرض الخريطة','Map view')) ?>" hidden>
-<button type="button" data-view="plan" aria-pressed="false"><?= e(L('حسب المخطط','Plan layout')) ?></button>
-<button type="button" data-view="grid" aria-pressed="true"><?= e(L('شبكة الخانات','Cell grid')) ?></button>
+<div id="gp-quick" role="group" aria-label="<?= e(L('رسم معلم','Draw a feature')) ?>">
+<?php foreach (['path'=>L('ممر','Path'),'bed'=>L('حوض','Bed'),'wall'=>L('جدار','Wall'),'gate'=>L('بوابة','Gate'),'tank'=>L('خزان','Tank')] as $kind=>$title): ?>
+<button type="button" data-kind="<?= $kind ?>" aria-pressed="false"><i aria-hidden="true"></i><?= e($title) ?></button>
+<?php endforeach; ?>
+<button type="button" id="gp-more"><?= icon('plus') ?><?= e(L('المزيد','More')) ?></button>
 </div>
-<?php endif; ?>
-<div class="gp-intro"><p id="gp-hint"></p><button type="button" id="gp-fit" class="link" aria-pressed="false"><?= e(L('عرض الكل','Fit map')) ?></button></div>
-<?php if (!empty($drawing)): ?>
-<button type="button" class="link small" id="gp-outside" hidden><?= e(L('توجد عناصر خارج المخطط. اعرض شبكة الخانات لرؤيتها.', 'Some items are outside the plan. Show them in the cell grid.')) ?></button>
-<?php endif; ?>
-<div id="gp-scroll" dir="ltr" tabindex="0" role="region" aria-label="<?= e(L('شبكة الحديقة','Farm grid')) ?>">
-<div id="gp-lattice">
-<div class="gp-columns" aria-hidden="true"><?php foreach(range('A','L') as $c): ?><span><?= $c ?></span><?php endforeach; ?></div>
-<div class="gp-rows" aria-hidden="true"><?php foreach(range(1,8) as $n): ?><span><?= $n ?></span><?php endforeach; ?></div>
-<div id="gp-field">
-<?php if (!empty($drawing)) echo view('grid_drawing',compact('drawing','plan')); ?>
-<svg id="gp-lines" viewBox="0 0 1200 800" aria-hidden="true" preserveAspectRatio="none"></svg>
-<?php for ($y=1;$y<=8;$y++): for ($x=1;$x<=12;$x++): $cell = chat_cell($x,$y); ?>
-<button type="button" class="gp-cell" data-cell="<?= $cell ?>" aria-label="<?= $cell ?>" aria-pressed="false"></button>
-<?php endfor; endfor; ?>
-</div></div></div>
-<?php if (!empty($drawing)): ?>
-<button type="button" id="gp-selected"><bdi dir="auto"></bdi><span><?= e(L('تعديل','Edit')) ?> <?= icon('chev') ?></span></button>
-<?php endif; ?>
+<div class="gp-intro"><p id="gp-hint"></p>
+<div id="gp-zoom" dir="ltr">
+<button type="button" id="gp-less" aria-label="<?= e(L('تصغير','Zoom out')) ?>">−</button>
+<button type="button" id="gp-fit"><?= e(L('عرض الكل','Fit')) ?></button>
+<button type="button" id="gp-plus" aria-label="<?= e(L('تكبير','Zoom in')) ?>">+</button>
+</div></div>
+<div id="gp-scroll" dir="ltr" role="region" aria-label="<?= e(L('مخطط الحديقة','Garden plan')) ?>">
+<svg xmlns="http://www.w3.org/2000/svg" id="scene-board" viewBox="0 0 1200 900" tabindex="0" role="group"
+  aria-label="<?= e(L('خريطة قابلة للتعديل. استخدم الأسهم ثم مفتاح الإدخال لتحديد نقطة.', 'Editable map. Use arrows and Enter to place a point.')) ?>"></svg>
+</div>
 <div class="gp-caption">
+<label class="check"><input id="gp-snap" type="checkbox"><?= e(L('محاذاة للشبكة','Snap to grid')) ?></label>
 <label class="check"><input id="gp-overlay" type="checkbox" checked><?= e(L('شبكة الري','Irrigation overlay')) ?></label>
 <span id="gp-total"></span>
+</div>
+<div class="gp-jump">
+<button type="button" id="gp-selected" class="link"><bdi dir="auto"></bdi> <?= icon('chev') ?></button>
+<button type="button" id="gp-save" class="btn small" hidden><?= e(L('حفظ','Save')) ?></button>
 </div>
 <div class="gp-route" hidden>
 <div class="gp-key"><?php foreach ($pipes as $k=>$v): ?><span><i class="<?= $k ?>"></i><?= e($v) ?></span><?php endforeach; ?></div>
@@ -69,8 +67,10 @@ $path = e(url('/garden/layout'));
 </div>
 <aside id="gp-inspector" class="card">
 <div class="gp-title"><span id="gp-address" dir="ltr"></span><h2 id="gp-title"></h2></div>
+<label id="gp-finder" hidden><?= e(L('النباتات على المخطط','Plants on the map')) ?><select id="gp-find"></select></label>
 <div id="gp-here"></div>
 <p id="gp-status" role="status" aria-live="polite" hidden></p>
+<?= view('scene_tools') ?>
 <form method="post" action="<?= $path ?>" class="form" id="gp-plant">
 <?php garden_hidden('grid_plant',['from_cell'=>'','cell'=>'']); ?>
 <label id="gp-choice"><?= e(L('اختيار النبتة','Choose a plant')) ?><select name="plant_id"></select></label>
@@ -127,6 +127,4 @@ $path = e(url('/garden/layout'));
 <div class="gp-index"><div><h3><?= e(L('المعدات','Equipment')) ?></h3><div id="gp-nodes"></div></div>
 <div><h3><?= e(L('خطوط المياه','Water lines')) ?></h3><div id="gp-pipes"></div></div></div>
 </section>
-<template id="gp-sprout"><?= icon('garden') ?></template>
-<template id="gp-pin"><?= icon('pin') ?></template>
 </div>

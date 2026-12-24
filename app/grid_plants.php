@@ -37,11 +37,20 @@ function grid_plant_write(int $uid): void
     garden_require($remove ? $id > 0 : post('act') === 'grid_plant');
     $from = $_POST['from_cell'] ?? null;
     $cell = post('cell');
-    garden_require($remove || preg_match('/^[A-L][1-8]$/D', $cell),
-        L('اختر خانة من A1 إلى L8.', 'Choose a cell from A1 to L8.'));
+    $version = post('scene_version');
+    $point = null;
+    if (!$remove && (isset($_POST['x']) || isset($_POST['y']))) {
+        garden_require($version!=='' && is_numeric(post('x')) && is_numeric(post('y')));
+        $point = scene_points('marker',[[(float)post('x'),(float)post('y')]])[0];
+        scene_storage();
+    }
+    $spatial = $version!=='' && preg_match('/^[A-Z][1-9][0-9]?$/D',$cell) && ($point || $from===$cell);
+    garden_require($remove || $spatial || preg_match('/^[A-L][1-8]$/D', $cell),
+        L('اختر موقعاً على المخطط.', 'Choose a position on the plan.'));
 
-    garden_tx(function () use ($uid, $id, $remove, $from, $cell) {
+    garden_tx(function () use ($uid, $id, $remove, $from, $cell, $point, $version) {
         chat_lock_map($uid);
+        if ($version!=='' && !$point) scene_change($uid,$version);
         $lock = db_driver() === 'mysql' ? ' FOR UPDATE' : '';
         $plant = $id ? one("SELECT * FROM garden_plants WHERE user_id=? AND id=?$lock", [$uid,$id]) : [];
         garden_require($plant !== null, L('النبتة غير متاحة.', 'This plant is unavailable.'));
@@ -56,7 +65,7 @@ function grid_plant_write(int $uid): void
         }
 
         $x = ord($cell[0])-64;
-        $y = (int)$cell[1];
+        $y = (int)substr($cell,1);
         $zone = array_key_exists('zone_id', $_POST) ? garden_integer('zone_id', 0) : (int)($map['zone_id'] ?? 0);
         if ($zone) garden_require((bool)val("SELECT id FROM garden_zones WHERE user_id=? AND id=?$lock", [$uid,$zone]),
             L('اختر منطقة ري من حديقتك.', 'Choose an irrigation zone in your garden.'));
@@ -90,5 +99,7 @@ function grid_plant_write(int $uid): void
         } else {
             q('INSERT INTO garden_map (user_id,plant_id,x,y,zone_id) VALUES (?,?,?,?,?)', [$uid,$id,$x,$y,$zone]);
         }
+        // Both changes commit together, including moves that keep a plant's internal address.
+        if ($point) scene_set_move($uid,$cell,$point,$version);
     });
 }

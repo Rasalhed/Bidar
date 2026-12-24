@@ -28,7 +28,8 @@ function farm_combine(array $inventory, array $sections): array
             }
         }
     }
-    garden_require($byRef && count($byRef) <= 96, L('اختر مخططاً يضم من 1 إلى 96 نبتة.', 'Choose a plan with 1 to 96 plant records.'));
+    garden_require(($byRef || in_array('feature',array_column($inventory,'kind'),true)) && count($byRef) <= 1000,
+        L('اختر مخططاً يضم معالم أو ما يصل إلى ١٠٠٠ نبتة.', 'Choose a plan with features or up to 1,000 plants.'));
     // Use the same bounds, ID checks and type checks for extracted tables as for inventory files.
     return $inventory ?: farm_json_records(garden_json(array_values($byRef)));
 }
@@ -93,7 +94,7 @@ function farm_files(array $files, bool $allowSketch = false, ?array &$missingPar
         $byRef = array_column(array_filter($inventory,fn($r)=>$r['kind']==='plant'),null,'ref');
         farm_pdf_check(count($byRef)===count(array_filter($physical,fn($r)=>$r['kind']==='plant')));
         foreach ($physical as &$p) if ($p['kind']==='plant') {
-            $p = array_intersect_key($byRef[$p['ref']],array_flip(['name_ar','name_bn','irrigation_group','crop','notes'])) + $p;
+            $p = array_intersect_key($byRef[$p['ref']],array_flip(['name_ar','name_bn','irrigation_group','crop','notes','x','y'])) + $p;
         }
         unset($p);
         return $physical;
@@ -134,8 +135,9 @@ function farm_storage(): void
 
 function farm_review(int $uid, array $records, bool $physicalPdf = false): array
 {
-    $physical = (bool)array_diff(array_column($records,'kind'),['plant','species','group']);
+    $physical = (bool)array_diff(array_column($records,'kind'),['plant','species','group']) || (bool)array_column($records,'x');
     $saved = $physical ? farm_saved_layout($uid) : [];
+    if ($saved && ($geometry = farm_geometry_review($uid,$saved,$records))) return $geometry;
     $drawing = $physicalPdf && $saved ? farm_pdf_revision($saved,$records) : null;
     $revision = $drawing && $saved != $records ? $drawing : null;
     $previous = [];
@@ -201,15 +203,16 @@ function farm_review(int $uid, array $records, bool $physicalPdf = false): array
     return compact('actions','new','filled','unchanged','conflicts','kept','site','createProfile','physical','saveLayout','replaceLayout','revision');
 }
 
-function farm_apply(int $uid, array $records, ?string $revisionToken = null): void
+function farm_apply(int $uid, array $records, ?string $revisionToken = null, ?bool $physicalPdf = null): void
 {
-    if (array_diff(array_column($records, 'kind'), ['plant'])) farm_storage();
-    garden_tx(function() use ($uid, $records, $revisionToken) {
+    if (array_diff(array_column($records, 'kind'), ['plant']) || array_column($records,'x')) farm_storage();
+    garden_tx(function() use ($uid, $records, $revisionToken, $physicalPdf) {
         chat_lock_map($uid);
-        $review = farm_review($uid, $records, $revisionToken !== null);
+        $review = farm_review($uid, $records, $physicalPdf ?? ($revisionToken !== null));
         garden_require(hash_equals($review['revision']['token'] ?? '',$revisionToken ?? ''),
             L('تغيّر المخطط. راجع الملف مجدداً قبل الحفظ.', 'The plan changed. Preview the file again before saving.'));
         garden_require(!$review['conflicts'], L('تغيّرت الخريطة. راجع التعارضات قبل الحفظ.', 'The map changed. Review conflicts before saving.'));
+        $records = $review['layout'] ?? $records;
         if ($review['createProfile']) {
             $site = $review['site'];
             q("INSERT INTO garden_profiles (user_id,name,location,elevation,soil,irrigation,updated_at) VALUES (?,?,?,?,'','',?)",
@@ -234,7 +237,7 @@ function farm_apply(int $uid, array $records, ?string $revisionToken = null): vo
             }
             if ($action['addCell']) {
                 q('INSERT INTO garden_map (user_id,plant_id,x,y,zone_id) VALUES (?,?,?,?,0)',
-                    [$uid,$id,ord($p['cell'][0])-64,(int)$p['cell'][1]]);
+                    [$uid,$id,ord($p['cell'][0])-64,(int)substr($p['cell'],1)]);
             }
         }
         if ($review['replaceLayout']) {
@@ -242,6 +245,7 @@ function farm_apply(int $uid, array $records, ?string $revisionToken = null): vo
         } elseif ($review['saveLayout']) {
             q('INSERT INTO garden_farm_layouts (user_id,layout_json,created_at) VALUES (?,?,?)', [$uid,garden_json($records),now()]);
         }
+        if ($review['saveLayout']) scene_reconcile($uid,$records);
     });
 }
 
@@ -271,8 +275,12 @@ function h_farm_import(): void
                 farm_preview($uid, farm_enrich($source));
             }
             if (post('act') === 'forget') {
-                garden_require(post('confirm') === '1' && farm_saved_layout($uid, $savedAt) && $savedAt === garden_integer('saved'));
-                q('DELETE FROM garden_farm_layouts WHERE user_id=? AND created_at=?', [$uid,garden_integer('saved')]);
+                garden_tx(function() use ($uid) {
+                    chat_lock_map($uid);
+                    garden_require(post('confirm') === '1' && farm_saved_layout($uid, $savedAt) && $savedAt === garden_integer('saved'));
+                    q('DELETE FROM garden_farm_layouts WHERE user_id=? AND created_at=?', [$uid,garden_integer('saved')]);
+                    scene_reconcile($uid,[]);
+                });
                 flash('ok', L('حُذف المخطط الميداني فقط.', 'Removed the physical plan. Your inventory and grid are unchanged.'));
                 redirect('/garden/layout');
             }
@@ -283,12 +291,14 @@ function h_farm_import(): void
             }
             garden_require(post('act') === 'apply' && post('reviewed') === '1',
                 L('راجع المخطط أولاً.', 'Review the plan before saving.'));
-            $revisionToken = !empty($draft['physicalPdf']) ? post('revision') : null;
+            // The session identifies the upload type. A form field cannot turn
+            // an ordinary inventory into a PDF with broader replacement rights.
+            $revisionToken = post('revision');
             garden_require(!$revisionToken || post('replace_plan')==='1',
                 L('أكّد استبدال المخطط الميداني.', 'Confirm replacement of the saved physical plan.'));
-            farm_apply($uid, $draft['records'], $revisionToken);
+            farm_apply($uid, $draft['records'], $revisionToken, !empty($draft['physicalPdf']));
             unset($_SESSION['farm_preview']);
-            flash('ok',L('حُفظ المخطط في خريطتك وسجل نباتاتك.', 'Plan saved to your map and plant inventory.'));
+            flash('ok',L('حُفظ المخطط في خريطة حديقتك.', 'Plan saved to your garden map.'));
             redirect('/garden/layout');
         }
         if (qs('review') === '1') {

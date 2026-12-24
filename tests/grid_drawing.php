@@ -53,10 +53,11 @@ declare(strict_types=1);
     sort($cells);
     verify($cells===$expected && in_array('A3',$drawing['extras'],true),
         'every grid address appears exactly once across the drawing and extra cells');
-    $html = view('grid_drawing',['drawing'=>$drawing,'plan'=>['viewNorth'=>'bottom']]);
-    verify(str_contains($html,'data-initial="plan"') && str_contains($html,'data-slot="B2" data-position="R2-P2-A"')
-        && !str_contains($html,'data-slot="A3"') && str_contains($html,'Basil Autumn') && str_contains($html,'Herb bed'),
-        'plan view distinguishes the actual vacant slot and seasonal space from surplus cells');
+    $scene = scene_import($records);
+    $names = array_column($scene['features'],'name');
+    verify($scene['slots']['B2']['ref']==='R2-P2-A' && !isset($scene['slots']['A3'])
+        && in_array('Basil Autumn',$names,true) && in_array('Herb bed',$names,true),
+        'the editor distinguishes the actual vacant slot and seasonal space from surplus cells');
     $explicit = farm_json_records(garden_json([
         $records[0],$records[1],$row('R1','Path after position 1.'),
         $position('R1-T1'),$plant('R1-T1')+['cell'=>'L6'],

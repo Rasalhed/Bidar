@@ -170,14 +170,13 @@ function garden_layout_view(int $uid): void
     $source = farm_saved_layout($uid,$savedAt);
     $records = $source ?: farm_rows_from_ids($plants);
     $plan = grid_planner_data($uid);
-    $drawing = grid_drawing($source);
     $proposal = garden_map_option($uid,'proposal');
     $ctx = irrigation_context($uid,$plan,$plants,$records);
     echo view('irrigation_advice',compact('ctx','proposal','plan'));
     if ($records): ?>
-<details class="card" id="source-layout"<?= $drawing?'':' open' ?>>
+<details class="card" id="source-layout">
 <summary><?= e($source ? L('المخطط الميداني المستورد','Imported physical layout') : L('الصفوف حسب رموز النباتات','Rows from plant IDs')) ?></summary>
-<div class="cta"><a class="link" href="#planner"><?= e(L('تحرير الشبكة والري','Edit grid and irrigation')) ?> <?= icon('forward') ?></a>
+<div class="cta"><a class="link" href="#planner"><?= e(L('تحرير الشبكة والري','Edit garden and irrigation')) ?> <?= icon('forward') ?></a>
 <?php if ($source): ?>
 <form method="post" action="<?= e(url('/garden/import')) ?>"><?php garden_hidden('reconcile'); ?>
 <button class="btn ghost small"><?= e(L('البحث عن نباتات ناقصة','Check for missing plants')) ?></button></form>
@@ -185,7 +184,7 @@ function garden_layout_view(int $uid): void
 <a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('ارفع ملف PDF الرئيسي أو JSON لاستعادة الممرات ومصادر المياه والأحواض الموسمية.', 'Upload the master PDF or JSON once to restore paths, water sources and seasonal beds.')) ?></a>
 <?php endif; ?></div>
 <?php if ($source): ?>
-<p class="muted small"><?= e(L('يعرض ترتيب المواقع في الملف الأصلي. تعديلات الشبكة لا تغيّر هذا الترتيب.', 'This keeps the original arrangement from the file. Moving plants on the grid leaves that arrangement intact.')) ?></p>
+<p class="muted small"><?= e(L('يعرض ترتيب المواقع في الملف الأصلي. تعديلات الشبكة لا تغيّر هذا الترتيب.', 'This keeps the original arrangement from the file. Your edits appear on the map below.')) ?></p>
 <?php endif; ?>
 <div id="source-plants"><?= view('farm_physical',compact('records','plants')+['preview'=>false]) ?></div>
 <?php if ($source): ?>
@@ -199,7 +198,7 @@ function garden_layout_view(int $uid): void
 <?php endif; ?>
 </details>
 <?php endif; ?>
-<?= view('grid_planner',compact('plan','drawing')) ?>
+<?= view('grid_planner',compact('plan')) ?>
 <noscript>
 <?= view('farm_link') ?>
 <section class="card"><h2><?= e(garden_words('Plant positions','مواقع النباتات')) ?></h2>

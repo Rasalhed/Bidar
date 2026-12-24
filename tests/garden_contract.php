@@ -204,3 +204,6 @@ require __DIR__.'/garden_delete.php';
 require __DIR__.'/admin_members.php';
 require __DIR__.'/knowledge_context.php';
 require __DIR__.'/admin_knowledge.php';
+require __DIR__.'/scene_import.php';
+require __DIR__.'/scene_store.php';
+require __DIR__.'/scene_integration.php';

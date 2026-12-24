@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__.'/grid_drawing.php';
+require_once __DIR__.'/scene_import.php';
+require_once __DIR__.'/scene_store.php';
 
 /** Private drawing data. Only expose a pairing flag, never controller credentials or sensor settings. */
 function grid_planner_data(int $uid): array
@@ -23,7 +24,15 @@ function grid_planner_data(int $uid): array
     }
     $zones = all('SELECT id,name,(secret_hash IS NOT NULL) AS paired FROM garden_zones WHERE user_id=? ORDER BY name', [$uid]);
     $water = water_plan($uid);
-    return compact('plants','marks','zones','water') + garden_orientation($uid);
+    $scene = scene_data($uid);
+    // A table-only import or a forgotten source may leave extended addresses
+    // without a drawing. Give those a usable location even without a plan.
+    $table = array_filter($plants,static fn($p)=>$p['cell'] && !isset($scene['slots'][$p['cell']])
+        && !isset($scene['moves'][$p['cell']]) && !preg_match('/^[A-L][1-8]$/D',$p['cell']));
+    if ($table) $scene['slots'] = scene_import_table($table,$scene['slots']);
+    $compass = garden_map_option($uid,'compass');
+    if ($compass) $scene['north'] = $compass['north'];
+    return compact('plants','marks','zones','water','scene') + garden_orientation($uid);
 }
 
 // Entry point is garden_write, after checking the signed-in owner and CSRF token.
@@ -33,6 +42,7 @@ function grid_planner_save(int $uid): never
     $error = '';
     try {
         if (in_array(post('act'),['grid_plant','grid_unmap'],true)) grid_plant_write($uid);
+        elseif (str_starts_with(post('act'),'scene_')) scene_write($uid);
         else water_write($uid);
     } catch (DomainException $e) {
         $error = $e->getMessage();

@@ -67,7 +67,7 @@ function farm_pdf_layout(string $page, ?string $title, array $plants): array
     farm_pdf_check(mb_check_encoding($page,'UTF-8'));
     $site = trim($name[1]);
     $standalone = $title===null;
-    farm_pdf_check((int)$counts[1]>=1 && (int)$counts[1]<=96
+    farm_pdf_check((int)$counts[1]>=1 && (int)$counts[1]<=1000
         && ($standalone || (strcasecmp($site,$title)===0 && count($plants)===(int)$counts[1])));
     if (!preg_match('/^NORTH \//m',$labels) || !preg_match('/^SOUTH \//m',$labels)
         || !str_contains($labels,'WEST WALL') || !str_contains($labels,'EAST WALL')) return $plants;

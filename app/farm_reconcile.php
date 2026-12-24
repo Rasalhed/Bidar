@@ -10,9 +10,61 @@ function farm_source_positions(array $records): array
     return $links;
 }
 
+// Keep explicit locations separate from inferred row positions. A plant and a
+// position may share a reference, so match on both kind and reference.
+function farm_geometry(array $records): array
+{
+    $geometry = [];
+    foreach ($records as $r) {
+        $key = $r['kind'].':'.$r['ref'];
+        if (isset($r['x'],$r['y'])) $geometry[$key] = ['x'=>$r['x'],'y'=>$r['y']];
+        if (isset($r['points']) || isset($r['width'])) $geometry[$key] = array_intersect_key($r,['points'=>1,'width'=>1]);
+    }
+    return $geometry;
+}
+
+// Replace only the traced coordinates in the original record order. Requiring
+// the same site, references, links and metadata prevents partial inventories
+// from replacing a physical drawing or restoring a deleted inventory plant.
+function farm_geometry_review(int $uid, array $saved, array $records): ?array
+{
+    $before = farm_geometry($saved);
+    $after = farm_geometry($records);
+    if ($before==$after || count($saved)!==count($records)) return null;
+    $incoming = [];
+    foreach ($records as $r) $incoming[$r['kind'].':'.$r['ref']] = $r;
+    $layout = $geometry = [];
+    foreach ($saved as $r) {
+        $key = $r['kind'].':'.$r['ref'];
+        if (!isset($incoming[$key])) return null;
+        $prior = $before[$key] ?? [];
+        $next = $after[$key] ?? [];
+        $base = array_diff_key($r,$prior);
+        $candidate = array_diff_key($incoming[$key],$next);
+        ksort($base);
+        ksort($candidate);
+        if (garden_json($base)!==garden_json($candidate)) return null;
+        if ($prior!=$next) {
+            $geometry[] = ['kind'=>$r['kind'],'ref'=>$r['ref'],'from'=>$prior,'to'=>$next];
+            $r = array_diff_key($r,$prior) + $next;
+        }
+        $layout[] = $r;
+    }
+    $stamp = garden_map_option($uid,'scene')['stamp'] ?? '';
+    $token = hash('sha256',garden_json(['geometry',$uid,$saved,$records,$stamp]));
+    return [
+        'site'=>array_values(array_filter($saved,fn($r)=>$r['kind']==='site'))[0] ?? null,
+        'physical'=>true,'saveLayout'=>true,'replaceLayout'=>true,'createProfile'=>false,
+        'actions'=>[],'conflicts'=>[],'kept'=>[],'new'=>0,'filled'=>0,
+        'unchanged'=>count(farm_source_positions($saved)),
+        'revision'=>compact('geometry','token'),'layout'=>$layout,
+    ];
+}
+
 function farm_same_layout(array $saved, array $records): bool
 {
     if ($saved == $records) return true;
+    if (farm_geometry($saved)!=farm_geometry($records)) return false;
     if (farm_source_positions($saved) !== farm_source_positions($records)) return false;
     // A subsequent table or inventory may supply different translations or classifications.
     // These may fill blanks in the inventory, never replace a member's physical plan.
@@ -57,6 +109,7 @@ function farm_source_upgrade(array $before, array $after): bool
     $old = array_count_values(array_column($before,'kind'));
     $new = array_count_values(array_column($after,'kind'));
     if (empty($old['position'])) return false;
+    if (farm_geometry($before)!=farm_geometry($after)) return false;
     if (($new['species'] ?? 0) <= ($old['species'] ?? 0)) return farm_drawing_upgrade($before,$after);
     foreach ($before as $r) if ($r['kind']==='plant' && isset($r['species'])) return false;
     foreach (['position','row','outlet','occupancy','batch','feature'] as $kind) {

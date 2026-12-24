@@ -11,9 +11,21 @@
     'For drawings and other PDFs, the assistant can suggest editable positions with your permission to share the file.')) ?></p>
 <a class="link" href="<?= e(url('/garden/chat?map=1#chat-compose')) ?>"><?= icon('spark') ?><?= e(L('افتح مساعد بيدار','Open Bidar Assistant')) ?></a></section>
 <?php else:
+$records = $review['layout'] ?? $records;
 $counts = array_count_values(array_column($records, 'kind'));
 $change = $review['actions'] || $review['saveLayout'] || $review['createProfile'];
 $revision = $review['revision'] ?? null;
+$changes = $revision['geometry'] ?? [];
+$hasPlants = !empty($counts['plant']);
+$previewDrawing = farm_geometry($records) || (!empty($counts['feature']) && empty($counts['position']));
+$scene = $previewDrawing ? scene_import($records) : null;
+$coordinates = static function (array $shape): string {
+    if (isset($shape['x'])) return $shape['x'].', '.$shape['y'];
+    $points = empty($shape['points']) ? L('لا توجد إحداثيات محددة','No explicit coordinates')
+        : implode(' → ',array_map(fn($p)=>$p[0].', '.$p[1],$shape['points']));
+    if (isset($shape['width'])) $points .= ' · '.L('سُمك الخط','Line weight').' '.$shape['width'];
+    return $points;
+};
 ?>
 <section class="card">
 <div class="farm-heading"><h2 dir="auto"><?= e($review['site']['name'] ?? L('معاينة المخطط','Plan preview')) ?></h2>
@@ -22,15 +34,28 @@ $revision = $review['revision'] ?? null;
 <?php foreach (['plant'=>L('سجلات نباتات','Plant records'),'row'=>L('صفوف','Rows'),'position'=>L('مواقع ميدانية','Physical positions'),'outlet'=>L('مخارج الري','Outlets'),'feature'=>L('معالم','Features')] as $key=>$label):
 if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></div><?php endif; endforeach; ?>
 </div>
+<?php if ($hasPlants && !$changes): ?>
 <p><?= e(sprintf(L('سجلات جديدة %d · تحديث بيانات %d · دون تغيير %d', '%d new · %d to update · %d unchanged'),$review['new'],$review['filled'],$review['unchanged'])) ?></p>
 <p><?= e(farm_group_summary($records)) ?></p>
+<p class="muted small"><?= e(L('المجموعات المقترحة مبنية على أنواع النباتات. لا يتغيّر ربط الصمامات.', 'Suggested groups use plant types. Existing valve assignments stay unchanged.')) ?></p>
+<?php endif; ?>
 <?php if (!empty($draft['missingParts'])): ?>
 <p role="alert" class="notice"><?= e(L('المخطط جزئي. الأجزاء الناقصة من ملفات PDF','Partial plan. Missing PDF sections')) ?> · <bdi><?= e(implode(', ',$draft['missingParts'])) ?></bdi>.
 <?= e(L('اختر كل الملفات معاً لاستيراد المخطط كاملاً.', 'Select all the files together to import the complete plan.')) ?></p>
 <?php endif; ?>
-<p class="muted small"><?= e(L('المجموعات المقترحة مبنية على أنواع النباتات. لا يتغيّر ربط الصمامات.', 'Suggested groups use plant types. Existing valve assignments stay unchanged.')) ?></p>
 <?php if ($review['kept']): ?><p><?= e(L('نُبقي المواقع المعدلة كما هي','Keeping your edited positions')) ?> · <bdi><?= e(implode(' · ',$review['kept'])) ?></bdi></p><?php endif; ?>
-<?php if ($revision): ?>
+<?php if ($changes): ?>
+<h3><?= e(L('تغييرات الرسم','Drawing changes')) ?></h3>
+<p><?= e(L('ستتغيّر إحداثيات المخطط المستورد فقط. تبقى تعديلاتك اليدوية وملف الحديقة وسجل النباتات كما هي.',
+    'Only the imported drawing will change. Your manual edits, garden profile and plant inventory stay as they are.')) ?></p>
+<div class="farm-list">
+<?php foreach ($changes as $i=>$entry): ?>
+<div><span class="badge"><?= $i+1 ?></span><span><bdi><?= e($entry['ref']) ?></bdi> · <?= e(['plant'=>L('نبتة','Plant'),'position'=>L('موقع','Position'),'feature'=>L('معلم','Feature')][$entry['kind']]) ?>
+<small class="muted"><?= e(L('سابقاً','Before')) ?> · <bdi dir="ltr"><?= e($coordinates($entry['from'])) ?></bdi></small>
+<small><?= e(L('الآن','After')) ?> · <bdi dir="ltr"><?= e($coordinates($entry['to'])) ?></bdi></small></span></div>
+<?php endforeach; ?>
+</div>
+<?php elseif ($revision): ?>
 <h3><?= e(L('التغييرات في المخطط المحفوظ', 'Changes to your saved drawing')) ?></h3>
 <p><?= e(L('سيحلّ هذا الرسم محل المخطط السابق. ستبقى النباتات المحذوفة من الرسم في سجلك وعلى شبكتك.',
     'This drawing will replace your saved plan. Plants removed from the drawing will stay in your inventory and on your grid.')) ?></p>
@@ -57,21 +82,69 @@ foreach ($review['actions'] as $a): foreach ($a['corrections'] as $field=>[$from
 <p dir="auto"><?= e(implode(' · ', $review['conflicts'])) ?></p></div>
 <?php elseif (!$change): ?><p class="flash ok"><?= e(L('هذا المخطط محفوظ بالفعل.', 'This plan is already saved.')) ?></p><?php endif; ?>
 </section>
-<?php if ($review['physical']): ?><section class="card"><?= view('farm_physical',['records'=>$records,'plants'=>[],'preview'=>true]) ?></section><?php endif; ?>
-<details class="card"<?= $review['physical']?'':' open' ?>><summary><?= e(L('النباتات وخانات الخريطة', 'Plants and map cells')) ?></summary>
+<?php if ($scene):
+$layers = ['area'=>[],'line'=>[],'point'=>[]];
+foreach ($scene['features'] as $f) if ($f['points']) $layers[scene_kind_shape($f['kind'])][] = $f;
+$names = [];
+foreach ($records as $r) if ($r['kind']==='plant') $names[$r['cell']] = garden_label($r,'name');
+?>
+<section class="card">
+<h2><?= e(L('الرسم المستورد','Imported drawing')) ?></h2>
+<p class="muted small"><?= e(L('يبدأ القياس من أعلى اليسار. يمتد المحور الأفقي من ٠ إلى ١٢٠٠ والرأسي من ٠ إلى ٩٠٠. هذه إحداثيات للرسم وليست أمتاراً.',
+    'Coordinates start at the top left. X runs from 0 to 1200 and Y from 0 to 900 in drawing units.')) ?></p>
+<?php if ($scene['slots'] || array_filter($layers)): ?>
+<svg viewBox="-12 -12 1224 924" width="100%" role="img" aria-label="<?= e(L('معاينة مواقع النباتات والمعالم','Plant and feature positions')) ?>">
+<rect width="1200" height="900" fill="#f6f4eb" stroke="#b0bba9" stroke-width="2"/>
+<?php foreach ($layers as $shape=>$items): foreach ($items as $f):
+$pairs = implode(' ',array_map(fn($p)=>$p[0].','.$p[1],$f['points']));
+$ink = $f['kind']==='path' ? '#bb945e' : ($f['kind']==='pipe' ? '#4786a1' : '#455b4f');
+?>
+<g><title><?= e($f['name']) ?></title>
+<?php if ($shape==='area'): ?>
+<polygon points="<?= e($pairs) ?>" fill="#82ae66" fill-opacity=".23" stroke="#72955d" stroke-width="3"/>
+<?php elseif ($shape==='line'): ?>
+<polyline points="<?= e($pairs) ?>" fill="none" stroke="<?= $ink ?>" stroke-width="<?= e($f['width']) ?>" stroke-linecap="round" stroke-linejoin="round"/>
+<?php else: ?>
+<circle cx="<?= e($f['points'][0][0]) ?>" cy="<?= e($f['points'][0][1]) ?>" r="11" fill="#237da0" stroke="white" stroke-width="2"/>
+<?php endif; ?></g>
+<?php endforeach; endforeach; ?>
+<?php foreach ($scene['slots'] as $cell=>$slot): ?>
+<circle cx="<?= e($slot['x']) ?>" cy="<?= e($slot['y']) ?>" r="9" fill="<?= isset($names[$cell])?'#21603e':'white' ?>" stroke="#21603e" stroke-width="2">
+<title><?= e($slot['ref'].' · '.($names[$cell] ?? L('شاغر','Vacant'))) ?></title></circle>
+<?php endforeach; ?>
+</svg>
+<?php endif; ?>
+<?php if ($scene['features']): ?>
+<h3><?= e(L('معالم المخطط','Plan features')) ?></h3>
+<div class="farm-list">
+<?php foreach ($scene['features'] as $i=>$f): ?>
+<div><span class="badge"><?= $i+1 ?></span><span><bdi><?= e($f['name']) ?></bdi> · <bdi><?= e($f['ref']) ?></bdi>
+<small><bdi dir="ltr"><?= e($f['points'] ? $coordinates(['points'=>$f['points']]) : L('يمكنك رسمه بعد الحفظ','Ready to place after saving')) ?></bdi></small>
+<?php if ($f['notes']!==''): ?><small class="muted" dir="auto"><?= e($f['notes']) ?></small><?php endif; ?>
+</span></div>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
+</section>
+<?php endif; ?>
+<?php if ($review['physical'] && (!$scene || isset($counts['position']) || isset($counts['site']))): ?><section class="card"><?= view('farm_physical',['records'=>$records,'plants'=>[],'preview'=>true]) ?></section><?php endif; ?>
+<?php if ($hasPlants): ?>
+<details class="card"<?= (!$review['physical'] || $scene)?' open':'' ?>><summary><?= e(L('النباتات ومواقعها', 'Plants and positions')) ?></summary>
 <div class="farm-list">
 <?php foreach ($records as $r): if ($r['kind'] !== 'plant') continue; ?>
 <div><bdi class="badge"><?= e($r['cell']) ?></bdi><span><bdi><?= e($r['ref']) ?></bdi> · <bdi><?= e(garden_label($r,'name')) ?></bdi>
+<?php if (isset($scene['slots'][$r['cell']])): ?><small><bdi dir="ltr"><?= e($coordinates($scene['slots'][$r['cell']])) ?></bdi></small><?php endif; ?>
 <small><?= e(farm_group_label($r)) ?></small>
 <?php if (!empty($r['age'])): ?><small class="muted"><bdi><?= e($r['age']) ?></bdi></small><?php endif; ?></span><bdi>×<?= (int)$r['qty'] ?></bdi></div>
 <?php endforeach; ?></div></details>
+<?php endif; ?>
 <section class="card">
 <?php if (!$review['conflicts'] && $change): ?>
 <form action="<?= e(url('/garden/import')) ?>" method="post" class="form">
 <?php garden_hidden('apply', ['token'=>$draft['token'],'revision'=>$revision['token'] ?? '']); ?>
 <?php if ($revision) garden_confirm('replace_plan','Replace the saved drawing and apply the changes listed above.','استبدال الرسم المحفوظ وتطبيق التغييرات الموضحة أعلاه.'); ?>
-<label class="check"><input type="checkbox" name="reviewed" value="1" required><span><?= e(L('راجعت النباتات ومواقعها. لن تتغير مواقع محفوظة أو إعدادات الري.', 'I’ve reviewed the plants and positions. Existing locations and irrigation settings will stay unchanged.')) ?></span></label>
-<button type="submit" class="btn block"><?= icon('check') ?><?= e(L('حفظ المخطط والنباتات','Save map and plants')) ?></button>
+<label class="check"><input type="checkbox" name="reviewed" value="1" required><span><?= e(L('راجعت المخطط وأوافق على حفظه. لن تتغير إعدادات الري.', 'I’ve reviewed this plan and agree to save it. Irrigation settings will stay unchanged.')) ?></span></label>
+<button type="submit" class="btn block"><?= icon('check') ?><?= e(!$hasPlants || $changes ? L('حفظ المخطط','Save drawing') : L('حفظ المخطط والنباتات','Save map and plants')) ?></button>
 </form>
 <?php endif; ?>
 <div class="cta">

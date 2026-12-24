@@ -70,7 +70,7 @@ function garden_limit(string $table, int $uid, int $limit, string $tab): void
 function garden_write(int $uid, string $tab): never
 {
     csrf_check();
-    if ($tab === 'layout' && in_array(post('act'), ['grid_plant','grid_unmap','plan_node','plan_pipe','plan_remove_node','plan_remove_pipe'],true)) {
+    if ($tab === 'layout' && in_array(post('act'), ['grid_plant','grid_unmap','scene_save','scene_remove','scene_restore','scene_move','plan_node','plan_pipe','plan_remove_node','plan_remove_pipe'],true)) {
         grid_planner_save($uid);
     }
     if (isset(garden_tools()[$tab])) garden_tool_write($uid, $tab);

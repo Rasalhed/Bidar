@@ -63,7 +63,14 @@ function water_item(int $uid, string $list, int $id): array
     $kind = water_text('kind', 20);
     $name = water_text('name', 80);
     $item = ['id'=>$id,'kind'=>$kind,'name'=>$name,'zone_id'=>$zone,'notes'=>water_text('notes', 500)];
-    $validCell = static fn($c) => is_string($c) && preg_match('/\A[A-L][1-8]\z/', $c) === 1;
+    // Retain linked cell references and allow independent bends anywhere on the drawing.
+    $validCell = static function ($c) use ($uid): bool {
+        if (!is_string($c)) return false;
+        if (preg_match('/\A[A-L][1-8]\z/',$c)) return true;
+        if (preg_match('/\A@(0|[1-9]\d{0,3}),(0|[1-9]\d{0,2})\z/',$c,$m)) return (int)$m[1]<=1200 && (int)$m[2]<=900;
+        return preg_match('/\A[A-Z][1-9][0-9]?\z/',$c) && (bool)val(
+            'SELECT 1 FROM garden_map WHERE user_id=? AND x=? AND y=?',[$uid,ord($c[0])-64,(int)substr($c,1)]);
+    };
     if ($list === 'pipes') {
         garden_require(in_array($kind, ['main','branch','drip'], true));
         $cells = json_decode(water_text('cells', 2048), false, 3);
@@ -75,7 +82,7 @@ function water_item(int $uid, string $list, int $id): array
         }
         return $item + ['cells'=>$cells,'diameter'=>water_measure('diameter'),'length'=>water_measure('length')];
     }
-    $cell = water_text('cell', 2);
+    $cell = water_text('cell', 12);
     $automation = water_text('automation', 20);
     if ($automation === '') $automation = 'manual';
     garden_require(in_array($kind, ['source','tank','pump','filter','valve','junction','dripper','sprinkler','sensor','controller'], true)

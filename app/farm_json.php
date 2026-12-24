@@ -21,15 +21,15 @@ function farm_json_records(string $data): array
         'species'=>$identity,
         'group'=>$labels,
         'row'=>['name','area','orientation'],
-        'position'=>['name','row','state'],
-        'plant'=>[...$identity,'position','species','qty','age','place','cell'],
+        'position'=>['name','row','state','x','y'],
+        'plant'=>[...$identity,'position','species','qty','age','place','cell','x','y'],
         'outlet'=>['position','count'],
         'batch'=>['name','species','season','state'],
         'occupancy'=>['position','batch'],
-        'feature'=>['name','feature_type','area','row','width_m','length_m'],
+        'feature'=>['name','feature_type','area','row','width_m','length_m','level_m','points','width'],
     ];
     $links = ['area'=>['site'], 'row'=>['area'], 'position'=>['row'], 'outlet'=>['position'],
-        'batch'=>['species'], 'occupancy'=>['batch','position'], 'feature'=>['area']];
+        'batch'=>['species'], 'occupancy'=>['batch','position'], 'feature'=>[]];
     $limits = ['ref'=>60, 'place'=>120, 'notes'=>2000, 'locality'=>160, 'age'=>40, 'crop'=>30];
     $ids = $seen = [];
     foreach ($records as $i => $r) {
@@ -46,7 +46,13 @@ function farm_json_records(string $data): array
         $error = sprintf(L('تحقق من حقول السجل رقم %d في ملف JSON.', 'Check the fields in JSON record %d.'), $i + 1);
         foreach ($r as $field => $value) {
             garden_require(in_array($field, ['kind','ref','notes'], true) || in_array($field, $fields[$kind], true), $error);
-            if (in_array($field, ['elevation_m','level_m','width_m','length_m','area_m2'], true)) {
+            if ($field==='points') {
+                garden_require(is_array($value) && array_is_list($value) && is_string($r['feature_type']??null),$error);
+                $records[$i]['points'] = scene_points(scene_import_kind($r['feature_type']),$value);
+            } elseif (in_array($field,['x','y','width'],true)) {
+                garden_require((is_int($value) || is_float($value)) && is_finite($value) && $value>=($field==='width'?1:0)
+                    && $value<=['x'=>1200,'y'=>900,'width'=>120][$field],$error);
+            } elseif (in_array($field, ['elevation_m','level_m','width_m','length_m','area_m2'], true)) {
                 garden_require((is_int($value) || is_float($value)) && is_finite($value)
                     && (in_array($field, ['elevation_m','level_m'], true) || $value > 0), $error);
             } elseif ($field === 'qty' || $field === 'count') {
@@ -67,22 +73,24 @@ function farm_json_records(string $data): array
         } elseif (in_array('name', $fields[$kind], true)) {
             garden_require(trim($r['name'] ?? '') !== '', $error);
         }
+        garden_require(isset($r['x'])===isset($r['y']),$error);
         if ($kind === 'plant') {
-            garden_require(isset($r['position']) || isset($r['cell']), $error);
+            garden_require(isset($r['position']) || isset($r['cell']) || isset($r['x']), $error);
             $records[$i]['qty'] ??= 1;
         }
         if ($kind === 'outlet') garden_require(isset($r['count']), $error);
     }
-    $gridError = L('تحقق من مواقع النباتات. يجب أن تكون الخانات من A1 إلى L8 ومن دون تكرار.',
-        'Check the plant positions. Each plant needs a different cell from A1 to L8.');
-    garden_require(count($ids['site'] ?? []) <= 1 && !empty($ids['plant']) && count($ids['plant']) <= 96,
-        L('اختر ملف حديقة واحدة يضم من نبتة واحدة إلى 96 نبتة.', 'Choose one garden with 1 to 96 plant records.'));
+    $gridError = L('راجع المواقع والمعرّفات المكررة.', 'Check the positions and duplicate addresses.');
+    $ids['plant'] ??= [];
+    garden_require(count($ids['site'] ?? []) <= 1 && ($ids['plant'] || !empty($ids['feature'])) && count($ids['plant']) <= 1000,
+        L('اختر حديقة واحدة تضم معالم أو ما يصل إلى ١٠٠٠ نبتة.', 'Choose one garden with features or up to 1,000 plants.'));
 
     // Resolve links after indexing so a species or area may follow the records using it.
     $positions = $plants = $reserved = [];
     foreach ($records as $i => $r) {
         $kind = $r['kind'];
         $required = $kind === 'plant' ? array_intersect(['position','species'], array_keys($r)) : ($links[$kind] ?? []);
+        if ($kind==='feature' && isset($r['area'])) $required[] = 'area';
         if ($kind==='feature' && isset($r['row'])) $required[] = 'row';
         // A flat export may give a common name instead of a species catalogue.
         if ($kind === 'plant' && isset($r['species']) && empty($ids['species']) && !isset($r['species_name'])
@@ -122,16 +130,27 @@ function farm_json_records(string $data): array
                 $slot = $plant === $ref.'-B' ? 1 : 0;
                 if ($slot || $plant === $ref.'-A') $width = 2;
                 if (isset($records[$i]['cell'])) continue;
-                garden_require($x + $slot < 12 && $y <= 8, $gridError);
-                $records[$i]['cell'] = chr(65 + $x + $slot).$y;
+                if ($x+$slot<12 && $y<=8) $records[$i]['cell'] = chr(65 + $x + $slot).$y;
             }
         }
         $x += $width;
     }
     $cells = [];
     foreach ($ids['plant'] as $i) {
-        $cell = $records[$i]['cell'] ?? '';
-        garden_require(preg_match('/\A[A-L][1-8]\z/', $cell) === 1 && !isset($cells[$cell]), $gridError);
+        if (!isset($records[$i]['cell'])) continue;
+        $cell = $records[$i]['cell'];
+        garden_require(preg_match('/\A[A-Z][1-9][0-9]?\z/', $cell) === 1 && !isset($cells[$cell]), $gridError);
+        $cells[$cell] = true;
+    }
+    // Larger rows and free-positioned imports use stable addresses beyond the legacy grid.
+    $next = 0;
+    foreach ($ids['plant'] as $i) {
+        if (isset($records[$i]['cell'])) continue;
+        do {
+            $cell = chr(77+intdiv($next,99)).(1+$next%99);
+            $next++;
+        } while (isset($cells[$cell]));
+        $records[$i]['cell'] = $cell;
         $cells[$cell] = true;
     }
     $records = farm_enrich($records);

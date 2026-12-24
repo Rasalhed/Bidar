@@ -14,11 +14,7 @@ function garden_map_option(int $uid, string $name): array
 
 function garden_save_option(int $uid, string $name, array $value): void
 {
-    $tail = db_driver()==='mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
-    db()->exec("CREATE TABLE IF NOT EXISTS garden_map_options (
-        user_id INT NOT NULL, option_name VARCHAR(24) NOT NULL, content MEDIUMTEXT NOT NULL,
-        PRIMARY KEY (user_id,option_name)
-    )$tail");
+    scene_storage();
     garden_tx(function() use ($uid,$name,$value) {
         chat_lock_map($uid);
         q('DELETE FROM garden_map_options WHERE user_id=? AND option_name=?',[$uid,$name]);

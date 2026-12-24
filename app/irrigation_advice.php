@@ -2,6 +2,44 @@
 declare(strict_types=1);
 
 /**
+ * Use the live drawing for distances and crossings. The original row and
+ * equipment inventory remains separate so a sketched pipe never becomes a feed.
+ */
+function irrigation_geometry(array $plan): array
+{
+    $scene = $plan['scene'];
+    $cells = $features = [];
+    $linked = array_column($plan['plants'],'cell');
+    foreach ($plan['water']['nodes'] as $node) $linked[] = $node['cell'];
+    foreach ($plan['water']['pipes'] as $pipe) array_push($linked,...$pipe['cells']);
+    foreach (array_unique($linked) as $cell) {
+        // Free bends already encode their coordinates as @x,y.
+        if (!$cell || $cell[0]==='@') continue;
+        $slot = $scene['slots'][$cell] ?? null;
+        if (isset($scene['moves'][$cell])) $cells[$cell] = $scene['moves'][$cell];
+        elseif ($slot) $cells[$cell] = [$slot['x'],$slot['y']];
+        elseif (preg_match('/\A[A-L][1-8]\z/',$cell)) {
+            $cells[$cell] = [(ord($cell[0])-64.5)*100,((int)$cell[1]-.5)*112.5];
+        }
+    }
+    foreach ($scene['features'] as $feature) {
+        if (!$feature['points']) continue;
+        $kind = $feature['kind'];
+        $origin = !empty($feature['edited']) ? 'edited'
+            : (str_starts_with($feature['id'],'user:') ? 'manual' : (isset($feature['cell']) ? 'landmark' : 'import'));
+        // Only reveal shape, anonymous geometry and measured dimensions.
+        $points = array_map(static fn($p)=>[round($p[0],2),round($p[1],2)],$feature['points']);
+        $shape = compact('kind','origin','points');
+        if (scene_kind_shape($kind)==='line') $shape['width'] = $feature['width'];
+        foreach (['level_m','length_m','width_m'] as $key) {
+            if (isset($feature[$key])) $shape[$key] = $feature[$key];
+        }
+        $features[] = $shape;
+    }
+    return ['size'=>[1200,900],'north'=>$scene['north'] ?: null,'cells'=>$cells,'features'=>$features];
+}
+
+/**
  * Index individual plants under physical supply points. The provider gets small local numbers,
  * never member IDs, original references, files, free-form notes or device settings.
  */
@@ -53,7 +91,8 @@ function irrigation_context(int $uid, array $plan, array $plants, array $records
         if (!$p['cell']) continue;
         $r = $inventory[$p['id']];
         $origin = $index['plant'][$p['ref']] ?? [];
-        $pos = ($origin['cell']??$p['cell'])===$p['cell'] ? ($origin['position']??'') : '';
+        $original = ($origin['cell']??$p['cell'])===$p['cell'] && !isset($plan['scene']['moves'][$p['cell']]);
+        $pos = $original ? ($origin['position']??'') : '';
         $key = $pos!=='' ? 'position-'.$pos : 'cell-'.$p['cell'];
         $id = $known[$key] ??= 'p'.(count($points)+1);
         $points[$id] ??= ['location'=>$locations[$pos]??null,'plants'=>[]];
@@ -80,14 +119,20 @@ function irrigation_context(int $uid, array $plan, array $plants, array $records
         $keys[] = [$batchRef,$positions];
     }
     $features = [];
+    $hidden = [];
+    foreach ($plan['scene']['removed'] ?? [] as $removed) $hidden[$removed['id']] = true;
     foreach ($index['feature']??[] as $feature) {
+        if ($hidden && isset($hidden[scene_import_item($feature,'marker',[])['id']])) continue;
         $kind = $feature['feature_type']??'';
         if ($kind==='water' && preg_match('/\b(tank|cistern)\b|خزان/i',$feature['name'])) $kind = 'tank';
         if (in_array($kind,[...FARM_WATER_FEATURES,'path','bed','wall','fence','steps','building','door','gate'],true)) $features[] = $kind;
     }
     $landmarks = [];
-    foreach (garden_landmarks($uid) as $m) $landmarks[] = ['kind'=>$m['kind'],'cell'=>chat_cell((int)$m['x'],(int)$m['y'])];
-    $inputs = compact('points','nodes','pipes','controls','features','tankRows','landmarks','sourceRows')
+    foreach (garden_landmarks($uid) as $m) {
+        if (!isset($hidden['src:mark:'.$m['id']])) $landmarks[] = ['kind'=>$m['kind'],'cell'=>chat_cell((int)$m['x'],(int)$m['y'])];
+    }
+    $drawing = irrigation_geometry($plan);
+    $inputs = compact('points','nodes','pipes','controls','features','tankRows','landmarks','sourceRows','drawing')
         + ['grid_north'=>$plan['north']?:null,'reported_outlets'=>array_sum($outlets)];
     $signature = hash('sha256',garden_json([$inputs,$keys,$plan['water']['version']]));
     $missing = array_diff_key($index['plant']??[],$mapped);
@@ -204,7 +249,9 @@ function irrigation_write(int $uid): void
         .'Assign every point key to a 1-based circuit number. Use each circuit. A point is a single planting position including all co-planted species, or one seasonal batch spanning its listed positions. '
         .'Keep seasonal beds independently isolatable. Do not irrigate future beds or unoccupied spaces. Consider actual species, age, quantity, recorded needs, shared outlets and slope. Suggested groups are provisional. '
         .'Keep compatible neighbours together and minimise crossings. Prefer usable existing branches and valves. Compare pressure, flow, automation and pipe routes where supplied. Units L/h, bar, kW, diameter mm, length m. '
-        .'Use physical row and slot locations for proximity. Review relative level changes in sourceRows when dividing circuits. '
+        .'Use drawing.cells for present positions and drawing.features for current routes and obstacles. Coordinates [x,y] start at top left, y increases down. Free pipe bends and nodes use @x,y. '
+        .'Drawing coordinates and stroke width are schematic, not metres. Fields ending _m are measurements in metres. Drawing features alone never establish an installed connection. '
+        .'Use rows, slots, features and landmarks as source context. Prefer current drawing positions over source positions. Review relative level changes in sourceRows when dividing circuits. '
         .'Equipment marked on the source diagram is unverified. A tank on the left in tankRows is not a connected feed. Never invent pipe paths. '
         .'Use only a listed nonzero feed number as a possible connection, or 0 for a new or unconfirmed supply. With no network design a starter layout, never retain. '
         .'Choose 2 to 5 practical checks by priority. Do not assume unknown measurements or command hardware.';

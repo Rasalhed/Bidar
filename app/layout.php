@@ -87,8 +87,8 @@ function page(string $title, string $html, array $o = []): void
 <?php endif; ?>
 <?php if ($path === '/garden/layout'): ?>
 <link rel="stylesheet" href="<?= e(asset('garden.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.css') ?>">
-<link rel="stylesheet" href="<?= e(asset('garden-plot.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-plot.css') ?>">
-<link rel="stylesheet" href="<?= e(asset('garden-orientation.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-orientation.css') ?>">
+<link rel="stylesheet" href="<?= e(asset('scene-tools.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/scene-tools.css') ?>">
+<link rel="stylesheet" href="<?= e(asset('scene-advice.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/scene-advice.css') ?>">
 <?php endif; ?>
 <?php if (in_array($path, ['/garden/import','/garden/layout','/garden/chat'], true)): ?>
 <link rel="stylesheet" href="<?= e(asset('farm-physical.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/farm-physical.css') ?>">
@@ -142,8 +142,8 @@ function page(string $title, string $html, array $o = []): void
 <?= $adminSite ? '' : tab_nav($path) ?>
 <?php if ($path === '/garden/chat'): ?><script src="<?= e(asset('chat.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/chat.js') ?>" defer></script><?php endif; ?>
 <?php if ($path === '/garden/layout'): ?>
-<script src="<?= e(asset('garden-orientation.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-orientation.js') ?>" defer></script>
-<script src="<?= e(asset('garden-plot.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-plot.js') ?>" defer></script>
+<script src="<?= e(asset('garden-scene.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-scene.js') ?>" defer></script>
+<script src="<?= e(asset('scene-tools.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/scene-tools.js') ?>" defer></script>
 <script src="<?= e(asset('garden.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.js') ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('app.js')) ?>?v=<?= $js ?>" defer></script>
 </body>

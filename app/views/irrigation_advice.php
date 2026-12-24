@@ -6,7 +6,7 @@ $existing = $network['nodes'] || $network['pipes'] || $network['controls'] || $n
 $mapped = count($plan['plants']) - $ctx['unplaced'];
 $seasonal = count(array_filter($network['points'],fn($v)=>isset($v['seasonal'])));
 $shared = count(array_filter($network['points'],fn($v)=>count($v['plants']??[])>1));
-$hasTank = in_array('tank',$network['features'],true);
+$hasTank = in_array('tank',$network['features'],true) || in_array('tank',array_column($network['drawing']['features'],'kind'),true);
 ?>
 <details id="optimise" class="water-advice" <?= qs('design')==='1'?'open':'' ?>>
 <summary class="btn"><?= icon('spark') ?> <?= e(L('تحسين الري','Optimise Irrigation')) ?>
@@ -20,26 +20,26 @@ $hasTank = in_array('tank',$network['features'],true);
 <strong><?= e(sprintf(L('%d نبتة على الشبكة','%d mapped plant records'),$mapped)) ?></strong>
 <?php if ($shared): ?><span><?= e(sprintf(L('%d مواقع مشتركة','%d shared positions'),$shared)) ?></span><?php endif; ?>
 <?php if ($seasonal): ?><span><?= e(sprintf(L('%d محاصيل موسمية','%d seasonal crops'),$seasonal)) ?></span><?php endif; ?>
-<?php if ($hasTank): ?><span><?= icon('drop') ?> <?= e(L('خزان في الرسم الميداني','Tank on source plan')) ?></span><?php endif; ?>
+<?php if ($hasTank): ?><span><?= icon('drop') ?> <?= e(L('خزان في المخطط','Tank on plan')) ?></span><?php endif; ?>
 <?php if ($network['reported_outlets']): ?><span><?= e(sprintf(L('%d مخارج موثقة','%d reported outlets'),$network['reported_outlets'])) ?></span><?php endif; ?>
 <?php if ($network['nodes'] || $network['pipes']): ?>
 <span><?= e(sprintf(L('على الشبكة · %d معدّات · %d أنابيب','On grid · %d devices · %d pipe runs'),count($network['nodes']),count($network['pipes']))) ?></span>
 <?php endif; ?>
 </div>
-<?php if ($ctx['unplaced']): ?><p><?= e(sprintf(L('%d سجلات خارج الخريطة. ضعها على الشبكة لتضمينها.', '%d inventory records are off the map. Place them on the grid to include them.'),$ctx['unplaced'])) ?></p><?php endif; ?>
-<?php if ($ctx['missing']): ?><p class="notice"><?= e(L('هذه الرموز من الملف غير موجودة على الشبكة ولن تدخل في المقترح.', 'These source IDs are absent from the grid and will be excluded.')) ?>
+<?php if ($ctx['unplaced']): ?><p><?= e(sprintf(L('ضع السجلات غير المحددة على الخريطة لتضمينها في المقترح. عددها %d.', 'Place %d unmapped inventory records on the map to include them.'),$ctx['unplaced'])) ?></p><?php endif; ?>
+<?php if ($ctx['missing']): ?><p class="notice"><?= e(L('هذه الرموز من الملف غير موجودة على الخريطة ولن تدخل في المقترح.', 'These source IDs are absent from the map and will be excluded.')) ?>
 <bdi><?= e(implode(', ',array_keys($ctx['missing']))) ?></bdi></p><?php endif; ?>
 </div>
 <p class="notice" id="advice-refresh" <?= !$proposal || $current ? 'hidden':'' ?>><?= e(L('تغيّرت بيانات الحديقة. أنشئ مقترحاً جديداً باستخدام المخطط الحالي.', 'Garden data changed. Generate a new proposal for the current plan.')) ?></p>
 <?php if ($current):
-    $cells = $groups = $currentLines = [];
+    $groups = $currentLines = [];
     $valves = array_column($plan['zones'],'name');
     foreach ($proposal['circuits'] as $i=>$line) {
-        $types = $refs = $oldValves = [];
+        $types = $refs = $oldValves = $positions = [];
         $unassigned = 0;
         foreach ($line['points'] as $id) {
             $spot = $ctx['local'][$id];
-            foreach ($spot['cells'] as $c) $cells[$c] = $i+1;
+            $positions[] = implode(' + ',$spot['cells'] ?: $spot['names']);
             array_push($types,...$spot['names']);
             $refs[] = implode(' + ',$spot['refs']);
             foreach ($network['points'][$id]['plants']??[] as $p) {
@@ -48,23 +48,24 @@ $hasTank = in_array('tank',$network['features'],true);
                 $currentLines[$p['zone']][$i+1] = true;
             }
         }
-        $groups[] = ['types'=>array_unique($types),'refs'=>$refs,'valves'=>$oldValves,'unassigned'=>$unassigned] + $line;
+        $groups[] = ['types'=>array_unique($types),'refs'=>$refs,'valves'=>$oldValves,
+            'unassigned'=>$unassigned,'positions'=>$positions] + $line;
     }
-    $grid = garden_display_grid($plan); ?>
+    ?>
 <div id="advice-result">
 <h3><?= e(sprintf(L('المقترح · %d دوائر','Proposed layout · %d circuits'),count($groups))) ?></h3>
-<p class="muted small"><?= e(L('تظهر أرقام الدوائر في الخانات. اختر رقماً لمراجعة نباتاته وتوصيله المقترح. تظهر الأحواض الموسمية في القائمة.', 'Each number is a proposed circuit. Select one to see its plants and connection. Seasonal beds are listed below.')) ?></p>
+<p class="muted small"><?= e(L('اختر دائرة لمراجعة نباتاتها وتوصيلها المقترح. تظهر النباتات المشتركة في الموقع نفسه معاً.', 'Choose a circuit to review its plants and proposed connection. Plants sharing a position are grouped together.')) ?></p>
 <?php if ($hasTank): ?><p><?= e(L('تأكّد من موضع الخزان ومخرجه على الأرض قبل ربط أي فرع به.', 'Confirm the tank location and outlet on site before connecting a branch.')) ?></p><?php endif; ?>
 <div class="advice-body">
-<div>
-<?php if ($plan['viewNorth']): ?><p class="small"><?= e(L('الشمال','North').' · '.garden_sides()[$plan['viewNorth']]) ?></p><?php endif; ?>
-<div class="circuit-grid <?= count($grid)===12?'vertical':'' ?>" dir="ltr">
-<?php foreach ($grid as $row) foreach ($row as $c):
-    $n = $cells[$c]??0; ?>
-<?php if ($n): ?><a href="#circuit-<?= $n ?>" class="line-<?= $n ?>" aria-label="<?= e($c.' · '.L('دائرة','Circuit').' '.$n) ?>"><small><?= $c ?></small><b><?= $n ?></b></a>
-<?php else: ?><span><small><?= $c ?></small></span><?php endif; ?>
+<div class="circuit-index" role="navigation" aria-label="<?= e(L('دوائر الري المقترحة','Proposed irrigation circuits')) ?>">
+<?php foreach ($groups as $i=>$g): $n = $i+1; ?>
+<a href="#circuit-<?= $n ?>">
+<strong><?= e(sprintf(L('الدائرة %d','Circuit %d'),$n)) ?></strong>
+<span><?php foreach ($g['positions'] as $label): ?>
+<bdi class="line-<?= $n ?>"><?= e($label) ?></bdi>
+<?php endforeach; ?></span>
+</a>
 <?php endforeach; ?>
-</div>
 </div>
 <div class="circuit-list">
 <?php foreach ($groups as $i=>$g): $n = $i+1; ?>

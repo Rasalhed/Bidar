@@ -57,13 +57,13 @@ function farm_pdf_table(string $page): array
     farm_pdf_check($start !== false && ($text[$start+1] ?? '') === 'PLANT LABEL / ID, NAME, RECORDED AGE'
         && ($text[$start+2] ?? '') === 'QTY'
         && preg_match('/^(.+?)\s*\/\s*BIDAR PLANT MAP PART (\d{1,2}) OF (\d{1,2})$/D', $text[0], $part)
-        && preg_match('/^([1-9]\d?) individual plants?$/D', $text[2] ?? '', $count));
+        && preg_match('/^([1-9]\d{0,3}) individual plants?$/D', $text[2] ?? '', $count));
     $n = (int)$count[1];
     farm_pdf_check((int)$part[2] >= 1 && (int)$part[2] <= (int)$part[3] && (int)$part[3] <= 16
-        && $n <= 96 && count($text) === $start + 3 + 3 * $n);
+        && $n <= 1000 && count($text) === $start + 3 + 3 * $n);
     $grid = [];
     for ($i = 0; $i < $start; ++$i) {
-        if (preg_match('/^[A-L][1-8]$/D', $text[$i])) {
+        if (preg_match('/^[A-Z][1-9][0-9]?$/D', $text[$i])) {
             farm_pdf_check(!isset($grid[$text[$i]]));
             $grid[$text[$i]] = $text[$i+1];
         }
@@ -138,7 +138,7 @@ function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?arra
     ksort($parts);
     $coverage = ['title'=>$title,'total'=>$total,'parts'=>array_keys($parts)];
     $result = array_merge(...array_values($parts));
-    farm_pdf_check(count($result) <= 96 && count(array_unique(array_column($result,'cell'))) === count($result)
+    farm_pdf_check(count($result) <= 1000 && count(array_unique(array_column($result,'cell'))) === count($result)
         && count(array_unique(array_map('strtolower', array_column($result,'ref')))) === count($result));
     return $layout === null ? $result : farm_pdf_layout($layout,$title,$result);
 }

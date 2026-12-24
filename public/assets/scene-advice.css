@@ -1,0 +1,7 @@
+.circuit-index{display:grid;gap:.65rem;min-width:0}
+.circuit-index a{display:grid;gap:.45rem;min-width:0;padding:.8rem 1rem;border:1px solid var(--line);border-radius:12px;color:var(--action);text-decoration:none}
+.circuit-index a:hover,.circuit-index a:focus-visible{border-color:var(--action);background:var(--mist)}
+.circuit-index span{display:flex;flex-wrap:wrap;gap:.35rem}
+.circuit-index bdi{border-radius:1rem;padding:.25em .7em;color:#123735;font-weight:700;font-size:var(--t-xs);overflow-wrap:anywhere}
+@media screen and (min-width:840px){.circuit-index{max-height:calc(100vh - 8rem);overflow:auto;padding:3px}}
+@media print{.advice-body>.circuit-index:first-child{position:static}}
