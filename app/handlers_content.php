@@ -85,7 +85,7 @@ function home_visitor(array $alerts, string $tip, int $month): void
     ];
     ob_start(); ?>
 <section class="welcome-hero" aria-labelledby="welcome-title">
-    <img class="welcome-scene" src="<?= e(asset('img/art.webp')) ?>" alt="" width="1704" height="568" fetchpriority="high">
+    <img class="welcome-scene" src="<?= e(asset('img/bidar-orchard-fieldwork.webp')) ?>" alt="" width="2172" height="724" fetchpriority="high">
     <div class="welcome-copy">
         <p class="welcome-kicker">
             <svg viewBox="0 0 36 24" width="36" height="24" fill="currentColor" aria-hidden="true"><path d="M17 20C13 10 6 11 1 11c2 7 7 11 16 9Zm2 0c2-9 8-15 16-15-1 8-6 13-16 15Z"/><path d="M17 15C11 9 13 4 15 1c4 4 5 9 2 14Z" fill="#d5962f"/></svg>
