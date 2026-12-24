@@ -27,9 +27,27 @@ FAILS = []
 def check(name, cond, extra=''):
     print(('PASS ' if cond else 'FAIL ') + name + (' — ' + str(extra) if (extra and not cond) else ''))
     if not cond: FAILS.append(name)
+def signup_code(email):
+    import json, pathlib
+    mailbox = pathlib.Path(__file__).resolve().parents[1] / 'data' / 'mail.jsonl'
+    for line in reversed(mailbox.read_text().splitlines()):
+        to, body = json.loads(line)
+        match = re.search(r'^([0-9]{6})$', body, re.M)
+        if match and to == email:
+            return match.group(1)
+    raise AssertionError('No signup email in test mailbox')
+
+def verify_signup(c, email):
+    s, h, _ = req(c, '/verify-email')
+    assert s == 200 and 'one-time-code' in h
+    s, _, hd = req(c, '/verify-email', {'csrf': csrf(h), 'code': signup_code(email)})
+    assert s == 302 and hd['Location'] == '/'
+
 def signup(email, name='Test User', phone='99000001', wilayat='muscat'):
     c = client(); s, h, _ = req(c, '/signup')
     s, h, _ = req(c, '/signup', {'csrf': csrf(h), 'name': name, 'email': email, 'phone': phone, 'wilayat': wilayat, 'kind': 'farmer', 'password': 'a-long-password-1', 'terms': '1'})
+    assert s == 302
+    verify_signup(c, email)
     return c
 def login_admin():
     c = client(); s, h, _ = req(c, '/login'); s, h, _ = req(c, '/login', {'csrf': csrf(h), 'id': 'admin@example.com', 'password': 'a-very-long-admin-pass'}); return c

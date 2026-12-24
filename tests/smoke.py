@@ -3,7 +3,7 @@
 Uses the sqlite test config. Run: python3 -I tests/smoke.py"""
 import re, sys, io, json, uuid, urllib.request, urllib.parse, http.cookiejar, struct, zlib
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from lib import signup
+from lib import signup, signup_code, verify_signup
 
 BASE = 'http://127.0.0.1:8099'
 KEY = 'local-test-key-123456'
@@ -68,7 +68,22 @@ s, h, _ = req(u, '/signup', {'csrf': 'wrong', 'name': 'Salim', 'email': 's@examp
 check('signup rejects bad CSRF', s == 400)
 s, h, _ = req(u, '/signup'); tok = csrf(h)
 s, h, hd = req(u, '/signup', {'csrf': tok, 'name': 'Salim <script>alert(1)</script>', 'email': 'salim@example.com', 'phone': '91234567', 'wilayat': 'barka', 'kind': 'farmer', 'password': 'password123', 'terms': '1'})
-check('signup ok (redirect home)', s == 302)
+check('signup requires verification', s == 302 and hd['Location'] == '/verify-email')
+s, h, _ = req(u, '/verify-email')
+code = signup_code('salim@example.com')
+check('Arabic verification form hides code', s == 200 and 'رمز التأكيد' in h and code not in re.sub(r'[a-f0-9]{32,}', '', h))
+check('new member has no access yet', req(u, '/account')[0] == 302)
+other = client()
+_, login_form, _ = req(other, '/login')
+for identifier in ['salim@example.com', '91234567']:
+    check('no login before verification: ' + identifier, req(other, '/login', {'csrf': csrf(login_form), 'id': identifier, 'password': 'password123'})[0] == 200)
+check('a different browser cannot claim a code', req(other, '/verify-email', {'csrf': csrf(login_form), 'code': code})[2].get('Location') == '/signup')
+check('verification rejects invalid CSRF', req(u, '/verify-email', {'csrf':'invalid','code':code})[0] == 400)
+s, err, _ = req(u, '/verify-email', {'csrf':csrf(h),'code':str((int(code)+1)%1000000).zfill(6)})
+check('wrong code keeps account locked', s == 200 and 'flash err' in err and req(u, '/account')[0] == 302)
+s, err, _ = req(u, '/verify-email', {'csrf':csrf(h),'act':'resend'})
+check('resend cooldown preserves original code', s == 200 and 'flash err' in err)
+verify_signup(u, 'salim@example.com')
 s, h, _ = req(u, '/account')
 check('XSS in name is escaped', '<script>alert(1)</script>' not in h and '&lt;script&gt;' in h)
 
@@ -118,8 +133,12 @@ check('admin sees pending chem listing', bool(lid))
 s, h, _ = req(a, '/admin?tab=listings', {'csrf': csrf(h), 'act': 'approve', 'id': lid.group(1)})
 s, h, _ = req(client(), '/market?cat=chem'); check('approved chem visible with reg no on detail', 'Insecticide X' in h)
 # unverified user cannot list chem
-n = client(); s, h, _ = req(n, '/signup')
+n = client(); req(n, '/lang/en'); s, h, _ = req(n, '/signup')
 s, h, _ = req(n, '/signup', {'csrf': csrf(h), 'name': 'Nasser', 'email': 'n@example.com', 'phone': '92223344', 'wilayat': 'sohar', 'kind': 'hobbyist', 'password': 'password123', 'terms': '1'})
+s, h, _ = req(n, '/verify-email')
+check('English verification form', 'Verify your email' in h)
+arabic_code = signup_code('n@example.com').translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
+check('accept Arabic digits', req(n, '/verify-email', {'csrf':csrf(h), 'code':arabic_code})[2].get('Location') == '/')
 s, h, _ = req(n, '/sell'); s, h, _ = req(n, '/sell', {'csrf': csrf(h), 'category': 'chem', 'title': 'Pesticide', 'wilayat': 'sohar', 'description': 'Some pesticide to sell now.', 'ministry_reg': 'ABC-1'})
 check('unverified user cannot list chemicals', s == 200 and 'flash err' in h)
 

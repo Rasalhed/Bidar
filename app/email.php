@@ -1,0 +1,108 @@
+<?php
+declare(strict_types=1);
+
+/** Keep the visible sender and the return path on the configured domain. */
+function bidar_mail(string $to, string $subject, string $body): bool
+{
+    $from = (string)cfg('mail_from', '');
+    $transport = cfg('mail_transport', 'mail');
+    // The fifth mail argument goes to sendmail. Allow only a simple configured address.
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL) || !filter_var($from, FILTER_VALIDATE_EMAIL)
+        || !preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._+-]*@[a-zA-Z0-9.-]+\z/', $from)
+        || !is_callable($transport)) {
+        error_log('Bidar mail address or transport unavailable');
+        return false;
+    }
+    $headers = "From: Bidar <$from>\r\nReply-To: $from\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    $encoded = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    if (@$transport($to, $encoded, $body, $headers, '-f' . $from)) return true;
+    error_log('Bidar mail transport declined message');
+    return false;
+}
+
+/** A pending signup lives only in the browser's server-side session. */
+function send_signup_code(array $pending): string
+{
+    $email = $pending['email'];
+    $addressKey = 'signup-email:' . hash('sha256', $email);
+    $ipKey = 'signup:' . client_ip();
+    if (throttle_count($addressKey, 60)) {
+        return L('انتظر دقيقة قبل طلب رمز آخر.', 'Wait one minute before requesting another code.');
+    }
+    if (throttle_count($addressKey, 3600) >= 5 || throttle_count($ipKey, 3600) >= 10) return t('err_toomany');
+    throttle_hit($addressKey);
+    throttle_hit($ipKey);
+    $code = sprintf('%06d', random_int(0, 999999));
+    $subject = L('رمز تأكيد بريدك في بيدار', 'Your Bidar verification code');
+    $body = L("رمز تأكيد بريدك في بيدار هو:\n\n$code\n\nأدخله في صفحة التسجيل خلال 15 دقيقة. لا تشاركه مع أحد. إذا لم تطلب التسجيل، تجاهل هذه الرسالة.",
+        "Your Bidar verification code is:\n\n$code\n\nEnter it on the signup page within 15 minutes. Do not share it with anyone. If you did not sign up, ignore this email.");
+    if (!bidar_mail($email, $subject, $body)) {
+        return L('تعذّر إرسال الرمز. تحقّق من عنوان بريدك وحاول بعد دقيقة.', 'We could not send the code. Check your email address and try again in one minute.');
+    }
+    $_SESSION['pending_signup'] = $pending;
+    $_SESSION['signup_code'] = ['digest' => password_hash($code, PASSWORD_DEFAULT), 'expires' => now() + 900, 'tries' => 5];
+    return '';
+}
+
+function h_verify_email(): void
+{
+    if (current_user()) redirect('/account');
+    header('Cache-Control: no-store');
+    $p = $_SESSION['pending_signup'] ?? null;
+    if (!$p || !isset($_SESSION['signup_code'])) {
+        flash('err', L('ابدأ التسجيل من جديد لطلب رمز التأكيد.', 'Start signup again to request a verification code.'));
+        redirect('/signup');
+    }
+    $challenge = $_SESSION['signup_code'];
+    $err = [];
+    if (is_post()) {
+        csrf_check();
+        if (post('act') === 'resend') {
+            $error = send_signup_code($p);
+            if ($error === '') {
+                flash('ok', L('أرسلنا رمزاً جديداً. استخدم آخر رمز وصلك.', 'We sent a new code. Use the latest one.'));
+                redirect('/verify-email');
+            }
+            $err[] = $error;
+        } elseif ($challenge['expires'] > now() && $challenge['tries'] > 0) {
+            $code = strtr(post('code'), ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+            --$_SESSION['signup_code']['tries'];
+            if (preg_match('/\A[0-9]{6}\z/', $code) && password_verify($code, $challenge['digest'])) {
+                unset($_SESSION['pending_signup'], $_SESSION['signup_code']);
+                try {
+                    $id = ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,created_at) VALUES (?,?,?,?,?,?,?,?)',
+                        [$p['name'], $p['email'], $p['phone'], $p['wilayat'], $p['kind'], $p['lang'], $p['pass_hash'], now()]);
+                } catch (PDOException $ex) {
+                    // Another browser could have completed signup with this email first.
+                    if ($ex->getCode() !== '23000' || !val('SELECT id FROM users WHERE email = ?', [$p['email']])) throw $ex;
+                    flash('err', t('err_email_taken'));
+                    redirect('/login');
+                }
+                login_user($id);
+                flash('ok', t('welcome_msg'));
+                redirect('/');
+            }
+            $err[] = L('رمز التأكيد غير صحيح. راجع آخر رسالة وصلتك.', 'Incorrect code. Check the latest email from Bidar.');
+        }
+    }
+    $active = $challenge['expires'] > now() && $_SESSION['signup_code']['tries'] > 0;
+    if (!$active) $err[] = L('لم يعد هذا الرمز صالحاً. اطلب رمزاً جديداً.', 'This code is no longer valid. Request a new code.');
+    $title = L('تأكيد البريد الإلكتروني', 'Verify your email');
+    ob_start(); ?>
+<div class="card narrow">
+<h1><?= e($title) ?></h1>
+<p><?= e(L('أرسلنا رمزاً من ستة أرقام إلى', 'We sent a six-digit code to')) ?> <bdi dir="ltr"><?= e($p['email']) ?></bdi></p>
+<?= errs($err) ?>
+<?php if ($active): ?>
+<form method="post" class="form"><?= csrf_field() ?>
+<label><?= e(L('رمز التأكيد', 'Verification code')) ?><input name="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" pattern="[0-9٠-٩]{6}" maxlength="6" required>
+<span class="hint"><?= e(L('أدخل الرمز في هذا المتصفح خلال 15 دقيقة.', 'Enter the code in this browser within 15 minutes.')) ?></span></label>
+<button type="submit" class="btn block"><?= e(L('تأكيد وإنشاء الحساب', 'Verify and create account')) ?></button>
+</form>
+<?php endif; ?>
+<p class="small muted"><?= e(L('لم تصلك الرسالة؟ راجع البريد غير المرغوب فيه أو اطلب رمزاً جديداً بعد دقيقة.', 'No email yet? Check your spam folder or request a new code after one minute.')) ?></p>
+<form method="post"><?= csrf_field() ?><button class="btn ghost" name="act" value="resend" type="submit"><?= e(L('إعادة إرسال الرمز', 'Resend code')) ?></button></form>
+<p class="small"><a href="<?= e(url('/signup')) ?>"><?= e(L('تغيير البريد الإلكتروني', 'Change email address')) ?></a></p>
+</div>
+<?php page($title, ob_get_clean(), ['noindex' => true]);
+}

@@ -17,10 +17,9 @@ function notify(int $uid, string $type, string $title, string $body = '', string
     q('INSERT INTO notifications (user_id,type,title,body,link,created_at) VALUES (?,?,?,?,?,?)', [$uid, $type, clip($title, 200), $body, clip($link, 200), now()]);
     if (in_array($type, ['replies', 'market'], true) && pref($uid, 'weekly') !== '1' && !in_quiet_hours($uid)) {
         $u = one('SELECT email, notify FROM users WHERE id = ? AND banned = 0', [$uid]);
-        if ($u && (int)$u['notify'] === 1 && function_exists('mail')) {
-            $from = (string)cfg('mail_from', 'no-reply@localhost');
-            @mail($u['email'], '=?UTF-8?B?' . base64_encode('Bidar: ' . clip($title, 80)) . '?=', $body . "\n\n" . rtrim((string)cfg('base_url', ''), '/') . url($link !== '' ? $link : '/notifications'),
-                "From: Bidar <$from>\r\nContent-Type: text/plain; charset=UTF-8");
+        if ($u && (int)$u['notify'] === 1) {
+            $url = rtrim((string)cfg('base_url', ''), '/') . url($link !== '' ? $link : '/notifications');
+            bidar_mail($u['email'], 'Bidar: ' . clip($title, 80), $body . "\n\n" . $url);
         }
     }
 }

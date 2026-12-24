@@ -8,7 +8,7 @@ Owner: Future Foods LLC (CR 1315594). Built from the Bidar strategy and the 14-s
 ## What Release 1 contains
 | Area | What it does |
 |---|---|
-| Accounts | Sign-up (name, email, mobile, wilayat, role), login by email or mobile, password reset by email, delete-my-account |
+| Accounts | Sign-up with email verification (name, email, mobile, wilayat, role), login by email or mobile, password reset by email, delete-my-account |
 | Questions | Ask with up to 4 photos, answer with up to 2 photos, search/filter by crop and wilayat, report button |
 | Market | Free listings (plants, products, supplies, pesticides & fertilisers), up to 5 photos, WhatsApp/phone shown **only to logged-in members** |
 | Chemicals rule | Pesticide/fertiliser listings only from admin-verified sellers, must show the Ministry registration number, and wait for admin approval |
@@ -29,26 +29,17 @@ python3 tests/stage2.py; python3 tests/stage3.py; python3 tests/stage4.py   # Da
 ```
 Then open http://127.0.0.1:8099/install?key=local-test-key-123456
 
-## Deploy on Krystal through GitHub (cPanel Git Version Control)
-1. **GitHub:** create an empty **private** repository (e.g. `bidar`). Push this folder to it (commands below).
-2. **Krystal cPanel → MySQL Databases:** create a database and a user, give the user ALL privileges. Note the three names and the password.
-3. **cPanel → MultiPHP Manager:** set PHP **8.2 or 8.3** for the domain. **MultiPHP INI Editor:** `upload_max_filesize = 8M`, `post_max_size = 40M`, `max_file_uploads = 20`. Make sure `pdo_mysql`, `gd`, `mbstring` are enabled (Select PHP Version → Extensions).
-4. **The domain:** use a domain or subdomain whose document root is its own folder (e.g. `public_html` of the main domain, or a subdomain such as `beta.yourdomain.com`). Do not install into a sub-folder of another site.
-5. **Config file (outside the web folder):** in cPanel File Manager, go to your home folder (`/home/CPANELUSER/`, one level above `public_html`), copy `config.sample.php` there as **`bidar-config.php`** and fill in the database details, `base_url` (https://…), `mail_from`, `contact_email` and a long random `install_key`.
-6. **Connect GitHub:** cPanel → *SSH Access → Manage SSH Keys → Generate* a key and **Authorize** it. View the **public** key and add it in GitHub → repository → *Settings → Deploy keys → Add* (read-only). In cPanel → **Git Version Control → Create → Clone**, use the SSH clone URL of the repository (`git@github.com:YOURNAME/bidar.git`).
-7. **Edit `.cpanel.yml`** in the repository (two path lines: your cPanel username and the document-root folder), commit and push.
-8. cPanel → Git Version Control → *Manage* → **Deploy HEAD Commit**. (After the first time: *Update from Remote*, then *Deploy HEAD Commit*.)
-9. Open `https://YOURDOMAIN/install?key=YOUR_INSTALL_KEY` once: it creates the tables and asks for the first admin account (12+ character password). Then **delete the `install_key` line** from `bidar-config.php`.
-10. Log in as admin → *Admin*. Turn on HTTPS (AutoSSL in cPanel) before inviting anyone.
+## Deploy on Krystal
 
-Each later change: push to GitHub → Update from Remote → Deploy HEAD Commit. The deploy copies `app/` to `~/bidar_app` and `public/` to the document root; photos in `uploads/` and `bidar-config.php` are never overwritten.
+For thebidar.com use the [Krystal release procedure](docs/krystal-releases.md). GitHub Actions deploys a successful push to main. The cPanel Deploy HEAD action is disabled. The site is public. Preserve the rewrite and private-file access rules in the live `.htaccess`.
 
-### Push this folder to GitHub
-```
-cd bidar
-git remote add origin git@github.com:YOURNAME/bidar.git      # or the https URL
-git push -u origin main
-```
+On a fresh installation, create a MySQL database and user. Select PHP 8.2 or 8.3 with pdo_mysql, gd, mbstring, curl and sodium. Allow 8 MB per upload, 40 MB per request and 20 files. Place the private `bidar-config.php` one level above the document root, alongside `bidar_app/`. Use the sample for database details, HTTPS base URL, mail settings and a random installation key. Open `/install?key=YOUR_INSTALL_KEY` over HTTPS, create the first Bidar admin and remove the installation key from the private configuration.
+
+## Email verification
+
+New members enter the six-digit code in the same browser within 15 minutes. A code allows five attempts. A resend is available after one minute and replaces the old code in that browser. Bidar creates the account only after verification. Existing members keep their logins.
+
+Set a working domain mailbox in the private `mail_from` setting. Signups, password resets, reply and marketplace alerts and weekly summaries use the same sender. The test configuration captures messages in `data/mail.jsonl` on the test machine. Never use the test configuration on a public server.
 
 ## Running the trial
 - **Verify an expert:** Admin → Users → search → set *Expert level* → Save. Then they can fill their profile in *My account*.
@@ -67,7 +58,7 @@ git push -u origin main
 
 ## Honest limits
 - Tested here on PHP 8.3 with SQLite (37 end-to-end checks pass). The MySQL path uses the same portable SQL but **was not run against a live MySQL server**; the installer in step 9 will show any problem immediately.
-- No automated email verification of addresses and no SMS: login is by email or mobile + password.
+- Signup verifies email addresses only. Members can log in with an email address or mobile number and a password.
 - Google Fonts (Almarai) are loaded from Google; self-host the font later if you want zero third-party requests.
 - This is a first release built to the strategy; expect to refine wording, screens and rules after the founding-member test group.
 
@@ -76,7 +67,7 @@ git push -u origin main
 
 Care reminders, shop follow-ups and the weekly summary are sent by one script. In cPanel > Cron Jobs add, once a day:
 
-    /usr/local/bin/php /home/<cpanel-user>/bidar_app/bin/cron.php
+    cd /home/<cpanel-user>/bidar_app/bin && /usr/local/bin/php cron.php
 
 ## AI helper
 

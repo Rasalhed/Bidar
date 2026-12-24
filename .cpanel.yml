@@ -1,5 +1,5 @@
 ---
-# cPanel's manual Deploy HEAD must never bypass CI or overwrite Directory Privacy.
+# cPanel's manual Deploy HEAD must never bypass CI or overwrite live .htaccess rules.
 # Only the pinned forced SSH command can apply an approved revision.
 deployment:
   tasks:

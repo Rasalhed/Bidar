@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 runner=$PWD/ops/krystal-release
+web_rules=$PWD/public/.htaccess
 export HOME=$(mktemp -d)
 trap 'rm -rf "$HOME"' EXIT
 cd "$HOME"
@@ -21,7 +22,7 @@ git clone -q src repositories/Bidar
 cp -r src/app bidar_app
 cp -r src/bin bidar_app/bin
 cp -r src/public public_html
-echo 'Require valid-user' > public_html/.htaccess
+cp "$web_rules" public_html/.htaccess
 echo keep > public_html/uploads/photo
 echo keep > bidar-config.php
 echo keep > bidar-db.php
@@ -34,6 +35,9 @@ second=$(git -C src rev-parse HEAD)
 release() { SSH_ORIGINAL_COMMAND="$*" bash "$runner"; }
 if release deploy "$first"; then exit 1; fi
 if release shell "$second"; then exit 1; fi
+sed '/Require all denied/d' "$web_rules" > public_html/.htaccess
+if release check "$second"; then exit 1; fi
+cp "$web_rules" public_html/.htaccess
 release check "$second"
 grep -q 'echo 1' public_html/index.php
 release deploy "$second"
@@ -42,7 +46,7 @@ release deploy "$second"
 release rollback "$second"
 grep -q 'echo 1' public_html/index.php
 [[ ! -f bidar_app/new.php && $(cat bidar-deployed.txt) == "$first" ]]
-grep -q 'Require valid-user' public_html/.htaccess
+cmp "$web_rules" public_html/.htaccess
 for item in public_html/uploads/photo bidar-config.php bidar-db.php public_html/unmanaged; do grep -qx keep "$item"; done
 echo local > bidar_app/new.php
 if release deploy "$second"; then exit 1; fi

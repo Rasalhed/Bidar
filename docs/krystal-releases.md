@@ -1,5 +1,9 @@
 # thebidar.com releases
 
+The public website has no cPanel Directory Privacy prompt. Keep directory listings disabled, the front controller rewrite in place and the `Require all denied` rule inside the private-file `FilesMatch` block. The release checks for that deny directive and verifies that the live `.htaccess` stays byte-for-byte unchanged. The temporary key setup page must stay inaccessible to visitors.
+
+The private `~/bidar-config.php` sets `base_url` to `https://thebidar.com` and both `mail_from` and `contact_email` to `notifications@thebidar.com`. Bidar uses PHP mail through Krystal. In cPanel, open **Email Accounts**, find the notifications address and choose **Check Email** for replies or bounces. **Track Delivery** shows server delivery results. Keep local mail routing and check **Email Deliverability** after DNS changes. The mailbox password stays out of the application and the repository.
+
 **GitHub → Actions → CI** runs the PHP and application tests plus a disposable release/rollback test. Only a successful push run on main can invoke the deploy step. A rejected commit can be fixed with another push. For a transient failure, re-run the failed jobs on the latest main push. A newer main tip supersedes older approvals.
 
 The production job uses no checkout and no repository write permission. It pins the Krystal SSH host key, uses KRYSTAL_DEPLOY_KEY (base64 of the dedicated OpenSSH key stored in Actions secrets), and requests only a release operation. The server-side authorized_keys entry must use restrict and a forced command of /bin/bash /home/adfbface/bidar-ops/release. Do not authorize its public key separately in cPanel. Rotate by adding a second equally restricted key, replacing the secret, testing and then removing the old line. Independently verify any host key change in the hosting account.

@@ -17,7 +17,7 @@ flock -n 9 || fail "release already running"
 current=$(cat "$marker")
 [[ $current =~ ^[0-9a-f]{40}$ ]] || fail "missing current revision"
 [[ -d bidar_app && -d public_html && ! -L bidar_app && ! -L public_html ]]
-grep -Eiq '^[[:space:]]*Require[[:space:]]+valid-user' public_html/.htaccess || fail "Directory Privacy missing"
+grep -Eiq '^[[:space:]]*Require[[:space:]]+all[[:space:]]+denied[[:space:]]*$' public_html/.htaccess || fail "Private file protection missing"
 privacy=$(sha256sum public_html/.htaccess)
 work=$(mktemp -d "$ops/run.XXXXXXXX")
 log() { echo "$(date -u +%FT%TZ) $action $current -> $target $*" | tee -a "$ops/history"; }

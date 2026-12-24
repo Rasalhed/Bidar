@@ -79,6 +79,7 @@ function dispatch(): void
         case '/alerts': h_alerts(); break;
         case '/search': h_search(); break;
         case '/signup': h_signup(); break;
+        case '/verify-email': h_verify_email(); break;
         case '/login': h_login(); break;
         case '/logout': h_logout(); break;
         case '/forgot': h_forgot(); break;

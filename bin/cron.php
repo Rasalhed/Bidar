@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/* Run daily from cPanel Cron Jobs:  php /home/<user>/bidar_app/bin/cron.php   (see README).
+/* Run daily from cPanel Cron Jobs:  cd /home/<user>/bidar_app/bin && php cron.php   (see README).
    - Monthly care reminders for members' trees (respecting on/off, snooze, skip, mute, quiet hours).
    - Weekly summary email for members who chose "one weekly summary" (Sundays).
    - Follow-up nudges for diagnoses shared with a shop (4 days later). */
@@ -28,9 +28,12 @@ if ((int)date('w') === 0) {
     foreach (all('SELECT user_id FROM user_prefs WHERE k = ? AND v = ?', ['weekly', '1']) as $r) {
         $uid = (int)$r['user_id']; $u = one('SELECT email, notify FROM users WHERE id = ? AND banned = 0', [$uid]);
         $rows = all('SELECT title FROM notifications WHERE user_id = ? AND digested = 0 ORDER BY id DESC LIMIT 20', [$uid]);
-        if ($u && $u['notify'] && $rows) {
-            @mail($u['email'], '=?UTF-8?B?' . base64_encode('Bidar: weekly summary') . '?=', implode("\n", array_map(fn($x) => '- ' . $x['title'], $rows)) . "\n\n" . rtrim((string)cfg('base_url', ''), '/') . url('/notifications'), 'From: Bidar <' . (string)cfg('mail_from', 'no-reply@localhost') . ">\r\nContent-Type: text/plain; charset=UTF-8");
-            q('UPDATE notifications SET digested = 1 WHERE user_id = ?', [$uid]); $sent++;
+        if ($u && $u['notify'] && $rows && pref($uid, 'mute_all') !== '1') {
+            $body = implode("\n", array_map(fn($x) => '- ' . $x['title'], $rows));
+            $link = rtrim((string)cfg('base_url', ''), '/') . '/notifications';
+            if (bidar_mail($u['email'], 'Bidar: weekly summary', $body . "\n\n" . $link)) {
+                q('UPDATE notifications SET digested = 1 WHERE user_id = ?', [$uid]); $sent++;
+            }
         }
     }
 }

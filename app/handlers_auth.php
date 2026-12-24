@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/email.php';
+
 function h_signup(): void
 {
     if (current_user()) redirect('/account');
@@ -15,17 +17,19 @@ function h_signup(): void
         if (!valid_phone($phone)) $err[] = t('err_phone');
         if (!isset(wilayats()[$v['wilayat']])) $err[] = t('err_wilayat');
         if (!isset(kinds()[$v['kind']])) $v['kind'] = 'hobbyist';
-        if (!is_string($pass) || strlen($pass) < 8) $err[] = t('err_pass');
+        if (!is_string($pass) || strlen($pass) < 8 || str_contains($pass, "\0")) $err[] = t('err_pass');
         if (post('terms') !== '1') $err[] = t('err_terms');
         if (throttle_count('signup:' . client_ip(), 3600) >= 10) $err[] = t('err_toomany');
         if (!$err && val('SELECT COUNT(*) FROM users WHERE email = ?', [strtolower($v['email'])])) $err[] = t('err_email_taken');
         if (!$err) {
-            throttle_hit('signup:' . client_ip());
-            $id = ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,created_at) VALUES (?,?,?,?,?,?,?,?)',
-                [$v['name'], strtolower($v['email']), $phone, $v['wilayat'], $v['kind'], lang(), password_hash($pass, PASSWORD_DEFAULT), now()]);
-            login_user($id);
-            flash('ok', t('welcome_msg'));
-            redirect('/');
+            $v['email'] = strtolower($v['email']);
+            $pending = $v;
+            $pending['phone'] = $phone;
+            $pending['lang'] = lang();
+            $pending['pass_hash'] = password_hash($pass, PASSWORD_DEFAULT);
+            $error = send_signup_code($pending);
+            if ($error === '') redirect('/verify-email');
+            $err[] = $error;
         }
     }
     ob_start(); ?>
@@ -43,7 +47,7 @@ function h_signup(): void
 <label><?= e(t('f_password')) ?><input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
 <div class="notice"><?= e(t('sandbox_notice')) ?></div>
 <label class="check"><input type="checkbox" name="terms" value="1" required> <span><?= e(t('agree_terms')) ?> <a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a></span></label>
-<button class="btn block" type="submit"><?= e(t('signup_btn')) ?></button>
+<button class="btn block" type="submit"><?= e(L('إرسال رمز التأكيد', 'Send verification code')) ?></button>
 </form>
 <p class="small"><?= e(t('have_account')) ?> <a href="<?= e(url('/login')) ?>"><?= e(t('login')) ?></a></p></div>
 <?php page(t('signup_title'), ob_get_clean(), ['head' => ['title' => t('signup_title'), 'action' => '<span class="trialtag">' . e(t('trial_chip')) . '</span>']]);
@@ -71,6 +75,7 @@ function h_login(): void
             if ($u && !$u['banned'] && is_string($pass) && password_verify($pass, $u['pass_hash'])) {
                 if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) q('UPDATE users SET pass_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
                 $next = safe_next($_SESSION['next'] ?? '/');
+                unset($_SESSION['pending_signup'], $_SESSION['signup_code']);
                 login_user((int)$u['id']);
                 redirect($next);
             }
@@ -104,9 +109,9 @@ function h_forgot(): void
                 $tok = bin2hex(random_bytes(24));
                 q('INSERT INTO resets (token_hash, user_id, expires) VALUES (?,?,?)', [hash('sha256', $tok), $u['id'], now() + 3600]);
                 $link = rtrim((string)cfg('base_url', ''), '/') . url('/reset?t=' . $tok);
-                $from = (string)cfg('mail_from', 'no-reply@localhost');
-                @mail($u['email'], '=?UTF-8?B?' . base64_encode(t('reset_subject')) . '?=', t('reset_body') . "\r\n\r\n" . $link,
-                    "From: $from\r\nContent-Type: text/plain; charset=UTF-8\r\n");
+                if (!bidar_mail($u['email'], t('reset_subject'), t('reset_body') . "\r\n\r\n" . $link)) {
+                    q('DELETE FROM resets WHERE token_hash = ?', [hash('sha256', $tok)]);
+                }
             }
         }
         $sent = true;
