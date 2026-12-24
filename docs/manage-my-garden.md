@@ -1,5 +1,7 @@
 # Manage My Garden — product strategy and first release
 
+> **Development update.** This paper records the original V1 scope. See [the six-stage implementation and pilot guide](garden-operations.md) for the new programme, forecast, analysis, map and controller features, their limits and the remaining field checks.
+
 Manage My Garden is Bidar's fifth advisory destination, alongside Community,
 Marketplace, Heal Your Plant and Daleeluk. Its purpose is to turn general
 horticultural information into an owner-controlled garden management workflow.

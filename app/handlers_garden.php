@@ -22,6 +22,9 @@ function garden_categories(): array
 function garden_templates(): array
 {
     return [
+        'check_outlets'=>['watering',['en'=>'Check each emitter for leaks or blockages and record flow','ar'=>'افحص تسرب النقاطات وانسدادها وسجّل التدفق','bn'=>'প্রতিটি ড্রিপারের ছিদ্র বা বাধা পরীক্ষা করে প্রবাহ লিখুন']],
+        'check_drainage'=>['watering',['en'=>'Inspect drainage, ponding and surface crust before the next watering','ar'=>'افحص الصرف وتجمع المياه وقشرة التربة قبل الري التالي','bn'=>'পরের সেচের আগে নিষ্কাশন, জমা পানি ও মাটির উপরিভাগ দেখুন']],
+        'check_growth'=>['pruning',['en'=>'Record new shoots, flowering and fruit set for the pruning review','ar'=>'سجّل النموات الجديدة والتزهير وعقد الثمار لمراجعة التقليم','bn'=>'ছাঁটাই পর্যালোচনার জন্য নতুন ডাল, ফুল ও ফল ধরার অবস্থা লিখুন']],
         'inspect_water'=>['watering', ['en'=>'Check root-zone moisture, recent rain and irrigation outlets','ar'=>'افحص رطوبة منطقة الجذور والأمطار الأخيرة ومخارج الري','bn'=>'শিকড়ের এলাকার আর্দ্রতা, সাম্প্রতিক বৃষ্টি ও সেচের মুখ পরীক্ষা করুন']],
         'review_prune'=>['pruning', ['en'=>'Check species, growth stage and weather before approving pruning','ar'=>'تحقق من النوع ومرحلة النمو والطقس قبل اعتماد التقليم','bn'=>'ছাঁটাই অনুমোদনের আগে প্রজাতি, বৃদ্ধির পর্যায় ও আবহাওয়া যাচাই করুন']],
         'inspect_pests'=>['nutrition', ['en'=>'Inspect leaves, stems and fruit for symptoms; record findings','ar'=>'افحص الأوراق والسيقان والثمار بحثاً عن الأعراض وسجّل النتائج','bn'=>'পাতা, কাণ্ড ও ফলে উপসর্গ পরীক্ষা করে ফলাফল লিখুন']],
@@ -67,6 +70,7 @@ function garden_limit(string $table, int $uid, int $limit, string $tab): void
 function garden_write(int $uid, string $tab): never
 {
     csrf_check();
+    if (isset(garden_tools()[$tab])) garden_tool_write($uid, $tab);
     $action = post('act');
     $id = (int)post('id');
     if ($action === 'profile') {
@@ -102,6 +106,8 @@ function garden_write(int $uid, string $tab): never
         garden_saved('plants');
     }
     if ($action === 'delete_plant') {
+        q('DELETE FROM garden_map WHERE user_id=? AND plant_id=?',[$uid,$id]);
+        q('DELETE FROM garden_plans WHERE user_id=? AND plant_id=?',[$uid,$id]);
         q('DELETE FROM garden_plants WHERE user_id=? AND id=?',[$uid,$id]);
         garden_saved('plants');
     }
@@ -166,10 +172,12 @@ function garden_action(string $action, int $id, string $label, bool $delete=fals
 function garden_nav(string $tab): void
 {
     $links=['home'=>garden_words('Overview','نظرة عامة'),'profile'=>garden_words('Profile','بيانات الحديقة'),'plants'=>garden_words('Plants','النباتات'),
-        'watering'=>garden_words('Watering','الري'),'pruning'=>garden_words('Pruning','التقليم'),'nutrition'=>garden_words('Nutrition & pests','التغذية والآفات'),'tasks'=>garden_words('Tasks','المهام')]; ?>
-<nav class="pills green garden-tabs" aria-label="<?= e(garden_words('Garden sections','أقسام الحديقة')) ?>">
+        'watering'=>garden_words('Watering','الري'),'pruning'=>garden_words('Pruning','التقليم'),'nutrition'=>garden_words('Nutrition & pests','التغذية والآفات'),'tasks'=>garden_words('Tasks','المهام')] + garden_tools(); ?>
+<details class="garden-sections">
+<summary><?= icon('garden') ?><strong><?= e($links[$tab]) ?></strong><span><?= e(garden_words('All sections','كل الأقسام')) ?> <?= icon('chev') ?></span></summary>
+<nav class="garden-tabs" aria-label="<?= e(garden_words('Garden sections','أقسام الحديقة')) ?>">
 <?php foreach ($links as $k=>$label): ?><a class="<?= $tab===$k?'on':'' ?>" <?= $tab===$k?'aria-current="page"':'' ?> href="<?= e(url(garden_path($k))) ?>"><?= e($label) ?></a><?php endforeach; ?>
-</nav>
+</nav></details>
 <?php }
 function garden_services(string $cat): void
 {
@@ -183,6 +191,7 @@ function garden_services(string $cat): void
 <?php }
 function garden_overview(int $uid, ?array $profile): void { ?>
 <?php if (!$profile): ?><div class="notice"><?= e(garden_words('Start by recording your location, soil, water source and irrigation. Unknown information can be left blank.', 'ابدأ بتسجيل الموقع والتربة ومصدر المياه والري. يمكنك ترك المعلومات غير المعروفة فارغة.')) ?> <a href="<?= e(url('/garden/profile')) ?>"><?= e(garden_words('Set up my garden','إعداد حديقتي')) ?></a></div><?php endif; ?>
+<?php garden_hub($uid); ?>
 <div class="garden-stats">
 <a class="card" href="<?= e(url('/garden/plants')) ?>"><strong><?= (int)val('SELECT COALESCE(SUM(qty),0) FROM garden_plants WHERE user_id=?',[$uid]) ?></strong><span><?= e(garden_words('Plants recorded','النباتات المسجلة')) ?></span></a>
 <a class="card" href="<?= e(url('/garden/tasks')) ?>"><strong><?= (int)val('SELECT COUNT(*) FROM garden_tasks WHERE user_id=? AND completed_at=0',[$uid]) ?></strong><span><?= e(garden_words('Open tasks','المهام المفتوحة')) ?></span></a>
@@ -214,7 +223,7 @@ garden_input('Plant name (English)','name_en',$r,120); garden_input('اسم ال
 <label><?= e(garden_words('Optional Bidar crop guide','دليل المحصول في بيدار (اختياري)')) ?><select name="crop"><option value=""><?= e(garden_words('Not specified','غير محدد')) ?></option><?php foreach (page_crops() as $k=>$v): ?><option value="<?= e($k) ?>" <?= ($r['crop']??'')===$k?'selected':'' ?>><?= e(crop_name($k)) ?></option><?php endforeach; ?></select></label>
 <div class="garden-fields"><?php garden_input(garden_words('Age / planting year','العمر أو سنة الزراعة'),'age',$r,40); ?>
 <label><?= e(garden_words('Quantity','العدد')) ?><input type="number" name="qty" value="<?= (int)($r['qty']??1) ?>" min="1" max="100000" required></label></div>
-<?php garden_input(garden_words('Irrigation group / shared outlet','مجموعة الري أو المخرج المشترك'),'irrigation_group',$r,120);
+<?php garden_input(garden_words('Plant water needs group','مجموعة الاحتياج المائي'),'irrigation_group',$r,120);
 garden_area(garden_words('Notes / variety / condition','ملاحظات أو الصنف أو الحالة'),'notes',$r); ?>
 <button class="btn" type="submit"><?= e(garden_words('Save plant','حفظ النبات')) ?></button>
 <?php if ($r): ?><a href="<?= e(url('/garden/plants')) ?>"><?= e(garden_words('Cancel edit','إلغاء التعديل')) ?></a><?php endif; ?></form>
@@ -274,6 +283,7 @@ function garden_task_form(int $uid,string $tab): void
 <?php }
 function garden_task_list(int $uid,string $tab,bool $overview=false): void
 {
+    if (!$overview && in_array($tab,['tasks','watering'],true)) garden_scheduled_runs($uid);
     $args=[$uid];$where='user_id=?';
     if (isset(garden_categories()[$tab])) { $where.=' AND category=?';$args[]=$tab; }
     if ($overview) $where.=' AND completed_at=0';
@@ -319,12 +329,14 @@ function h_garden(string $tab='home'): void
     $uid=(int)$u['id']; if(is_post()) garden_write($uid,$tab);
     $profile=one('SELECT * FROM garden_profiles WHERE user_id=?',[$uid]);
     ob_start(); ?>
-<div class="stack garden-page"><h1><?= e($title) ?></h1>
-<?php if($profile): ?><p class="muted"><?= e(implode(' · ',array_filter([$profile['name'],$profile['location']]))) ?></p><?php endif; ?>
+<div class="stack garden-page"><div class="garden-title"><h1><?= e($title) ?></h1>
+<?php if($profile): ?><p class="muted" dir="auto"><?= e(implode(' · ',array_filter([$profile['name'],$profile['location']]))) ?></p><?php endif; ?>
+</div>
 <?php garden_nav($tab); ?>
 <?php if($tab==='home'): garden_overview($uid,$profile);garden_sheet_links();
 elseif($tab==='profile'): garden_profile_form($profile);
 elseif($tab==='plants'): garden_plant_view($uid);
+elseif(isset(garden_tools()[$tab])): garden_tool_view($uid,$tab);
 else:
     if(isset(garden_categories()[$tab])) garden_services($tab);
     if($tab==='watering') garden_weather_view($uid);
@@ -332,7 +344,7 @@ else:
 endif; ?>
 <p class="muted small"><?= e(garden_words('Private planning records. Bidar does not change your irrigation controller, approve treatments or invent missing test results. Review weather, site conditions and expert advice before execution.','سجلات تخطيط خاصة. لا يغير بيدار جهاز التحكم بالري ولا يعتمد العلاجات ولا يخترع نتائج تحاليل مفقودة. راجع الطقس وظروف الموقع ورأي الخبراء قبل التنفيذ.')) ?></p>
 </div>
-<?php page($title,ob_get_clean(),['noindex'=>true]);
+<?php page($title,ob_get_clean(),['noindex'=>true,'head'=>['title'=>garden_words('My garden','إدارة حديقتي')]]);
 }
 function h_garden_sheet(): void
 {

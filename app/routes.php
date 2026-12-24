@@ -16,6 +16,7 @@ function dispatch(): void
     }
 
     ensure_schema();
+    if ($path === '/garden/device') { garden_device(); return; }
     maybe_housekeeping();
 
     if (preg_match('#^/questions/(\d+)$#', $path, $m)) { h_question((int)$m[1]); return; }
@@ -44,6 +45,11 @@ function dispatch(): void
         case '/crops': h_crops(); break;
         case '/library': h_library(); break;
         case '/care': h_care(); break;
+        case '/garden/plan': h_garden('plan'); break;
+        case '/garden/forecast': h_garden('forecast'); break;
+        case '/garden/lab': h_garden('lab'); break;
+        case '/garden/layout': h_garden('layout'); break;
+        case '/garden/zones': h_garden('zones'); break;
         case '/garden': h_garden(); break;
         case '/garden/profile': h_garden('profile'); break;
         case '/garden/plants': h_garden('plants'); break;

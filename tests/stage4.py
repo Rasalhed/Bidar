@@ -71,4 +71,6 @@ check('active alerts visible without expanding news', 'Heat wave warning' in new
 # Manage My Garden is included in the standard CI run.
 from garden_checks import run_garden_checks
 run_garden_checks(u, v, db)
+from garden_advanced import run_advanced
+run_advanced(u, v, db)
 done()

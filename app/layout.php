@@ -110,6 +110,7 @@ function page(string $title, string $html, array $o = []): void
   </div>
 </footer>
 <?= bottom_nav($path) ?>
+<?php if ($path === '/garden/layout'): ?><script src="<?= e(asset('garden.js')) ?>?v=1" defer></script><?php endif; ?>
 <script src="<?= e(asset('app.js')) ?>?v=proto1" defer></script>
 </body>
 </html><?php
