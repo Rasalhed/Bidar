@@ -121,6 +121,12 @@ function admin_extra(string $tab, array $me): void
             [L('أعمال خبراء منجزة', 'Expert jobs done'), $n("SELECT COUNT(*) FROM quotes WHERE status = 'done'"), 0],
             [L('استخدام المساعد الذكي (هذا الشهر)', 'AI uses (this month)'), $n('SELECT COUNT(*) FROM ai_log WHERE ts > ?', [now() - 30 * 86400]), 0],
         ];
+        echo '<section class="card"><h2>'.e(L('المكتبة والبروتوكولات','Knowledge & protocols')).'</h2><nav class="pills">';
+        foreach (knowledge_types()+['papers'=>L('أوراق جامعة السلطان قابوس','SQU papers')] as $key=>$label) {
+            $count=$key==='papers'?count(paper_index()):count(knowledge_entries($key));
+            echo '<a href="'.e(url('/admin?tab=knowledge&type='.$key)).'">'.e($label).' · '.$count.'</a>';
+        }
+        echo '</nav></section>';
         echo '<div class="grid2">'; foreach ($k as [$l, $a, $b]) echo '<div class="card"><div class="muted small">' . e($l) . '</div><div class="price big">' . $a . '</div>' . ($b ? '<div class="small">+' . $b . ' ' . e(L('آخر 7 أيام', 'last 7 days')) . '</div>' : '') . '</div>'; echo '</div>';
         echo '<div class="card"><h2>' . e(L('تصدير CSV', 'Export CSV')) . '</h2><p>';
         foreach (['users' => L('الأعضاء', 'Members'), 'questions' => L('الأسئلة', 'Questions'), 'listings' => L('الإعلانات', 'Listings'), 'orders' => L('الطلبات', 'Orders')] as $x => $l) echo '<a class="btn ghost small" href="' . e(url('/admin?tab=dashboard&csv=' . $x)) . '">' . e($l) . '</a> ';

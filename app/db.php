@@ -94,6 +94,11 @@ function schema_sql2(): array
     $t[] = "CREATE TABLE IF NOT EXISTS my_crops ( user_id INT NOT NULL, crop VARCHAR(30) NOT NULL, PRIMARY KEY (user_id, crop) )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS follows ( user_id INT NOT NULL, target_type VARCHAR(2) NOT NULL, target_id INT NOT NULL, PRIMARY KEY (user_id, target_type, target_id) )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS helpful ( answer_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (answer_id, user_id) )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS knowledge_reviews (
+      entry_type VARCHAR(12) NOT NULL, ref VARCHAR(80) NOT NULL, revision INT NOT NULL,
+      reviewer VARCHAR(140) NOT NULL, recorded_by INT NOT NULL, reviewed_at INT NOT NULL,
+      PRIMARY KEY (entry_type,ref,revision)
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS knowledge_items (
       entry_type VARCHAR(12) NOT NULL, ref VARCHAR(80) NOT NULL, crop VARCHAR(30) NOT NULL DEFAULT '',
       title_ar VARCHAR(160) NOT NULL DEFAULT '', title_en VARCHAR(160) NOT NULL DEFAULT '',
@@ -337,6 +342,7 @@ function schema_current(): bool
         if ($version > SCHEMA_VERSION) return true;
         if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1' || (int)($flags['knowledge_v']??0)<KNOWLEDGE_VERSION) return false;
         verify_schema6();
+        db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');
         return true;
     } catch (PDOException $e) {
         // Fresh install or a partially applied version. Never treat other errors as a missing schema.

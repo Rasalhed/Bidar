@@ -88,6 +88,8 @@ $hasTank = in_array('tank',$network['features'],true) || in_array('tank',array_c
 </div></div>
 <h3><?= e(L('التحقّق الميداني','On-site checks')) ?></h3>
 <ol><?php foreach ($proposal['checks'] as $key): ?><li><?= e($opts['checks'][$key]) ?></li><?php endforeach; ?></ol>
+<?php if (!empty($proposal['sources'])) echo knowledge_links($proposal['sources'],knowledge_reference_index(knowledge_records()),
+    L('مراجع أُرسلت لإعداد المقترح','References supplied for this proposal')); ?>
 </div><?php endif; ?>
 <p class="muted small"><?= e(L('هذا مقترح للمراجعة الميدانية فقط. لا يتغيّر مخططك أو صماماتك أو جداول الري. تحقّق من التدفق والضغط والرطوبة قبل التنفيذ.',
     'This is a draft for field review. Your drawing, valves and schedules stay unchanged. Verify flow, pressure and root-zone moisture before installation.')) ?></p>

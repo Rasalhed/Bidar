@@ -20,3 +20,16 @@
   .knowledge .lc a { flex-wrap:wrap }
   .knowledge .lc .grow { flex:1 0 100% }
 }
+
+.research-library { margin: 1.3rem auto; max-width: 64rem; min-width: 0; overflow-wrap:anywhere }
+.research-library .filters input { flex: 1 1 15rem; min-width:0 }
+.research-library .filters select { max-width:100% }
+.research-notes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr)); align-items:start; gap:1rem }
+.research-notes .card { display:grid; gap:.7rem; padding:1.25rem }
+.research-notes .card h2,.research-notes .card p,.paper-list p,.paper-list h3 { margin:0 }
+.paper-list { background:var(--card,#fff); border:1px solid var(--line); border-radius:1.1rem }
+.paper-list article { display:grid; gap:.45rem; padding:1.15rem 1.3rem }
+.paper-list article+article { border-top:1px solid var(--line) }
+.paper-list h3 { font-size:1.07rem; line-height:1.45; color:#205c3b }
+.paper-list h3 a:is(:hover,:focus) { text-decoration:underline }
+.paper-list .cta { margin-top:.4rem }

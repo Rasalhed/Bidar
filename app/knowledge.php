@@ -1,7 +1,45 @@
 <?php
 declare(strict_types=1);
 
-const KNOWLEDGE_VERSION = 1;
+const KNOWLEDGE_VERSION = 2;
+
+require_once __DIR__.'/research.php';
+
+// Load the seed collections only during upgrades and when displaying their citations.
+function study_notes(): array
+{
+    require_once __DIR__.'/knowledge_water.php';
+    require_once __DIR__.'/knowledge_harvest.php';
+    $notes = water_research();
+    $crops = ['pomegranate'=>'pomegranate','palm'=>'date','date'=>'date','olive'=>'olive',
+        'apricot'=>'apricot','tomato'=>'tomato','cucumber'=>'cucumber','soilless'=>'cucumber'];
+    foreach ($notes as $ref=>$row) $notes[$ref][5] = $crops[explode('-',$ref)[1]] ?? '';
+    return $notes + harvest_research();
+}
+
+function study_citation(array $meta): array
+{
+    $ref=$meta['ref'];
+    if ($meta['entry_type']==='research') {
+        static $notes;
+        if (!isset($notes)) {
+            require_once __DIR__.'/knowledge_water.php';
+            require_once __DIR__.'/knowledge_harvest.php';
+            $notes=water_citations()+harvest_citations();
+        }
+        static $noteUrls;
+        $noteUrls ??= array_map(static fn($row)=>$row[4],study_notes());
+        return isset($notes[$ref]) && $noteUrls[$ref]===$meta['source_url'] ? $notes[$ref] : [];
+    }
+    if ($meta['entry_type']==='problem' && str_starts_with($meta['ref'],'study-')) {
+        require_once __DIR__.'/knowledge_plant_health.php';
+        static $studyUrls, $citations;
+        $studyUrls ??= array_map(static fn($row)=>$row[0],research_problems());
+        $citations ??= research_problem_citations();
+        return isset($citations[$ref]) && $studyUrls[$ref]===$meta['source_url'] ? $citations[$ref] : [];
+    }
+    return [];
+}
 
 // Bidar's editorial summaries link to the service that describes the scope of each request.
 function knowledge_protocols(): array
@@ -45,15 +83,33 @@ function seed_knowledge(): void
         q('INSERT INTO crop_sections (crop,section,body_ar,body_en,updated_at) VALUES (?,?,?,?,?)',[$crop,$section,$ar,$en,now()]);
         $register('crop',$crop.'-'.$section,$crop,oman_source('crop',$crop)['url']);
     }
-    foreach (oman_library() as $slug=>[$crop,$kind,$ar,$en,$sy,$ca,$pr,$tr]) {
+    require_once __DIR__.'/knowledge_species.php';
+    foreach (more_species() as $crop=>[$ar,$en,$source,$bodyAr,$bodyEn]) {
+        if (val("SELECT id FROM crop_sections WHERE crop=? AND section='profile'",[$crop])) continue;
+        q("INSERT INTO crop_sections (crop,section,body_ar,body_en,updated_at) VALUES (?,'profile',?,?,?)",[$crop,$bodyAr,$bodyEn,now()]);
+        $register('crop',$crop.'-profile',$crop,$source,$ar,$en);
+    }
+    unset($GLOBALS['knowledge_species']);
+    require_once __DIR__.'/knowledge_orchard.php';
+    require_once __DIR__.'/knowledge_plant_health.php';
+    $problems = [];
+    foreach (oman_library() as $ref=>$fields) $problems[$ref]=[oman_source('library',$ref)['url'],...$fields];
+    foreach ($problems+orchard_problems()+research_problems() as $slug=>[$source,$crop,$kind,$ar,$en,$sy,$ca,$pr,$tr]) {
         if (val('SELECT id FROM library WHERE slug=?',[$slug])) continue;
         q('INSERT INTO library (slug,crop,kind,name_ar,name_en,symptoms_ar,symptoms_en,causes_ar,causes_en,prevention_ar,prevention_en,treatment_ar,treatment_en,created_at)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$slug,$crop,$kind,$ar,$en,...$sy,...$ca,...$pr,...$tr,now()]);
-        $register('problem',$slug,$crop,oman_source('library',$slug)['url']);
+        $register('problem',$slug,$crop,$source);
     }
-    foreach (knowledge_protocols() as $ref=>[$ar,$en,$bodyAr,$bodyEn,$url]) {
-        if (!val("SELECT ref FROM knowledge_items WHERE entry_type='protocol' AND ref=?",[$ref])) {
-            $register('protocol',$ref,'',$url,$ar,$en,$bodyAr,$bodyEn);
+    require_once __DIR__.'/knowledge_field.php';
+    require_once __DIR__.'/knowledge_orchard_care.php';
+    require_once __DIR__.'/knowledge_irrigation.php';
+    $protocols = knowledge_protocols()+field_protocols()+orchard_protocols()+irrigation_protocols();
+    foreach (['protocol'=>$protocols,'research'=>study_notes()] as $type=>$items) {
+        $existing = array_flip(array_column(all('SELECT ref FROM knowledge_items WHERE entry_type=?',[$type]),'ref'));
+        foreach ($items as $ref=>$item) {
+            if (isset($existing[$ref])) continue;
+            [$ar,$en,$bodyAr,$bodyEn,$source]=$item;
+            $register($type,$ref,$item[5]??'',$source,$ar,$en,$bodyAr,$bodyEn);
         }
     }
 }
@@ -72,7 +128,13 @@ function knowledge_species(): array
 
 function knowledge_meta(string $type,string $ref): array
 {
-    return one('SELECT * FROM knowledge_items WHERE entry_type=? AND ref=?',[$type,$ref]) ?? [];
+    return one(knowledge_meta_sql().' AND k.ref=?',[$type,$ref]) ?? [];
+}
+
+function knowledge_meta_sql(): string
+{
+    return 'SELECT k.*, r.reviewer, r.reviewed_at FROM knowledge_items k LEFT JOIN knowledge_reviews r
+        ON k.entry_type=r.entry_type AND k.ref=r.ref AND k.revision=r.revision WHERE k.entry_type=?';
 }
 
 function knowledge_visible(array $meta): bool
@@ -85,11 +147,24 @@ function knowledge_source(array $meta): string
     $url = $meta['source_url']??'';
     if (!knowledge_source_url($url)) return '';
     $label = parse_url($url,PHP_URL_HOST);
-    if (empty($meta['editor_id']) && $meta['entry_type']!=='protocol') {
+    $citation = study_citation($meta);
+    if ($citation) $label = $citation[0].($citation[1] ? ' ('.$citation[1].')' : '');
+    elseif ($label==='squ.elsevierpure.com') $label=L('جامعة السلطان قابوس','Sultan Qaboos University');
+    elseif (empty($meta['editor_id']) && in_array($meta['entry_type'],['problem','crop'],true)) {
         $s = $meta['entry_type']==='crop' ? oman_source('crop',$meta['crop']) : oman_source('library',$meta['ref']);
         if ($s && $s['url']===$url) $label = L($s['ar'],$s['en']);
     }
-    return '<p class="small"><a class="link" target="_blank" rel="noopener noreferrer" href="'.e($url).'">'
+    $status = '';
+    if (!empty($meta['reviewer'])) {
+        $status = '<p class="small">'.e(sprintf(L('راجع هذا الإصدار %s · %s','This edition reviewed by %s · %s'),
+            $meta['reviewer'],date('Y-m-d',(int)$meta['reviewed_at']))).'</p>';
+    } elseif (in_array($meta['entry_type'],['protocol','research'],true)) {
+        $status = '<p class="small muted">'.e(L('ملخّص بيدار · بانتظار مراجعة مختص','Bidar summary · Awaiting specialist review')).'</p>';
+    }
+    if (str_ends_with((string)parse_url($url,PHP_URL_HOST),'.edu')) {
+        $status .= '<p class="small muted">'.e(L('إرشاد من خارج عُمان. تحقّق محلياً من ملاءمته ومن وجود الآفة.','International guidance. Confirm local conditions and any suspected pest in Oman.')).'</p>';
+    }
+    return $status.'<p class="small"><a class="link" target="_blank" rel="noopener noreferrer" href="'.e($url).'">'
         .e(L('المصدر','Source')).' · <bdi>'.e($label).'</bdi> ↗</a></p>';
 }
 
@@ -97,8 +172,8 @@ function knowledge_source(array $meta): string
 // remain the single copy of plant and disease text. Metadata controls publication and AI use.
 function knowledge_entries(string $type): array
 {
-    $meta = array_column(all('SELECT * FROM knowledge_items WHERE entry_type=?',[$type]),null,'ref');
-    if ($type==='protocol') return $meta;
+    $meta = array_column(all(knowledge_meta_sql(),[$type]),null,'ref');
+    if (in_array($type,['protocol','research'],true)) return $meta;
     $rows = $type==='problem' ? all('SELECT * FROM library ORDER BY name_en') : all('SELECT * FROM crop_sections ORDER BY crop,section');
     $out = [];
     foreach ($rows as $r) {
@@ -123,9 +198,11 @@ function knowledge_entries(string $type): array
 function knowledge_records(): array
 {
     $list = [];
-    foreach (['problem','crop','protocol'] as $type) foreach (knowledge_entries($type) as $r) {
+    foreach (['problem','crop','protocol','research'] as $type) foreach (knowledge_entries($type) as $r) {
         if (!knowledge_visible($r) || !$r['ai_ok'] || !knowledge_source_url($r['source_url'])) continue;
-        $item = ['type'=>$type,'ref'=>$r['ref'],'crop'=>$r['crop'],'url'=>$r['source_url']];
+        $item = ['type'=>$type,'ref'=>$r['ref'],'crop'=>$r['crop'],'url'=>$r['source_url'],
+            'reviewed'=>!empty($r['reviewer']) || !empty($r['reviewed_by']),
+            'international'=>str_ends_with((string)parse_url($r['source_url'],PHP_URL_HOST),'.edu')];
         foreach (['ar','en'] as $l) {
             $item['title_'.$l] = $r['title_'.$l];
             if ($type==='crop' && $r['section']!=='profile') {
@@ -141,5 +218,14 @@ function knowledge_records(): array
 function h_protocols(): void
 {
     $items = array_filter(knowledge_entries('protocol'),'knowledge_visible');
-    page(L('بروتوكولات الحديقة','Garden protocols'),view('protocols',compact('items')));
+    $focus=qs('ref');
+    if ($focus!=='' && !isset($items[$focus])) { not_found(); return; }
+    if ($focus!=='') $items=[$focus=>$items[$focus]];
+    $crop=isset(page_crops()[qs('crop')])?qs('crop'):'';
+    $s=mb_substr(qs('s'),0,100);
+    $terms=research_terms($s);
+    $items=array_filter($items,static fn($r)=>(!$crop || !$r['crop'] || $r['crop']===$crop)
+        && research_matches(implode(' ',[$r['title_ar'],$r['title_en'],$r['body_ar'],$r['body_en'],crop_name($r['crop'])]),$terms));
+    if ($crop) uasort($items,static fn($a,$b)=>($b['crop']===$crop)<=>($a['crop']===$crop));
+    page(L('بروتوكولات الحديقة','Garden protocols'),view('protocols',compact('items','crop','s')));
 }

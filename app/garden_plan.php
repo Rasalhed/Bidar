@@ -70,7 +70,11 @@ function garden_plan_references(array $inputs): array
 {
     $species = $inputs['species'];
     $crop = isset(page_crops()[$species]) ? [$species] : [];
-    $topics = $species.' soil test pests';
+    $topics = $species.' irrigation pests pruning';
+    if (!empty($inputs['town'])) $topics.=' '.$inputs['town'];
+    if (($inputs['elevation_m']??null)!==null) $topics.=' elevation';
+    if (!empty($inputs['latest_lab'])) $topics.=' soil test salinity';
+    if (in_array($inputs['latest_observation']['moisture']??'',['standing','saturated'],true)) $topics.=' standing rain saturated drainage';
     return knowledge_select(knowledge_records(),$topics,$crop,'plan');
 }
 

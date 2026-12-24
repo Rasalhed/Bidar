@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function knowledge_types(): array
 {
-    return ['protocol'=>L('البروتوكولات','Protocols'),'problem'=>L('الأمراض والآفات','Diseases & pests'),'crop'=>L('الأنواع والعناية','Species & care')];
+    return ['research'=>L('ملخصات الأبحاث','Research notes'),'protocol'=>L('البروتوكولات','Protocols'),'problem'=>L('الأمراض والآفات','Diseases & pests'),'crop'=>L('الأنواع والعناية','Species & care')];
 }
 
 function knowledge_fields(string $type): array
@@ -11,7 +11,7 @@ function knowledge_fields(string $type): array
     return $type==='problem' ? [
         'symptoms'=>L('العلامات المميزة','What to look for'),'causes'=>L('الأسباب','Possible causes'),
         'prevention'=>L('الوقاية','Prevention'),'treatment'=>L('الخطوة التالية دون جرعات','Next steps without doses'),
-    ] : ['body'=>$type==='crop' ? L('المحتوى','Guide text') : L('متى وكيف يُستخدم','When and how to use this protocol')];
+    ] : ['body'=>$type==='crop' ? L('المحتوى','Guide text') : ($type==='research' ? L('النتيجة وظروف الدراسة وحدود تطبيقها','Finding, study conditions and limits') : L('متى وكيف يُستخدم','When and how to use this protocol'))];
 }
 
 function knowledge_save(string $type,string $edit,int $uid): string
@@ -25,7 +25,7 @@ function knowledge_save(string $type,string $edit,int $uid): string
     $pub = $state==='published';
     $ai = $pub && post('ai_ok')==='1';
     $source = post('source_url');
-    garden_require(($source==='' && !$ai) || knowledge_source_url($source),
+    garden_require(($source==='' && !$ai && !($pub && $type==='research')) || knowledge_source_url($source),
         L('أضف رابط مصدر صالحاً يبدأ بـ https لاستخدامه في المساعد.','Use a valid HTTPS source link. A source is required for assistant use.'));
     $section = $type==='crop' ? ($existing['section']??post('section')) : '';
     $profile = $section==='profile';
@@ -65,7 +65,7 @@ function knowledge_save(string $type,string $edit,int $uid): string
     $kind = post('kind');
     if ($type==='problem') garden_require(in_array($kind,['disease','pest','disorder'],true));
     $now = now();
-    $values = [$crop,$v['title_ar'],$v['title_en'],$type==='protocol'?$v['body_ar']:null,$type==='protocol'?$v['body_en']:null,
+    $values = [$crop,$v['title_ar'],$v['title_en'],$type!=='crop'?($v['body_ar']??null):null,$type!=='crop'?($v['body_en']??null):null,
         $source,$state,(int)$ai,$uid,$now,$type,$ref];
     garden_tx(function () use ($values,$existing,$type,$ref,$stale,$v,$kind,$pub,$crop,$section,$now) {
         if ($existing['revision']??0) {
@@ -101,7 +101,8 @@ function knowledge_save(string $type,string $edit,int $uid): string
 
 function admin_knowledge(array $me): void
 {
-    $type = qs('type','protocol');
+    $type = qs('type','research');
+    if ($type==='papers') { h_research($me); return; }
     if (!isset(knowledge_types()[$type])) { not_found(); return; }
     $edit = qs('edit');
     $adding = qs('new')==='1';
@@ -110,7 +111,10 @@ function admin_knowledge(array $me): void
     if (is_post()) {
         csrf_check();
         try {
-            $saved = knowledge_save($type,$edit,(int)$me['id']);
+            if (post('record_review')==='1') {
+                record_review($type,$edit,(int)$me['id']);
+                $saved=$edit;
+            } else $saved = knowledge_save($type,$edit,(int)$me['id']);
             flash('ok',t('saved'));
             redirect($url.'&edit='.rawurlencode($saved));
         } catch (DomainException $e) { $error=$e->getMessage(); }
@@ -118,16 +122,25 @@ function admin_knowledge(array $me): void
     $entries = knowledge_entries($type);
     if ($edit!=='' && !isset($entries[$edit])) { not_found(); return; }
     $row = $entries[$edit] ?? [];
-    if ($error) {
+    if ($type==='research' && $edit==='' && $adding && isset(paper_index()[qs('paper')])) {
+        $paper=paper_index()[qs('paper')];
+        $row=['slug'=>qs('paper'),'source_url'=>'https://doi.org/'.$paper[4], 'title_en'=>mb_substr($paper[2],0,160)];
+    }
+    if ($error && post('record_review')!=='1') {
         foreach ($_POST as $key=>$text) if (is_string($text) && $key!=='csrf') $row[$key]=$text;
         $row['ai_ok'] = post('ai_ok')==='1';
     }
-    $q = qs('s');
+    $q = mb_substr(qs('s'),0,140);
     $states = ['published'=>L('منشور','Published'),'draft'=>L('مسوّدة','Draft'),'archived'=>L('مؤرشف','Archived')];
     $filter = qs('state');
     $matches = array_filter($entries,static function($r) use($q,$filter) {
-        if ($filter!=='' && ($filter==='ai' ? !$r['ai_ok'] : $filter!==$r['state'])) return false;
-        return $q==='' || mb_stripos(implode(' ',[$r['ref'],$r['title_ar'],$r['title_en'],crop_name($r['crop']),$r['source_url']]),$q)!==false;
+        $reviewed=!empty($r['reviewer']) || !empty($r['reviewed_by']);
+        if (!match ($filter) {
+            'ai'=>(bool)$r['ai_ok'], 'reviewed'=>$reviewed, 'pending'=>!$reviewed && $r['state']==='published',
+            ''=>true, default=>$filter===$r['state'],
+        }) return false;
+        return $q==='' || str_contains(plain(implode(' ',[$r['ref'],$r['title_ar'],$r['title_en'],crop_name($r['crop']),$r['source_url'],
+            $r['body_en']??'',$r['body_ar']??'',$r['symptoms_en']??'',$r['symptoms_ar']??'',study_citation($r)[0]??''])),plain($q));
     });
     $vars = compact('type','edit','adding','row','error','q','filter','states','matches','url');
     page(t('admin'),admin_nav('knowledge').view('admin_knowledge',$vars),['noindex'=>true]);

@@ -63,6 +63,12 @@ function h_search(): void
     $s = mb_substr(trim(qs('s')), 0, 80); $res = [];
     if (mb_strlen($s) >= 2) {
         $terms = expand_terms($s);
+        $studyTerms=research_terms($s);
+        $res['studies']=array_slice(array_filter(research_notes(),static fn($r)=>research_note_matches($r,$studyTerms)),0,3,true);
+        $res['protocols']=array_slice(array_filter(knowledge_entries('protocol'),
+            static fn($r)=>knowledge_visible($r) && research_note_matches($r,$studyTerms)),0,3,true);
+        $res['papers']=array_slice(array_filter(array_diff_key(paper_index(),paper_hidden()),
+            static fn($r)=>paper_matches($r,$studyTerms)),0,2,true);
         foreach (page_crops() as $k => $n) if (has_word($n[0] . ' ' . $n[1], $terms)) $res['c'][] = $k;
         $res['b'] = find_rows('SELECT * FROM library WHERE published = 1', 'ORDER BY id', ['name_ar', 'name_en', 'symptoms_ar', 'symptoms_en'], ['name_ar', 'name_en'], $terms, 6);
         $res['q'] = find_rows("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0", 'ORDER BY last_activity DESC', ['title', 'body'], ['title'], $terms, 6);

@@ -27,6 +27,7 @@ function menu_def(): array
     return [
         ['daleeluk', 'دليلك', 'Daleeluk', [
             ['صفحات المحاصيل', 'Crop pages', '/crops', $cropSub],
+            ['الأبحاث الزراعية', 'Research library', '/research'],
             ['مكتبة الأمراض والآفات', 'Disease & pest library', '/library'],
             ['تقويم العناية', 'Care calendar', '/care'],
             ['اشرح تحليل التربة', 'Explain my soil test', '/soil'],
@@ -115,7 +116,7 @@ function menu_items_html(array $items, int $depth = 0): string
 function main_tabs(): array
 {
     $u = current_user();
-    $guides = ['/crops', '/library', '/guides', '/soil', '/care', '/alerts'];
+    $guides = ['/crops', '/library', '/research', '/guides', '/soil', '/care', '/alerts'];
     $plants = ['/garden', '/my-crops'];
     return [
         ['/', $u ? 'calendar' : 'home', $u ? L('اليوم', 'Today') : t('nav_home'), ['/']],
@@ -147,7 +148,7 @@ function tab_nav(string $path): string
 function top_nav(string $path): string
 {
     $tabs = main_tabs(); $heal = $tabs[2]; unset($tabs[2]);
-    if (current_user()) $tabs[] = ['/crops', 'book', L('دليلك', 'Daleeluk'), ['/crops', '/library', '/guides', '/soil', '/alerts']];
+    if (current_user()) $tabs[] = ['/crops', 'book', L('دليلك', 'Daleeluk'), ['/crops', '/library', '/research', '/guides', '/soil', '/alerts']];
     $tabs[] = $heal;
     $h = '<nav class="topnav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
     foreach ($tabs as [$href, $ic, $label, $pre]) {

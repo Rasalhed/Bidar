@@ -1,5 +1,5 @@
 <?php
-$types = knowledge_types();
+$types = knowledge_types()+['papers'=>L('أوراق جامعة السلطان قابوس','SQU papers')];
 $kindLabels = ['disease'=>kind_label('disease'),'pest'=>kind_label('pest'),'disorder'=>kind_label('disorder')];
 $editing = $edit!=='' || $adding;
 $isCrop = $type==='crop';
@@ -11,8 +11,22 @@ $problem = $type==='problem';
 <a class="btn small <?= $editing?'ghost':'' ?>" href="<?= e(url($url.($editing?'':'&new=1'))) ?>"><?= $editing?e(L('العودة إلى القائمة','Back to list')):icon('plus').e(L('إضافة سجل','Add entry')) ?></a>
 </div>
 <nav class="pills"><?php foreach ($types as $key=>$label): ?><a class="<?= $key===$type?'on':'' ?>" href="<?= e(url('/admin?tab=knowledge&type='.$key)) ?>"><?= e($label) ?></a><?php endforeach; ?></nav>
+<?php if (!$editing): ?>
+<p class="small"><a class="link" href="<?= e(url('/admin?tab=knowledge&type=papers')) ?>"><?= e(sprintf(L('تصفح فهرس جامعة السلطان قابوس · %d ورقة','Browse the SQU index · %d papers'),count(paper_index()))) ?></a></p>
+<?php endif; ?>
 <?php if ($editing): ?>
 <?php if ($error): ?><div class="flash err" role="alert"><?= e($error) ?></div><?php endif; ?>
+<?php if ($edit && !$error): ?>
+<?= knowledge_source($row) ?>
+<?php if (in_array($type,['protocol','research'],true) && $row['state']==='published' && !$row['reviewer'] && $row['source_url']): ?>
+<details class="card"><summary><?= e(L('تسجيل مراجعة مختص لهذا الإصدار','Record a specialist review for this edition')) ?></summary>
+<form method="post" class="form">
+<?= csrf_field() ?><input type="hidden" name="revision" value="<?= (int)$row['revision'] ?>">
+<label><?= e(L('اسم المختص كما سيظهر للقراء','Specialist’s public credit')) ?><input name="reviewer" required minlength="2" maxlength="140"></label>
+<label class="check"><input type="checkbox" name="confirmed" value="1" required><span><?= e(L('راجع المختص النسخة المنشورة باللغتين والمصدر ووافق على ذكر اسمه. أي تعديل يتطلب مراجعة جديدة.','The specialist checked this published edition in both languages and its source, and agreed to be credited. Edits require a new review.')) ?></span></label>
+<button class="btn small" name="record_review" value="1"><?= e(L('تسجيل المراجعة','Record review')) ?></button>
+</form></details>
+<?php endif; endif; ?>
 <form method="post" class="form card">
 <?= csrf_field() ?><input type="hidden" name="revision" value="<?= (int)($row['revision']??0) ?>">
 <?php if (!$isCrop || !$edit): ?>
@@ -48,8 +62,8 @@ foreach ($fields as $key=>$label): ?>
 <?php else: ?>
 <form class="filters" method="get">
 <input type="hidden" name="tab" value="knowledge"><input type="hidden" name="type" value="<?= e($type) ?>">
-<input type="search" name="s" value="<?= e($q) ?>" placeholder="<?= e(L('ابحث بالعنوان أو النبات أو المصدر','Search by title, species or source')) ?>" aria-label="<?= e(t('search')) ?>">
-<select name="state" aria-label="<?= e(L('حالة النشر','Visibility')) ?>"><?= opts2([''=>L('جميع السجلات','All entries'),'ai'=>L('يستخدمها المساعد','Available to AI')]+$states,$filter) ?></select>
+<input type="search" name="s" value="<?= e($q) ?>" placeholder="<?= e(L('ابحث بالعنوان أو النبات أو المصدر','Search text, species or source')) ?>" aria-label="<?= e(t('search')) ?>">
+<select name="state" aria-label="<?= e(L('حالة النشر','Visibility')) ?>"><?= opts2([''=>L('جميع السجلات','All entries'),'ai'=>L('يستخدمها المساعد','Available to AI'),'pending'=>L('بانتظار مراجعة مختص','Awaiting specialist review'),'reviewed'=>L('مراجعة مختص','Specialist reviewed')]+$states,$filter) ?></select>
 <button class="btn ghost small"><?= e(t('filter')) ?></button>
 </form>
 <p class="muted small"><?= e(sprintf(L('%d سجل · %d متاح للمساعد','%d entries · %d available to AI'),count($matches),array_sum(array_column($matches,'ai_ok')))) ?></p>
@@ -58,6 +72,7 @@ foreach ($fields as $key=>$label): ?>
 <a href="<?= e(url($url.'&edit='.rawurlencode((string)$ref))) ?>">
 <span class="grow"><b dir="auto"><?= e(pick($r,'title') ?: $ref) ?></b>
 <span class="sub"><?= e($isCrop ? sec_names()[$r['section']] : ($problem ? kind_label($r['kind']).' · ' : '').(crop_name($r['crop']) ?: L('جميع الأنواع','All species'))) ?><?php if ($r['source_url']): ?> · <bdi><?= e(parse_url($r['source_url'],PHP_URL_HOST)) ?></bdi><?php endif; ?></span></span>
+<?php if (!empty($r['reviewer']) || !empty($r['reviewed_by'])): ?><span class="badge ok"><?= e(L('مراجعة مختص','Specialist reviewed')) ?></span><?php endif; ?>
 <?php if ($r['ai_ok']): ?><span class="badge ok"><?= e(L('المساعد','AI')) ?></span><?php endif; ?>
 <span class="badge"><?= e($states[$r['state']]) ?></span><?= icon('chev') ?></a>
 <?php endforeach; ?>

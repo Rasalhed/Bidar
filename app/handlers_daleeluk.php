@@ -39,7 +39,7 @@ function h_crop(string $slug): void
     if (!isset(page_crops()[$slug])) { not_found(); return; }
     $u = current_user(); $wil = (string)($u['wilayat'] ?? '');
     $secs = [];
-    $sources = array_column(all("SELECT * FROM knowledge_items WHERE entry_type='crop' AND crop=?",[$slug]),null,'ref');
+    $sources = array_column(all(knowledge_meta_sql().' AND k.crop=?',['crop',$slug]),null,'ref');
     foreach (all('SELECT s.*, u.name AS rname FROM crop_sections s LEFT JOIN users u ON u.id = s.reviewed_by WHERE s.crop = ?', [$slug]) as $r) {
         $meta = $sources[$slug.'-'.$r['section']] ?? [];
         if (knowledge_visible($meta)) $secs[$r['section']] = $r + ['meta'=>$meta];
@@ -65,10 +65,13 @@ function h_library(): void
     if (isset(crops()[$crop])) { $where[] = "(crop = ? OR crop = '')"; $args[] = $crop; }
     if (isset(['pest' => 1, 'disease' => 1, 'disorder' => 1][$kind])) { $where[] = 'kind = ?'; $args[] = $kind; }
     if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(name_ar LIKE ? ESCAPE '!' OR name_en LIKE ? ESCAPE '!' OR symptoms_ar LIKE ? ESCAPE '!' OR symptoms_en LIKE ? ESCAPE '!')"; array_push($args, $like, $like, $like, $like); }
-    $rows = all('SELECT * FROM library WHERE ' . implode(' AND ', $where) . ' ORDER BY name_en LIMIT 100', $args);
+    $total = (int)val('SELECT COUNT(*) FROM library WHERE '.implode(' AND ', $where),$args);
+    $per = 24;
+    $p = min(page_no(),max(1,(int)ceil($total/$per)));
+    $rows = all('SELECT * FROM library WHERE '.implode(' AND ',$where).' ORDER BY '.(lang()==='ar'?'name_ar':'name_en').',id LIMIT '.$per.' OFFSET '.(($p-1)*$per),$args);
     $kinds = ['pest' => L('آفات', 'Pests'), 'disease' => L('أمراض', 'Diseases'), 'disorder' => L('اضطرابات', 'Disorders')];
     $link = fn(array $x) => url('/library?' . http_build_query(array_filter(array_merge(['crop' => $crop, 'kind' => $kind, 's' => $s], $x))));
-    page(L('مكتبة الأمراض والآفات', 'Disease & pest library'), view('library', compact('crop', 's', 'kind', 'rows', 'kinds', 'link')));
+    page(L('مكتبة الأمراض والآفات', 'Disease & pest library'), view('library', compact('crop', 's', 'kind', 'rows', 'kinds', 'link','total','p','per')));
 }
 
 function h_library_item(string $slug): void

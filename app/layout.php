@@ -82,7 +82,7 @@ function page(string $title, string $html, array $o = []): void
 <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">
 <link rel="preload" href="<?= e(asset('fonts/almarai-regular.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>?v=<?= $css ?>">
-<?php if ($adminSite || $path==='/admin' || $path==='/protocols'): ?>
+<?php if ($adminSite || $path==='/admin' || $path==='/protocols' || $path==='/research'): ?>
 <link rel="stylesheet" href="<?= e(asset('admin.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/admin.css') ?>">
 <?php endif; ?>
 <?php if ($path === '/garden/layout'): ?>

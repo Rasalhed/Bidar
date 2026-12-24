@@ -241,7 +241,8 @@ function irrigation_write(int $uid): void
     }
     $plants = plants_of($uid);
     $source = farm_saved_layout($uid) ?: farm_rows_from_ids($plants);
-    $ctx = irrigation_context($uid,grid_planner_data($uid),$plants,$source);
+    $plan=grid_planner_data($uid);
+    $ctx = irrigation_context($uid,$plan,$plants,$source);
     garden_require((bool)$ctx['local'],L('ضع نباتاً على الخريطة أولاً.', 'Place a plant on your map first.'));
     garden_require(count($ctx['local'])<=120 && strlen(garden_json($ctx['inputs']))<=100000,
         L('المخطط كبير جداً لهذا التحليل.', 'This network is too large for one analysis.'));
@@ -255,7 +256,31 @@ function irrigation_write(int $uid): void
         .'Equipment marked on the source diagram is unverified. A tank on the left in tankRows is not a connected feed. Never invent pipe paths. '
         .'Use only a listed nonzero feed number as a possible connection, or 0 for a new or unconfirmed supply. With no network design a starter layout, never retain. '
         .'Choose 2 to 5 practical checks by priority. Do not assume unknown measurements or command hardware.';
+    $network=$ctx['inputs'];
+    $equipment=array_merge($network['features'],array_column($network['nodes'],'kind'),array_column($network['drawing']['features'],'kind'));
+    $topics='irrigation flow pressure moisture';
+    if ($network['sourceRows'] || in_array('steps',$equipment,true)) $topics.=' terraces elevation';
+    if (in_array('pump',$equipment,true)) $topics.=' pump';
+    if (array_filter(array_column($network['controls'],'paired'))) $topics.=' automated valve sensor';
+    $mappedCrops=[];
+    $inventory=array_column($plants,'crop','id');
+    foreach ($network['points'] as $point) {
+        if (count($point['plants']??[])>1) $topics.=' shared valve';
+        foreach ($point['plants']??[] as $plant) {
+            if ($plant['irrigation']==='drip') $topics.=' drip emitter';
+            if (in_array($plant['water'],['well','falaj'],true)) $topics.=' '.$plant['water'];
+        }
+    }
+    foreach ($plan['plants'] as $plant) {
+        if ($plant['cell'] && !empty($inventory[$plant['id']])) $mappedCrops[]=$inventory[$plant['id']];
+    }
+    $pool=array_filter(knowledge_records(),static fn($r)=>in_array($r['type'],['research','protocol'],true));
+    $refs=knowledge_select($pool,$topics,$mappedCrops,'irrigation');
+    if ($refs) {
+        $ctx['inputs']['references']=knowledge_facts($refs);
+        $prompt.=knowledge_instructions().' Use relevant observations to prioritise checks. Do not infer unmeasured flow or pressure.';
+    }
     $proposal = Bidar\Garden\ask('irrigate_ai',$prompt,irrigation_schema($ctx),$ctx['inputs'],
         fn($result)=>irrigation_validate($result,$ctx),fn()=>irrigation_fixture($ctx));
-    garden_save_option($uid,'proposal',$proposal + ['signature'=>$ctx['signature'],'created'=>now()]);
+    garden_save_option($uid,'proposal',$proposal + ['signature'=>$ctx['signature'],'created'=>now(),'sources'=>array_map('knowledge_fingerprint',$refs)]);
 }

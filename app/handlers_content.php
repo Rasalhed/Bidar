@@ -134,7 +134,7 @@ function h_sitemap(): void
 {
     header('Content-Type: application/xml; charset=utf-8');
     $b = rtrim((string)cfg('base_url', ''), '/') . base_path();
-    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/experts', $b . '/crops', $b . '/library', $b . '/groups', $b . '/events', $b . '/growers', $b . '/shops', $b . '/garden'];
+    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/experts', $b . '/crops', $b . '/library', $b . '/research', $b . '/groups', $b . '/events', $b . '/growers', $b . '/shops', $b . '/garden'];
     foreach (all('SELECT slug FROM library WHERE published = 1') as $r) $u[] = $b . '/library/' . $r['slug'];
     foreach (page_crops() as $k => $_) $u[] = $b . '/crops/' . $k;
     foreach (all("SELECT id FROM questions WHERE status='visible' AND group_id=0 ORDER BY id DESC LIMIT 2000") as $r) $u[] = $b . '/questions/' . $r['id'];
