@@ -26,7 +26,7 @@ function farm_json_records(string $data): array
         'outlet'=>['position','count'],
         'batch'=>['name','species','season','state'],
         'occupancy'=>['position','batch'],
-        'feature'=>['name','feature_type','area','width_m','length_m'],
+        'feature'=>['name','feature_type','area','row','width_m','length_m'],
     ];
     $links = ['area'=>['site'], 'row'=>['area'], 'position'=>['row'], 'outlet'=>['position'],
         'batch'=>['species'], 'occupancy'=>['batch','position'], 'feature'=>['area']];
@@ -83,6 +83,7 @@ function farm_json_records(string $data): array
     foreach ($records as $i => $r) {
         $kind = $r['kind'];
         $required = $kind === 'plant' ? array_intersect(['position','species'], array_keys($r)) : ($links[$kind] ?? []);
+        if ($kind==='feature' && isset($r['row'])) $required[] = 'row';
         // A flat export may give a common name instead of a species catalogue.
         if ($kind === 'plant' && isset($r['species']) && empty($ids['species']) && !isset($r['species_name'])
             && farm_match_plant(['species_name'=>$r['species']])) {

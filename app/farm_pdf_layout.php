@@ -1,19 +1,22 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/farm_pdf_water.php';
 
 /**
  * Recover a Bidar master drawing separately from its rotated map tables. Only
  * use the exporter's positioned text operators. No measurement from page scale.
  */
-function farm_pdf_layout(string $page, string $title, array $plants): array
+function farm_pdf_layout(string $page, ?string $title, array $plants): array
 {
-    preg_match_all('~^BT 1 0 0 1 (-?[\d.]{1,16}) (-?[\d.]{1,16}) Tm [^()\r\n]{1,80}\(([^()\r\n]{1,255})\) Tj\b~m', $page,$m);
+    preg_match_all('~^[ \t]*BT 1 0 0 1 (-?[\d.]{1,16}) (-?[\d.]{1,16}) Tm [^()\r\n]{1,80}\(([^()\r\n]{1,255})\) Tj\b~m', $page,$m);
     $t = array_map(static fn($s)=>trim(preg_replace('/\s+/', ' ', $s)), $m[3]);
     if (!preg_match('~^(.{1,120}) / Physical layout$~D',$t[1]??'',$name)
-        || !preg_match('/^(\d+) perennials .+? (\d+) planting positions$/D',$t[2]??'',$counts)) return $plants;
+        || !preg_match('/^(\d+) perennials? .+? (\d+) planting positions?$/D',$t[2]??'',$counts)) return $plants;
     farm_pdf_check(count($t)<=1024 && mb_check_encoding($page,'UTF-8'));
     $site = trim($name[1]);
-    farm_pdf_check(strcasecmp($site,$title)===0 && count($plants)===(int)$counts[1]);
+    $standalone = $title===null;
+    farm_pdf_check((int)$counts[1]>=1 && (int)$counts[1]<=96
+        && ($standalone || (strcasecmp($site,$title)===0 && count($plants)===(int)$counts[1])));
     $labels = implode("\n",$t);
     if (!preg_match('/^NORTH \//m',$labels) || !preg_match('/^SOUTH \//m',$labels)
         || !str_contains($labels,'WEST WALL') || !str_contains($labels,'EAST WALL')) return $plants;
@@ -25,16 +28,22 @@ function farm_pdf_layout(string $page, string $title, array $plants): array
     ];
     $rows = $positions = $assigned = $batches = $levels = [];
     $lookup = array_column($plants,null,'ref');
-    $tank = $divider = null;
+    $equipment = [];
+    $divider = null;
     foreach ($t as $i=>$s) {
         $x = (float)$m[1][$i];
         $y = (float)$m[2][$i];
-        if ($s === 'Water tank') $tank = [$x,$y];
+        if ($kind = farm_pdf_water_kind($s)) {
+            $equipment[] = [$x,$y,$kind,$s];
+            continue;
+        }
         if (str_contains($s,'SEPARATING WALL')) $divider = $y;
         if (preg_match('/^[A-Z]+\d+$/D',$s)) {
             farm_pdf_check(!isset($rows[$s]));
             $rows[$s] = $y;
-            if (preg_match('/^(-?\d+(?:\.\d+)?) m$/D',$t[$i+1]??'',$level)) $levels[$s] = (float)$level[1];
+            if (preg_match('/^(?:level )?([+\-−]?\s*\d+(?:\.\d+)?)\s*(cm|m)$/iuD',$t[$i+1]??'',$level)) {
+                $levels[$s] = (float)str_replace(['−',' '],['-',''],$level[1]) / (strtolower($level[2])==='cm'?100:1);
+            }
         }
         if (!preg_match('/^([A-Z]+\d+)-[A-Z]+\d+$/D',$s,$parts)) continue;
         $row = $parts[1];
@@ -58,7 +67,8 @@ function farm_pdf_layout(string $page, string $title, array $plants): array
             }
             $records[] = ['kind'=>'occupancy','ref'=>'USE-'.$s,'batch'=>$batches[$key],'position'=>$s];
         } else {
-            $shared = isset($lookup[$s.'-A']) || isset($lookup[$s.'-B']);
+            $shared = $standalone ? str_starts_with($label,'A ') && str_starts_with($t[$i+2]??'','B ')
+                : isset($lookup[$s.'-A']) || isset($lookup[$s.'-B']);
             if ($shared) $p['state'] = 'shared';
             foreach ($shared?['A','B']:[''] as $offset=>$slot) {
                 $id = $slot ? $s.'-'.$slot : $s;
@@ -70,6 +80,15 @@ function farm_pdf_layout(string $page, string $title, array $plants): array
                     else $p['state'] = 'vacant';
                     continue;
                 }
+                // When only the drawing was exported, derive one record per occupied slot.
+                // Let the same row-to-cell mapping as the JSON importer place it on the editable grid.
+                if ($standalone) {
+                    farm_pdf_check(str_starts_with($line,$prefix)
+                        && preg_match('~^([^\\\\]{1,120}) ([0-9]{1,4})y$~uD',substr($line,strlen($prefix)),$detail)===1);
+                    $age = (int)$detail[2];
+                    $plants[] = $lookup[$id] = ['kind'=>'plant','ref'=>$id,'name_en'=>$detail[1],
+                        'qty'=>1,'age'=>$age.($age===1?' year':' years')];
+                }
                 $plant = $lookup[$id]??null;
                 farm_pdf_check($plant && !isset($assigned[$id])
                     && $line === $prefix.$plant['name_en'].' '.(int)$plant['age'].'y');
@@ -78,11 +97,14 @@ function farm_pdf_layout(string $page, string $title, array $plants): array
         }
         $positions[$row][$s] = [$x,$p];
     }
-    farm_pdf_check(count($assigned)===count($plants)
+    farm_pdf_check(count($assigned)===count($plants) && count($plants)===(int)$counts[1]
         && count(array_unique(array_column($assigned,'position')))===(int)$counts[2]
         && !array_diff_key($positions,$rows));
     // Source is south-up. Save north first to match the inventory's row order.
     asort($rows,SORT_NUMERIC);
+    $stepNote = farm_pdf_terraces($labels,$rows,$levels);
+    if ($stepNote!==null) $records[1]['level_m'] = 0;
+    $outlets = farm_pdf_outlet_counts($labels);
     $features = [];
     $previous = null;
     foreach ($rows as $row=>$y) {
@@ -99,28 +121,38 @@ function farm_pdf_layout(string $page, string $title, array $plants): array
             $west = count(array_filter($places,static fn($p)=>$p[0]<$path));
             $notes[] = $west ? 'Path after position '.$west.'.' : 'Path before position 1.';
         }
-        if ($tank && abs($tank[1]-$y)<12 && $tank[0]<$places[0][0]) {
-            $notes[] = 'Tank west of position 1.';
-            $features[] = ['ref'=>'TANK','name'=>'Water tank','feature_type'=>'tank','notes'=>'West of '.$row.'.','area'=>$area];
-            $tank = null;
+        foreach ($equipment as $k=>[$ex,$ey,$kind,$name]) {
+            if (abs($ey-$y)>=12) continue;
+            $west = $ex<$places[0][0];
+            $where = $west ? 'West of ' : ($ex>$places[count($places)-1][0] ? 'East of ' : 'Along ');
+            if ($kind==='tank' && $west) $notes[] = 'Tank west of position 1.';
+            $features[] = ['ref'=>$kind==='tank' && $k===0 ? 'TANK':'WATER-'.($k+1),'name'=>$name,'feature_type'=>$kind,
+                'notes'=>$where.$row.'.','row'=>$row,'area'=>$area];
+            unset($equipment[$k]);
         }
         if ($divider !== null && $previous && $rows[$previous]<$divider && $divider<$y) {
             $features[] = ['ref'=>'DIVIDER','name'=>'Separating wall','feature_type'=>'wall','notes'=>'Between '.$previous.' and '.$row.'.'];
         }
         $previous = $row;
         $records[] = ['kind'=>'row','ref'=>$row,'name'=>$row,'area'=>$area,'orientation'=>'West to east','notes'=>implode(' ',$notes)];
-        $outlets = preg_match('/^L(\d+)$/D',$row,$n) && str_contains($labels,'Line '.$n[1].' has one outlet per position.');
         foreach ($places as [, $position]) {
             $records[] = $position;
-            if ($outlets) $records[] = ['kind'=>'outlet','ref'=>'OUT-'.$position['ref'],'position'=>$position['ref'],'count'=>1];
+            $count = $outlets[$position['ref']] ?? $outlets[$row] ?? 0;
+            if ($count) $records[] = ['kind'=>'outlet','ref'=>'OUT-'.$position['ref'],'position'=>$position['ref'],'count'=>$count];
         }
     }
     foreach ($plants as $plant) $records[] = $plant + $assigned[$plant['ref']];
+    foreach ($equipment as $k=>[,,$kind,$name]) {
+        $features[] = ['ref'=>'WATER-'.($k+1),'name'=>$name,'feature_type'=>$kind];
+    }
     if ($path !== null) $features[] = ['ref'=>'PATH','name'=>'Path','feature_type'=>'path'];
     foreach (['NORTH / HOUSE'=>['HOUSE','House','building','North side.'],'SOUTH FENCE'=>['FENCE','South fence','fence','South side.'],
               'WEST WALL'=>['WEST','West wall','wall','West side.'],'EAST WALL'=>['EAST','East wall','wall','East side.'],
-              'DOOR'=>['DOOR','Door','door',''],'flight of steps'=>['STEPS','Terrace steps','steps','']] as $label=>[$ref,$name,$type,$notes]) {
+              'DOOR'=>['DOOR','Door','door','']] as $label=>[$ref,$name,$type,$notes]) {
         if (str_contains($labels,$label)) $features[] = ['ref'=>$ref,'name'=>$name,'feature_type'=>$type,'notes'=>$notes];
+    }
+    if ($stepNote!==null || preg_match('/\b(?:steps|stairs|staircase)\b/i',$labels)) {
+        $features[] = ['ref'=>'STEPS','name'=>'Terrace steps','feature_type'=>'steps','notes'=>$stepNote??''];
     }
     foreach ($t as $i=>$s) {
         if (!preg_match('/^FUTURE .{1,80} BED$/D',$s)) continue;

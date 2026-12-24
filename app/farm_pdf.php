@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/farm_pdf_layout.php';
+require_once __DIR__.'/farm_pdf_drawing.php';
 
 /**
  * Read text tables and positioned labels in Bidar plant-map exports. Never execute PDF
@@ -103,7 +104,7 @@ function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?arra
             $page = farm_pdf_decode(substr($data, $start, $length));
             $expanded += strlen($page);
             farm_pdf_check($expanded <= 2097152);
-            if ($physical && str_contains($page,'Physical layout') && str_contains($page,'planting positions')) {
+            if ($physical && str_contains($page,'Physical layout') && str_contains($page,'planting position')) {
                 farm_pdf_check($layout === null);
                 $layout = $page;
                 continue;
@@ -117,7 +118,12 @@ function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?arra
         }
         if ($bundle) farm_pdf_check(count($parts) > $before);
     }
-    if (!$bundle && !$parts) return [];
+    if (!$bundle && !$parts) {
+        if (!$physical || count($files)!==1) return [];
+        $page = $layout ?? farm_pdf_drawing($files[0]);
+        if (!str_contains($page,'Physical layout') || !str_contains($page,'planting position')) return [];
+        return farm_pdf_layout($page,null,[]);
+    }
     farm_pdf_check(count($parts) === $total || (!$bundle && $streams === 1));
     ksort($parts);
     $coverage = ['title'=>$title,'total'=>$total,'parts'=>array_keys($parts)];
@@ -130,6 +136,7 @@ function farm_pdf_read(array $files, bool $bundle, bool $physical = false, ?arra
 // The master file can include a physical arrangement in addition to editable cells.
 function farm_pdf_records(string $data, ?array &$coverage = null): array
 {
+    $coverage = null;
     return farm_pdf_read([$data], false, true, $coverage);
 }
 

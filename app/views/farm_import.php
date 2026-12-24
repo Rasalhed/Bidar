@@ -29,7 +29,7 @@ if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></
 <?php endif; ?>
 <p class="muted small"><?= e(L('المجموعات المقترحة مبنية على أنواع النباتات. لا يتغيّر ربط الصمامات.', 'Suggested groups use plant types. Existing valve assignments stay unchanged.')) ?></p>
 <?php if ($review['kept']): ?><p><?= e(L('نُبقي المواقع المعدلة كما هي','Keeping your edited positions')) ?> · <bdi><?= e(implode(' · ',$review['kept'])) ?></bdi></p><?php endif; ?>
-<?php if ($review['replaceLayout']): ?><p><?= e(L('سيحل الملف الأكثر تفصيلاً محل رسم المصدر لنفس المواقع.', 'The richer inventory will replace the source diagram for these same planting positions.')) ?></p><?php endif; ?>
+<?php if ($review['replaceLayout']): ?><p><?= e(L('سيُحدّث الملف الأكثر تفصيلاً المخطط لنفس مواقع الزراعة.', 'The more detailed file will update the diagram for the same planting positions.')) ?></p><?php endif; ?>
 <?php if ($review['createProfile']): ?><p class="muted"><?= e(L('سننشئ ملف الحديقة من بيانات الموقع في الملف.', 'Your garden profile will use the site details in the file.')) ?></p>
 <?php elseif ($review['site']): ?><p class="muted"><?= e(L('سيبقى ملف حديقتك الحالي كما هو.', 'Your existing garden profile will stay as it is.')) ?></p>
 <?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('هذه شبكة النباتات فقط. تأكد من إدراج كل الأجزاء أو اختر ملف PDF الرئيسي أو JSON للصفوف والمعالم.', 'This is the plant grid only. Check that all sections are present, or choose the master PDF or JSON for physical rows and features.')) ?></p><?php endif; ?>

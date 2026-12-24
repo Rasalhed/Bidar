@@ -196,5 +196,6 @@ require __DIR__.'/grid_plants.php';
 require __DIR__.'/water_plan.php';
 require __DIR__.'/farm_classify.php';
 require __DIR__.'/pdf_layout.php';
+require __DIR__.'/standalone_layout.php';
 require __DIR__.'/irrigation_advice.php';
 require __DIR__.'/garden_delete.php';

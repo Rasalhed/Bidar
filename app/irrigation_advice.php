@@ -15,14 +15,18 @@ function irrigation_context(int $uid, array $plan, array $plants, array $records
         if ($r['kind']==='occupancy') $beds[$r['batch']][] = $r['position'];
     }
     $chart = physical_diagram($index,$byRow);
-    $locations = $tankRows = [];
+    $locations = $tankRows = $sourceRows = [];
     foreach (array_values($chart['rows']) as $i=>$row) {
         $ref = $row['ref'];
         $split = $chart['splits'][$ref] ?? null;
         if (isset($chart['tanks'][$ref])) $tankRows[] = $i+1;
+        $level = $index['area'][$row['area']??'']['level_m'] ?? null;
+        $equipment = array_column($chart['waterByRow'][$ref]??[],'feature_type');
+        if (isset($chart['tanks'][$ref])) $equipment[] = 'tank';
+        $sourceRows[] = ['row'=>$i+1,'level_m'=>$level,'equipment'=>$equipment];
         foreach ($byRow[$ref] as $j=>$pos) {
             $locations[$pos['ref']] = ['row'=>$i+1,'slot'=>$j+1,
-                'level_m'=>$index['area'][$row['area']??'']['level_m'] ?? null,
+                'level_m'=>$level,
                 'path_side'=>$split===null ? null : ($j<$split ? 'left':'right'),
                 'outlets'=>$outlets[$pos['ref']] ?? null];
         }
@@ -75,11 +79,16 @@ function irrigation_context(int $uid, array $plan, array $plants, array $records
         $local[$id] = ['cells'=>[],'names'=>[garden_label($species,'name') ?: $batch['name']],'refs'=>$positions];
         $keys[] = [$batchRef,$positions];
     }
-    $features = array_values(array_intersect(array_column($index['feature']??[],'feature_type'),
-        ['tank','water','path','bed','wall','fence','steps','building','door','gate']));
+    $features = [];
+    foreach ($index['feature']??[] as $feature) {
+        $kind = $feature['feature_type']??'';
+        if ($kind==='water' && preg_match('/\b(tank|cistern)\b|خزان/i',$feature['name'])) $kind = 'tank';
+        if (in_array($kind,[...FARM_WATER_FEATURES,'path','bed','wall','fence','steps','building','door','gate'],true)) $features[] = $kind;
+    }
     $landmarks = [];
     foreach (garden_landmarks($uid) as $m) $landmarks[] = ['kind'=>$m['kind'],'cell'=>chat_cell((int)$m['x'],(int)$m['y'])];
-    $inputs = compact('points','nodes','pipes','controls','features','tankRows','landmarks') + ['grid_north'=>$plan['north']?:null];
+    $inputs = compact('points','nodes','pipes','controls','features','tankRows','landmarks','sourceRows')
+        + ['grid_north'=>$plan['north']?:null,'reported_outlets'=>array_sum($outlets)];
     $signature = hash('sha256',garden_json([$inputs,$keys,$plan['water']['version']]));
     $missing = array_diff_key($index['plant']??[],$mapped);
     $unplaced = count($plan['plants'])-count($mapped);
@@ -195,7 +204,8 @@ function irrigation_write(int $uid): void
         .'Assign every point key to a 1-based circuit number. Use each circuit. A point is a single planting position including all co-planted species, or one seasonal batch spanning its listed positions. '
         .'Keep seasonal beds independently isolatable. Do not irrigate future beds or unoccupied spaces. Consider actual species, age, quantity, recorded needs, shared outlets and slope. Suggested groups are provisional. '
         .'Keep compatible neighbours together and minimise crossings. Prefer usable existing branches and valves. Compare pressure, flow, automation and pipe routes where supplied. Units L/h, bar, kW, diameter mm, length m. '
-        .'Physical row/slot locations take precedence for proximity over the schematic grid. Tank rows indicate the left side of physical rows, not a confirmed connected feed. '
+        .'Use physical row and slot locations for proximity. Review relative level changes in sourceRows when dividing circuits. '
+        .'Equipment marked on the source diagram is unverified. A tank on the left in tankRows is not a connected feed. Never invent pipe paths. '
         .'Use only a listed nonzero feed number as a possible connection, or 0 for a new or unconfirmed supply. With no network design a starter layout, never retain. '
         .'Choose 2 to 5 practical checks by priority. Do not assume unknown measurements or command hardware.';
     $proposal = Bidar\Garden\ask('irrigate_ai',$prompt,irrigation_schema($ctx),$ctx['inputs'],

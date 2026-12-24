@@ -21,12 +21,43 @@ function farm_same_layout(array $saved, array $records): bool
     return farm_source_upgrade($records,$saved);
 }
 
+// Older copies of the same drawing lack the main datum, tank row and flight notes.
+// Preserve row and position order. A table and a drawing can list plants in different orders.
+function farm_drawing_upgrade(array $before, array $after): bool
+{
+    if (count($before)!==count($after)) return false;
+    $index = $order = $nextOrder = [];
+    foreach ($after as $r) {
+        $index[$r['kind']][$r['ref']] = $r;
+        if (in_array($r['kind'],['row','position'],true)) $nextOrder[] = [$r['kind'],$r['ref']];
+    }
+    $filled = false;
+    foreach ($before as $r) {
+        $kind = $r['kind'];
+        $next = $index[$kind][$r['ref']] ?? null;
+        if (!$next) return false;
+        if (in_array($kind,['row','position'],true)) $order[] = [$kind,$r['ref']];
+        $fields = match ($kind) {
+            'area'=>['level_m'], 'feature'=>['row','notes'], default=>[],
+        };
+        foreach ($fields as $key) {
+            if (($r[$key]??'')==='' && ($next[$key]??'')!=='') {
+                $r[$key] = $next[$key];
+                $filled = true;
+            }
+        }
+        if ($r != $next) return false;
+    }
+    return $filled && $order===$nextOrder;
+}
+
 function farm_source_upgrade(array $before, array $after): bool
 {
     // An illustrated master can be complemented by the linked species catalogue from the same inventory.
     $old = array_count_values(array_column($before,'kind'));
     $new = array_count_values(array_column($after,'kind'));
-    if (empty($old['position']) || ($new['species'] ?? 0) <= ($old['species'] ?? 0)) return false;
+    if (empty($old['position'])) return false;
+    if (($new['species'] ?? 0) <= ($old['species'] ?? 0)) return farm_drawing_upgrade($before,$after);
     foreach ($before as $r) if ($r['kind']==='plant' && isset($r['species'])) return false;
     foreach (['position','row','outlet','occupancy','batch','feature'] as $kind) {
         if (($old[$kind] ?? 0) > ($new[$kind] ?? 0)) return false;

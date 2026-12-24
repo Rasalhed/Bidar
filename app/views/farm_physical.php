@@ -30,6 +30,17 @@ $visibility = $preview ? sprintf(L('%d سجلات نباتية','%d plant record
 $rows = array_values($chart['rows']);
 $features = $chart['features'];
 $compass = $chart['compass'];
+// Heights follow the recorded walk through the rows, independent of the screen rotation.
+$levels = $changes = [];
+$lastLevel = null;
+foreach ($index['row'] ?? [] as $line) {
+    $level = $index['area'][$line['area'] ?? '']['level_m'] ?? null;
+    if ($level === null) { $lastLevel = null; continue; }
+    $row = $line['ref'];
+    $levels[$row] = $level;
+    if ($lastLevel !== null && $level != $lastLevel) $changes[$row] = round($level - $lastLevel,6);
+    $lastLevel = $level;
+}
 ?>
 <div class="farm-physical">
 <div class="farm-heading">
@@ -46,6 +57,7 @@ $compass = $chart['compass'];
 <?php if ($missing): ?>
 <p class="farm-missing"><?= e(L('رموز غير موجودة في سجل النباتات','IDs missing from inventory')) ?> · <bdi><?= e(implode(', ',array_keys($missing))) ?></bdi></p>
 <?php endif; ?>
+<?= view('farm_water_summary',compact('index','chart','byRow','water','metre','levels','changes')) ?>
 <?php if ($byRow): ?>
 <p class="muted small"><?= e(L('رسم تقريبي. تظهر النباتات التي تتشارك موقعاً معاً. مرّر أفقياً لرؤية جميع المواقع.',
     'Schematic layout. Plants sharing a hole appear together. Scroll sideways to see the entire plan.')) ?></p>
@@ -56,7 +68,6 @@ $compass = $chart['compass'];
 <?php endif; ?>
 <?php foreach ($rows as $i=>$line):
     $row = $line['ref'];
-    $area = $index['area'][$line['area'] ?? ''] ?? [];
     $positions = $byRow[$row];
     $split = $chart['splits'][$row] ?? null;
     $sides = $split === null ? [$positions] : [array_slice($positions,0,$split),array_slice($positions,$split)];
@@ -72,11 +83,12 @@ $compass = $chart['compass'];
 <div class="farm-row" role="group" aria-label="<?= e($nameOf($line)) ?>">
 <div class="farm-line" title="<?= e($nameOf($line)) ?>">
 <bdi><?= e($row) ?></bdi>
-<?php if (isset($area['level_m'])): ?><small><?= e($area['level_m'].' '.$metre) ?></small><?php endif; ?>
+<?php if (isset($levels[$row])): ?><small dir="ltr"><?= e($levels[$row].' '.$metre) ?></small><?php endif; ?>
 </div>
 <?php foreach ($sides as $side=>$group):
-if ($side): $steps = isset($features['steps']) && ($area['level_m'] ?? 0)<0; ?>
-<div class="farm-path<?= $steps?' steps':'' ?>"><bdi><?= e($steps?L('درج','Steps'):L('ممر','Path')) ?></bdi></div>
+if ($side): $steps = isset($features['steps']) && !empty($changes[$row]); ?>
+<div class="farm-path<?= $steps?' steps':'' ?>"><bdi><?= e($steps?L('درج','Steps'):L('ممر','Path')) ?></bdi>
+<?php if ($steps): ?><bdi dir="ltr"><?= $changes[$row]>0?'↑':'↓' ?> <?= e(abs($changes[$row])) ?></bdi><?php endif; ?></div>
 <?php endif; ?>
 <div class="farm-band<?= $split !== null && !$side ? ' west' : '' ?>">
 <?php if (!$side && $bed):
@@ -88,7 +100,7 @@ if ($side): $steps = isset($features['steps']) && ($area['level_m'] ?? 0)<0; ?>
 <?php if (isset($bed['length_m'],$bed['width_m'])): ?><small><?= e($bed['length_m'].' × '.$bed['width_m'].' '.$metre) ?></small><?php endif; ?>
 <?php endif; ?>
 </div>
-<?php elseif (!$side && $split !== null && $chart['tanks']): ?>
+<?php elseif (!$side && ($tank || ($split !== null && $chart['tanks']))): ?>
 <div class="farm-margin"><?php if ($tank): ?><div class="farm-tank"><?= icon('drop') ?><bdi><?= e($tank['name']) ?></bdi></div><?php endif; ?></div>
 <?php endif; ?>
 <?php foreach ($group as $position): $ref = $position['ref'];

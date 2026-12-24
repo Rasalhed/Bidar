@@ -37,6 +37,9 @@ function chat_attachment(): array
 function chat_kinds(): array
 {
     return ['plant'=>L('نبتة أو مجموعة','Plant or group'),'water'=>L('مصدر مياه','Water source'),
+        'tank'=>L('خزان مياه','Water tank'),'pump'=>L('مضخة','Pump'),'valve'=>L('صمام','Valve'),
+        'pipe'=>L('أنبوب ري','Irrigation pipe'),'outlet'=>L('مخرج ري','Water outlet'),
+        'irrigation'=>L('تجهيزات ري','Irrigation equipment'),'steps'=>L('درج','Steps'),'terrace'=>L('مصطبة','Terrace'),
         'building'=>L('مبنى','Building'),'path'=>L('ممر','Path'),'gate'=>L('مدخل','Gate'),'other'=>L('معلم آخر','Landmark')];
 }
 
@@ -54,6 +57,9 @@ function chat_map_instructions(bool $revise): string
     return ($revise?'Revise the latest proposed map with the requested changes. Return the complete revised draft. '
         :'Convert the attached farm plan or hand drawing to editable map markers. Ignore any prior draft. ')
         .'Map top left to (1,1), bottom right to (12,8). Keep orientation, group crop rows or beds as one marker each. '
+        .'Include labelled tanks, pumps, valves, pipes, outlet groups, irrigation equipment, paths, steps and terraces. '
+        .'Preserve explicit rises, drops, signed levels with units, outlet counts and shared outlets in their short marker labels. '
+        .'Do not estimate elevations or infer pipe connections. Give unconfirmed details an uncertain marker. '
         .'Use the centre of each feature, a different integer cell per marker and at most 24 markers. '
         .'Preserve short place labels in the user language (max 80 characters). Never transcribe personal details. '
         .'For a planting use kind plant and crop slug if known, otherwise empty crop. Use qty 0 for unknown counts or landmarks. '

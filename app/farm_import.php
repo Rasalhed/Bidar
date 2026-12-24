@@ -64,25 +64,25 @@ function farm_files(array $files, bool $allowSketch = false, ?array &$missingPar
         } elseif ($header === '%PDF-') {
             $rows = farm_pdf_records((string)file_get_contents($tmp),$coverage);
             if (!$rows && $allowSketch && count($names) === 1) return [];
-            if ($rows) {
+            if ($rows && $coverage!==null) {
                 $book ??= $coverage;
                 farm_pdf_check($coverage['title']===$book['title'] && $coverage['total']===$book['total']);
                 array_push($pages,...$coverage['parts']);
             }
             if (array_diff(array_column($rows,'kind'), ['plant'])) {
                 $layout = farm_json_records(garden_json($rows));
-                garden_require(!$physical || $layout === $physical, L('اختر مخططاً ميدانياً واحداً.', 'Choose one physical master plan.'));
+                garden_require(!$physical || farm_same_layout($physical,$layout), L('اختر مخططاً ميدانياً واحداً.', 'Choose one physical master plan.'));
                 $physical = $layout;
                 $rows = array_values(array_filter($layout, fn($r) => $r['kind'] === 'plant'));
             }
         } else {
             garden_require(false, $error);
         }
-        garden_require(!empty($rows), L('لم نجد جدول خانات بيدار. للرسومات استخدم مساعد بيدار.',
-            'No Bidar cell table found. Use Bidar Assistant for a sketch or another PDF.'));
+        garden_require(!empty($rows), L('تعذّرت قراءة مخطط الزراعة في هذا الملف. جرّب رفع الرسم عبر مساعد بيدار أو اختر ملف الجرد JSON.',
+            'We couldn’t read a planting layout in this file. Try the drawing in Bidar Assistant or choose a JSON inventory.'));
         array_push($sections, ...$rows);
     }
-    if ($book && !$inventory && !$hasBundle) {
+    if ($book && !$inventory && !$physical && !$hasBundle) {
         $missingParts = array_values(array_diff(range(1,$book['total']),$pages));
     }
     // A full inventory carries translations and site details that a printed table may lack.

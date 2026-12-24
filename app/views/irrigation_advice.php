@@ -2,7 +2,7 @@
 $network = $ctx['inputs'];
 $current = $proposal && $proposal['signature']===$ctx['signature'];
 $opts = irrigation_options();
-$existing = $network['nodes'] || $network['pipes'] || $network['controls'];
+$existing = $network['nodes'] || $network['pipes'] || $network['controls'] || $network['reported_outlets'];
 $mapped = count($plan['plants']) - $ctx['unplaced'];
 $seasonal = count(array_filter($network['points'],fn($v)=>isset($v['seasonal'])));
 $shared = count(array_filter($network['points'],fn($v)=>count($v['plants']??[])>1));
@@ -21,7 +21,10 @@ $hasTank = in_array('tank',$network['features'],true);
 <?php if ($shared): ?><span><?= e(sprintf(L('%d مواقع مشتركة','%d shared positions'),$shared)) ?></span><?php endif; ?>
 <?php if ($seasonal): ?><span><?= e(sprintf(L('%d محاصيل موسمية','%d seasonal crops'),$seasonal)) ?></span><?php endif; ?>
 <?php if ($hasTank): ?><span><?= icon('drop') ?> <?= e(L('خزان في الرسم الميداني','Tank on source plan')) ?></span><?php endif; ?>
-<span><?= e(sprintf(L('%d معدّات · %d أنابيب','%d devices · %d pipe runs'),count($network['nodes']),count($network['pipes']))) ?></span>
+<?php if ($network['reported_outlets']): ?><span><?= e(sprintf(L('%d مخارج موثقة','%d reported outlets'),$network['reported_outlets'])) ?></span><?php endif; ?>
+<?php if ($network['nodes'] || $network['pipes']): ?>
+<span><?= e(sprintf(L('على الشبكة · %d معدّات · %d أنابيب','On grid · %d devices · %d pipe runs'),count($network['nodes']),count($network['pipes']))) ?></span>
+<?php endif; ?>
 </div>
 <?php if ($ctx['unplaced']): ?><p><?= e(sprintf(L('%d سجلات خارج الخريطة. ضعها على الشبكة لتضمينها.', '%d inventory records are off the map. Place them on the grid to include them.'),$ctx['unplaced'])) ?></p><?php endif; ?>
 <?php if ($ctx['missing']): ?><p class="notice"><?= e(L('هذه الرموز من الملف غير موجودة على الشبكة ولن تدخل في المقترح.', 'These source IDs are absent from the grid and will be excluded.')) ?>

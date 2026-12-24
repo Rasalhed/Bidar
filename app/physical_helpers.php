@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+const FARM_WATER_FEATURES = ['tank','water','source','pump','pipe','valve','irrigation','dripper','sprinkler','filter','sensor','controller'];
+
 // Layout annotations are hints only. Keep source identifiers and the editable grid untouched.
 function physical_path_split(array $line, array $positions): ?int
 {
@@ -88,10 +90,16 @@ function physical_diagram(array $index, array $byRow, string $north = ''): array
     $rows = array_intersect_key($index['row'] ?? [], $byRow);
     $orientation = physical_orientation($site, $index['row'] ?? []);
     if ($orientation['reverse']) $rows = array_reverse($rows, true);
-    $features = $edges = $splits = $tanks = $beds = $divisions = [];
+    $features = $edges = $splits = $tanks = $beds = $divisions = $waterByRow = [];
     foreach ($index['feature'] ?? [] as $feature) {
         $kind = $feature['feature_type'] ?? '';
         $features[$kind][] = $feature;
+        $line = $feature['row'] ?? '';
+        if (isset($rows[$line]) && in_array($kind,FARM_WATER_FEATURES,true)) {
+            if ($kind==='tank' && !isset($tanks[$line]) && preg_match('/^west of /i',$feature['notes']??'')) {
+                $tanks[$line] = $feature;
+            } else $waterByRow[$line][] = $feature;
+        }
         if (in_array($kind, ['wall','fence','building','gate'],true) && (preg_match('/^(north|south|east|west)\b/i',$feature['name'],$side)
             || preg_match('/^(north|south|east|west) (?:side|of)\b/i',$feature['notes'] ?? '',$side))) {
             $edges[strtolower($side[1])][] = $feature['name'];
@@ -102,10 +110,10 @@ function physical_diagram(array $index, array $byRow, string $north = ''): array
     }
     $tank = $features['tank'][0] ?? $features['water'][0] ?? null;
     foreach ($rows as $ref=>$line) {
+        if ($tank && !isset($tank['row']) && preg_match('/\btank west of\b/i',$line['notes']??'')) $tanks[$ref] = $tank;
         $split = physical_path_split($line, $byRow[$ref]);
         if ($split === null) continue;
         $splits[$ref] = $split;
-        if ($tank && preg_match('/\btank west of\b/i',$line['notes'])) $tanks[$ref] = $tank;
         if (!$split) foreach ($features['bed'] ?? [] as $bed) {
             $where = ($bed['notes'] ?? '').' '.($index['area'][$bed['area'] ?? '']['notes'] ?? '');
             if (stripos($where,'west of') !== false && preg_match('/(?<![\w-])'.preg_quote((string)$ref,'/').'(?![\w-])/i',$where)) {
@@ -116,5 +124,5 @@ function physical_diagram(array $index, array $byRow, string $north = ''): array
     }
     $compass = physical_compass($north, $orientation, $edges);
     $direction = $compass['badge'] ?? $orientation['direction'];
-    return compact('rows','direction','compass','features','splits','tanks','beds','divisions');
+    return compact('rows','direction','compass','features','splits','tanks','beds','divisions','waterByRow');
 }

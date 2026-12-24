@@ -3,6 +3,16 @@
 .farm-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s1)}
 .farm-audit{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:baseline;margin-block:8px;font-size:var(--t-sm);color:var(--muted)}
 .farm-audit strong{color:var(--action-deep)}
+.farm-overview{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+.farm-overview section{padding:10px 12px;border-radius:var(--r-s);min-width:0;break-inside:avoid}
+.farm-supply{flex:1 1 265px;background:#e8f3f8;color:#184f68}
+.farm-terrain{flex:1.5 1 410px;background:#f4f0e4;color:#574023}
+.farm-overview h3{display:flex;align-items:center;gap:5px;font-size:var(--t-sm);margin-bottom:7px}
+.farm-overview .i{height:17px;width:17px}
+.farm-reading{display:flex;flex-wrap:wrap;gap:5px;font-size:var(--t-xs);line-height:1.5}
+.farm-reading>span{max-width:100%;padding:5px 8px;background:var(--surface);border-radius:6px}
+.farm-terrain .farm-reading>span{flex:1 1 auto}
+.farm-reading small{display:block;font-size:12px;color:var(--warn);font-weight:700}
 .farm-scroll{overflow:auto;isolation:isolate;margin-block:var(--s3);border:1px solid var(--line);border-radius:var(--r-s);background:#faf9f4;scroll-padding-inline-start:62px}
 .farm-diagram{min-width:1010px;font-size:var(--t-xs);text-align:center;line-height:1.4}
 .farm-end{padding:7px 12px;background:var(--action-deep);color:white;font-weight:700}
