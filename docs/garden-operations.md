@@ -1,6 +1,6 @@
 # Manage My Garden | إدارة حديقتي
 
-Development build for a controlled pilot. The [V1 strategy](manage-my-garden.md) explains the product goals. All garden tools are under **Manage My Garden**. The public introduction links to sign-in. Owner records stay private. Development tests use synthetic records.
+Development build for a controlled pilot. The [V1 strategy](manage-my-garden.md) explains the product goals. All garden tools are under **Manage My Garden**. The public homepage and menu link to /garden. All garden pages and printable sheets require an active Bidar account session. After login Bidar returns the member to the requested page. The HTTPS device endpoint uses a separate per-zone credential issued by a signed-in owner. Owner records stay private. Development tests use synthetic records.
 
 ## Owner walkthrough
 

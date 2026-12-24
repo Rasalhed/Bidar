@@ -59,7 +59,7 @@ function menu_def(): array
             ['محلات موثقة', 'Verified shops', '/shops'],
             ['أضف إعلانك', 'Post a listing', '/sell'],
         ]],
-        ['garden', 'إدارة حديقتي', 'Manage My Garden', [
+        ['garden', 'إدارة حديقتي', 'Manage My Garden', $u ? [
             ['حديقتي', 'My garden', '/garden'],
             ['بيانات الحديقة', 'Garden profile', '/garden/profile'],
             ['سجل النباتات', 'Plant inventory', '/garden/plants'],
@@ -67,6 +67,8 @@ function menu_def(): array
             ['التقليم', 'Pruning', '/garden/pruning'],
             ['التغذية والوقاية من الآفات', 'Minerals, fertiliser & pest control', '/garden/nutrition'],
             ['جدول المهام', 'Task calendar', '/garden/tasks'],
+        ] : [
+            ['سجّل الدخول لإدارة حديقتك', 'Sign in to manage your garden', '/garden'],
         ]],
         ['account', 'حسابي', 'My account', $account],
     ];

@@ -4,11 +4,26 @@ from lib import req, csrf, check, client
 def run_garden_checks(u, v, db):
     guest = client()
     req(guest, '/lang/en')
-    s, h, _ = req(guest, '/garden')
-    check('garden public introduction', s == 200 and 'Manage My Garden' in h and 'Watering' in h and 'Pruning' in h)
-    for path in ['/garden/profile','/garden/plants','/garden/tasks','/garden/watering','/garden/sheet']:
-        s, _, _ = req(guest, path)
-        check('garden private guest redirect '+path, s == 302, s)
+    paths = ['', '/', '/profile', '/plants', '/tasks', '/watering', '/pruning', '/nutrition',
+             '/sheet?language=bn', '/plan', '/lab', '/forecast', '/layout', '/zones']
+    for suffix in paths:
+        path = '/garden' + suffix
+        for body in [None, {'act':'profile','name':'Guest'}]:
+            s, h, hd = req(guest, path, body)
+            check('garden guest gate '+('GET ' if body is None else 'POST ')+path,
+                  s == 302 and hd.get('Location') == '/login' and not h
+                  and 'no-store' in hd.get('Cache-Control', ''), s)
+    member = client()
+    req(member, '/lang/en')
+    req(member, '/garden/plan')
+    _, login, _ = req(member, '/login')
+    s, _, hd = req(member,'/login',{'id':'s4@example.com','password':'a-long-password-1','csrf':csrf(login)})
+    check('login returns member to requested garden tool',s==302 and hd.get('Location')=='/garden/plan')
+    s, h, _ = req(member, '/garden/plan')
+    check('member can open requested tool',s==200 and 'Seasonal and annual programmes' in h)
+    req(member,'/logout',{'csrf':csrf(h)})
+    s, _, hd = req(member, '/garden')
+    check('logout closes garden access',s==302 and hd.get('Location')=='/login')
     req(u, '/lang/en')
     req(v, '/lang/en')
     def save(c,path,fields):
@@ -65,4 +80,6 @@ def run_garden_checks(u, v, db):
     s,h,_=req(u,'/garden')
     check('garden overview shows inventory and tasks',s==200 and 'Plants recorded' in h and '>7<' in h)
     s,h,_=req(guest,'/menu')
-    check('garden visible in public menu',s==200 and 'Manage My Garden' in h and '/garden/watering' in h)
+    check('guest garden menu only offers sign-in',s==200 and 'Sign in to manage your garden' in h and '/garden/watering' not in h)
+    s, h, _ = req(u, '/menu')
+    check('member garden menu shows private tools',s==200 and '/garden/watering' in h)

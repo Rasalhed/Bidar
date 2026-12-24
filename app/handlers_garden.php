@@ -317,15 +317,8 @@ function garden_sheet_links(): void { ?>
 function h_garden(string $tab='home'): void
 {
     header('Cache-Control: private, no-store');
-    $u=current_user(); $title=garden_words('Manage My Garden','إدارة حديقتي');
-    if (!$u && ($tab!=='home' || is_post())) $u=require_login();
-    if (!$u) {
-        ob_start(); ?>
-<div class="stack"><h1><?= e($title) ?></h1><p><?= e(garden_words('Create a private garden inventory and organise plant-specific checks, tasks and records in one place.', 'أنشئ سجلاً خاصاً للحديقة ونظّم الفحوص والمهام والسجلات الخاصة بالنباتات في مكان واحد.')) ?></p>
-<div class="garden-pillars"><?php foreach (garden_categories() as $cat=>$n): garden_services($cat); endforeach; ?></div>
-<div class="card"><h2><?= e(garden_words('Start your garden plan','ابدأ خطة حديقتك')) ?></h2><p><?= e(garden_words('Save your plants and schedule tasks; print weekly instructions in English, Arabic or Bengali.','سجّل نباتاتك وجدول المهام واطبع التعليمات الأسبوعية بالإنجليزية أو العربية أو البنغالية.')) ?></p><div class="row garden-actions"><a class="btn" href="<?= e(url('/signup')) ?>"><?= e(garden_words('Create account','إنشاء حساب')) ?></a><a class="btn ghost" href="<?= e(url('/garden/profile')) ?>"><?= e(garden_words('Log in','تسجيل الدخول')) ?></a></div></div></div>
-<?php page($title,ob_get_clean());return;
-    }
+    $u=require_login();
+    $title=garden_words('Manage My Garden','إدارة حديقتي');
     $uid=(int)$u['id']; if(is_post()) garden_write($uid,$tab);
     $profile=one('SELECT * FROM garden_profiles WHERE user_id=?',[$uid]);
     ob_start(); ?>

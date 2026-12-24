@@ -81,7 +81,7 @@ function home_visitor(array $alerts, string $tip, int $month): void
         ['sidr', L('عالج نبتتك', 'Heal your plant'), L('صوّر الورقة المصابة، واعرف ما بها وكيف تعالجها.', 'photograph a sick leaf and find out what it is and how to treat it.'), '/heal'],
         ['lemon', L('دليلك', 'Daleeluk'), L('دليل لكل محصول، مكتوب لبيئة عُمان.', 'a guide for every crop, written for Oman.'), '/crops'],
         ['produce', L('السوق', 'Marketplace'), L('بِع واشترِ النباتات والتمور والعسل والمستلزمات بالقرب منك، مجاناً.', 'buy and sell plants, dates, honey and supplies near you, free.'), '/market'],
-        ['fig', L('إدارة حديقتي', 'Manage My Garden'), L('نظّم نباتاتك والري والتقليم والتسميد والوقاية في جدول مهام.', 'Organise your plants, watering, pruning, nutrition and pest prevention in one task calendar.'), '/garden'],
+        ['fig', L('إدارة حديقتي', 'Manage My Garden'), L('سجّل الدخول لتنظيم نباتاتك ومتابعة مواعيد الري والتقليم والتسميد.', 'Sign in to organise your plants and plan watering, pruning and feeding.'), '/garden'],
     ];
     ob_start(); ?>
 <section class="welcome-hero" aria-labelledby="welcome-title">
