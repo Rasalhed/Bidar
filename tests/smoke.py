@@ -130,8 +130,8 @@ s, h, _ = req(client(), '/guides'); check('published guide listed (Arabic)', 'ك
 s, h, _ = req(client(), '/guides/read-the-label'); check('guide page opens', s == 200 and 'نص تجريبي' in h)
 
 # --- language, errors, access control
-e = client(); s, h, _ = req(e, '/lang/en'); s, h, _ = req(e, '/'); check('English UI after /lang/en', 'dir="ltr"' in h and 'Latest answers' in h)
-s, h, _ = req(client(), '/'); check('Arabic is the default', 'dir="rtl"' in h and 'أحدث الإجابات' in h)
+e = client(); s, h, _ = req(e, '/lang/en'); s, h, _ = req(e, '/'); check('English UI after /lang/en', 'dir="ltr"' in h and 'Grow with confidence.' in h)
+s, h, _ = req(client(), '/'); check('Arabic is the default', 'dir="rtl"' in h and 'ازرع بثقة.' in h and 'أنت من يقرر مشاركة معلوماتك' in h)
 s, h, _ = req(client(), '/nope'); check('404 page', s == 404)
 s, h, _ = req(client(), '/admin'); check('admin requires login (redirect)', s == 302)
 s, h, _ = req(u, '/admin'); check('member gets 403 on admin', s == 403)

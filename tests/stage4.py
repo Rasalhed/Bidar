@@ -47,7 +47,7 @@ for p in ['/sitemap.xml', '/menu', '/crops', '/library']:
 s, h, _ = req(client(), '/sitemap.xml'); check('sitemap has crops and library', '/crops/date' in h and '/library/red-palm-weevil' in h)
 # Public orchard and cross-language discovery
 guest = client()
-for path, fragment in [('/', 'dir="rtl"'), ('/', 'class="healcard"'),
+for path, fragment in [('/', 'dir="rtl"'), ('/', 'id="free"'),
                        ('/crops', '/crops/sidr'), ('/crops/fig', 'id="save-current"'),
                        ('/heal', 'action="/library"'), ('/search?s=mango', '/crops/mango'),
                        ('/questions?waiting=1','name="waiting" value="1" checked'),
@@ -58,5 +58,5 @@ for path, fragment in [('/', 'dir="rtl"'), ('/', 'class="healcard"'),
     check('visitor ' + path, s == 200 and fragment in h, s)
 req(guest,'/lang/en')
 s,h,_ = req(guest,'/')
-check('English home', s == 200 and 'dir="ltr"' in h and 'Heal your plant' in h and 'class="healcard"' in h)
+check('English home', s == 200 and 'dir="ltr"' in h and 'Heal your plant' in h and 'Free to read, no sign-in needed' in h)
 done()
