@@ -77,7 +77,7 @@ function h_listing(int $id): void
     if (!$r || (!in_array($r['status'], ['active', 'sold'], true) && !$own && !($me && $me['is_admin']))) { not_found(); return; }
     $ph = photos_of('l', (int)$r['id']);
     $seller = $r['shop_name'] !== '' ? $r['shop_name'] : $r['uname'];
-    $tap = $me && !$own && $r['status'] === 'active' && qs('tap') === '1';
+    $tap = $me && !$own && $r['phone'] !== '' && $r['status'] === 'active' && qs('tap') === '1';
     if ($tap) q('INSERT INTO taps (listing_id,user_id,kind,created_at) VALUES (?,?,?,?)', [$r['id'], $me['id'], 'phone', now()]);
     page($r['title'], view('listing', ['r' => $r, 'me' => $me, 'own' => $own, 'ph' => $ph, 'seller' => $seller, 'tap' => $tap]), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['description']) ?? '', 150)]);
 }

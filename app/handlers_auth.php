@@ -3,36 +3,56 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/email.php';
 
+function valid_member_password(mixed $pass): bool
+{
+    return is_string($pass) && !str_contains($pass, "\0") && mb_check_encoding($pass, 'UTF-8') && mb_strlen($pass) >= 8;
+}
+
 function h_signup(): void
 {
     if (current_user()) redirect('/account');
-    $err = []; $v = ['name' => '', 'email' => '', 'phone' => '', 'wilayat' => 'muscat', 'kind' => 'hobbyist'];
+    header('Cache-Control: no-store');
+    if (qs('step') === 'verify') { h_verify_email(); return; }
+    $err = []; $v = ['name' => '', 'contact' => '', 'wilayat' => 'muscat', 'kind' => 'hobbyist'];
     if (is_post()) {
         csrf_check();
         foreach ($v as $k => $_) $v[$k] = post($k);
         $pass = $_POST['password'] ?? '';
-        $phone = normalize_phone($v['phone']);
+        // Also accept the previous form from browsers that already had signup open.
+        $phone = '';
+        if (!isset($_POST['contact'])) {
+            $v['contact'] = post('email') !== '' ? post('email') : post('phone');
+            if (post('email') !== '' && post('phone') !== '') {
+                $phone = normalize_phone(post('phone'));
+                if (!valid_phone($phone)) $err['contact'] = t('err_phone');
+            }
+        }
+        $email = strtolower($v['contact']);
         if (mb_strlen($v['name']) < 2 || mb_strlen($v['name']) > 80) $err['name'] = t('err_name');
-        if (!filter_var($v['email'], FILTER_VALIDATE_EMAIL) || strlen($v['email']) > 190) $err['email'] = t('err_email');
-        if (!valid_phone($phone)) $err['phone'] = t('err_phone');
+        if (preg_match('/\A(?=.*\p{Nd})[\p{Nd}\s()+.\-]+\z/u', $email)) {
+            $err['contact'] = t('sms_unavailable');
+        } elseif (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $err['contact'] = t('err_email');
+        }
         if (!isset(wilayats()[$v['wilayat']])) $err['wilayat'] = t('err_wilayat');
         if (!isset(kinds()[$v['kind']])) $v['kind'] = 'hobbyist';
-        if (!is_string($pass) || strlen($pass) < 8 || str_contains($pass, "\0")) $err['password'] = t('err_pass');
+        if (!valid_member_password($pass)) $err['password'] = t('err_pass');
         if (post('terms') !== '1') $err['terms'] = t('err_terms');
         if (throttle_count('signup:' . client_ip(), 3600) >= 10) $err[] = t('err_toomany');
-        if (!$err && val('SELECT COUNT(*) FROM users WHERE email = ?', [strtolower($v['email'])])) $err['email'] = t('err_email_taken');
+        if (!$err && val('SELECT COUNT(*) FROM users WHERE email = ?', [$email])) $err['contact'] = t('err_email_taken');
         if (!$err) {
-            $v['email'] = strtolower($v['email']);
             $pending = $v;
+            unset($pending['contact']);
+            $pending['email'] = $email;
             $pending['phone'] = $phone;
             $pending['lang'] = lang();
             $pending['pass_hash'] = password_hash($pass, PASSWORD_DEFAULT);
             $error = send_signup_code($pending);
-            if ($error === '') redirect('/verify-email');
+            if ($error === '') redirect('/signup?step=verify');
             $err[] = $error;
         }
     }
-    page(t('signup_title'), view('signup', ['err' => $err, 'v' => $v]), ['back' => '/']);
+    page(t('signup_title'), view('signup', ['err' => $err, 'v' => $v]), ['back' => '/', 'noindex' => true]);
 }
 
 function h_login(): void
@@ -46,8 +66,9 @@ function h_login(): void
         $key = 'login:' . client_ip() . ':' . strtolower($id);
         if (throttle_count($key, 900) >= 8) { $err[] = t('err_toomany'); }
         else {
-            $phone = normalize_phone($id);
-            $u = one('SELECT * FROM users WHERE email = ? OR (phone <> \'\' AND phone = ?)', [strtolower($id), $phone]);
+            $u = str_contains($id, '@')
+                ? one('SELECT * FROM users WHERE email = ?', [strtolower($id)])
+                : one("SELECT * FROM users WHERE phone <> '' AND phone = ?", [normalize_phone($id)]);
             if ($u && !$u['banned'] && is_string($pass) && password_verify($pass, $u['pass_hash'])) {
                 if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) q('UPDATE users SET pass_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
                 $next = safe_next($_SESSION['next'] ?? '/');
@@ -109,7 +130,7 @@ function h_reset(): void
     if ($r && is_post()) {
         csrf_check();
         $pass = $_POST['password'] ?? '';
-        if (!is_string($pass) || strlen($pass) < 8) $err['password'] = t('err_pass');
+        if (!valid_member_password($pass)) $err['password'] = t('err_pass');
         else {
             q('UPDATE users SET pass_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $r['user_id']]);
             q('DELETE FROM resets WHERE user_id = ?', [$r['user_id']]);
@@ -134,7 +155,7 @@ function h_account(): void
         $act = post('act');
         if ($act === 'profile') {
             $name = post('name'); $phone = normalize_phone(post('phone')); $w = post('wilayat');
-            if (mb_strlen($name) >= 2 && valid_phone($phone) && isset(wilayats()[$w])) {
+            if (mb_strlen($name) >= 2 && (post('phone') === '' || valid_phone($phone)) && isset(wilayats()[$w])) {
                 q('UPDATE users SET name=?, phone=?, wilayat=?, notify=? WHERE id=?', [$name, $phone, $w, post('notify', '1') === '1' ? 1 : 0, $u['id']]);
                 flash('ok', t('saved'));
             } else flash('err', t('err_phone'));

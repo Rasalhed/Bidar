@@ -134,7 +134,7 @@ function h_heal_shops(): void
         $u = require_login(); csrf_check();
         $d = one('SELECT * FROM diagnoses WHERE id = ? AND user_id = ?', [(int)post('d'), $u['id']]);
         $shop = one('SELECT id, name, shop_name, phone FROM users WHERE id = ? AND seller_verified = 1 AND banned = 0', [(int)post('shop')]);
-        if (!$d || !$shop) $err[] = L('اختر تشخيصاً ومحلاً.', 'Choose a diagnosis and a shop.');
+        if (!$d || !$shop || $shop['phone'] === '') $err[] = L('اختر تشخيصاً ومحلاً.', 'Choose a diagnosis and a shop.');
         if (post('agree') !== '1') $err[] = L('يجب الموافقة على مشاركة التشخيص.', 'You must agree to share the diagnosis.');
         if (!$err) {
             $tok = $d['share_token'] !== '' ? $d['share_token'] : bin2hex(random_bytes(16));
@@ -152,8 +152,8 @@ function h_heal_shops(): void
 <?= errs($err) ?>
 <?php if (!$shops): ?><div class="card center"><p><?= e(L('لا محلات موثقة بعد.', 'No verified shops yet.')) ?></p></div><?php endif; ?>
 <?php foreach ($shops as $s): ?><div class="card"><div class="head"><div><strong><?= e($s['shop_name'] !== '' ? $s['shop_name'] : $s['name']) ?></strong><div class="muted small"><?= e(wilayat_name((string)$s['wilayat'])) ?></div></div>
-<div class="cta"><?php if ($u): ?><a class="btn small" href="tel:+<?= e($s['phone']) ?>"><?= e(L('اتصل', 'Call')) ?></a><?php endif; ?><a class="btn ghost small" href="<?= e(maps_link($s)) ?>" target="_blank" rel="noopener"><?= e(L('الاتجاهات', 'Directions')) ?></a></div></div>
-<?php if ($u && $mine): ?><details class="more"<?= $did ? ' open' : '' ?>><summary><?= e(L('شارك نتيجة الفحص', 'Share my photo check')) ?></summary>
+<div class="cta"><?php if ($u && $s['phone'] !== ''): ?><a class="btn small" href="tel:+<?= e($s['phone']) ?>"><?= e(L('اتصل', 'Call')) ?></a><?php endif; ?><a class="btn ghost small" href="<?= e(maps_link($s)) ?>" target="_blank" rel="noopener"><?= e(L('الاتجاهات', 'Directions')) ?></a></div></div>
+<?php if ($u && $mine && $s['phone'] !== ''): ?><details class="more"<?= $did ? ' open' : '' ?>><summary><?= e(L('شارك نتيجة الفحص', 'Share my photo check')) ?></summary>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="shop" value="<?= (int)$s['id'] ?>">
 <label><?= e(L('التشخيص', 'Diagnosis')) ?><select name="d"><?php foreach ($mine as $m): ?><option value="<?= (int)$m['id'] ?>" <?= $did === (int)$m['id'] ? 'selected' : '' ?>><?= e(crop_name($m['crop']) . ' · ' . ago((int)$m['created_at'])) ?></option><?php endforeach; ?></select></label>
 <label class="check"><input type="checkbox" name="agree" value="1"> <span><?= e(L('أوافق على مشاركة الصورة والتشخيص مع هذا المحل. نصيحة المحل ومنتجاته مسؤوليته وفق ترخيصه، وبيدار تربطك به فقط.', 'I agree to share the photo and diagnosis with this shop. Treatment advice and products are the shop\'s responsibility under its licence; Bidar only connects me.')) ?></span></label>

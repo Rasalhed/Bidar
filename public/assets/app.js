@@ -26,7 +26,11 @@
   }
   $$('[data-minlength]').forEach(hint => {
     const input = $('#' + hint.dataset.for);
-    input?.addEventListener('input', () => hint.classList.toggle('met', input.value.length >= +hint.dataset.minlength));
+    input?.addEventListener('input', () => {
+      const count = Array.from(input.value).length;
+      hint.classList.toggle('met', count >= +hint.dataset.minlength);
+      input.setCustomValidity(count && count < +hint.dataset.minlength ? hint.textContent : '');
+    });
   });
 
   /* ---------- photos ---------- */
@@ -201,18 +205,58 @@
     show(photos && steps.dataset.steps === '1' ? 1 : 0, false);
   }
 
-  /* ---------- Joining: two short steps ---------- */
+  /* ---------- Joining: details followed by an emailed code ---------- */
   const wiz = $('form[data-wizard]');
-  if (wiz) {
+  if (wiz && wiz.elements.contact) {
     const parts = $$('[data-step]', wiz);
-    const show = i => { parts.forEach((p, k) => { p.hidden = k !== i; }); $('input', parts[i])?.focus(); };
+    const progress = $('[data-signup-progress]');
+    const contact = wiz.elements.contact, feedback = $('#e-contact');
+    const validateContact = complete => {
+      const value = contact.value.trim();
+      const phone = /^[+()\s.\-0-9٠-٩۰-۹]+$/.test(value) && /[0-9٠-٩۰-۹]/.test(value);
+      const message = phone && (complete || value.replace(/[^0-9٠-٩۰-۹]/g, '').length >= 6)
+        ? contact.dataset.sms
+        : complete && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? contact.dataset.invalidEmail : '';
+      feedback.textContent = message;
+      contact.setCustomValidity(message);
+      if (message) {
+        contact.setAttribute('aria-invalid', 'true');
+        contact.setAttribute('aria-describedby', feedback.id);
+      } else {
+        contact.removeAttribute('aria-invalid');
+        contact.removeAttribute('aria-describedby');
+      }
+    };
+    contact.addEventListener('input', () => validateContact(false));
+    contact.addEventListener('blur', () => validateContact(true));
+    progress.hidden = false;
+    const show = (i, focus = true) => {
+      parts.forEach((p, k) => { p.hidden = k !== i; });
+      $$('li', progress).forEach((step, k) => {
+        step.className = k === i ? 'on' : k < i ? 'was' : '';
+        if (k === i) step.setAttribute('aria-current', 'step');
+        else step.removeAttribute('aria-current');
+      });
+      if (focus) {
+        $('input,select', parts[i])?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+    };
     const next = $('[data-next]', wiz), prev = $('[data-prev]', wiz);
     next.hidden = prev.hidden = false;
-    next.onclick = () => { const bad = $$('input,select', parts[0]).find(f => !f.checkValidity()); bad ? bad.reportValidity() : show(1); };
+    next.onclick = () => {
+      validateContact(true);
+      const bad = $$('input,select', parts[0]).find(f => !f.checkValidity());
+      if (bad === contact && feedback.textContent) contact.focus();
+      else if (bad) bad.reportValidity();
+      else show(1);
+    };
     prev.onclick = () => show(0);
     parts[0].addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); next.click(); } });
-    const bad = parts.findIndex(p => $('[aria-invalid]', p));
-    parts[1].hidden = bad !== 1; parts[0].hidden = bad === 1;
+    wiz.addEventListener('invalid', e => {
+      if (parts[0].hidden && parts[0].contains(e.target)) show(0, false);
+    }, true);
+    show(0, false);
   }
 
   /* ---------- Ask: similar questions while typing ---------- */

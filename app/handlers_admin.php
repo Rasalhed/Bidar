@@ -82,7 +82,7 @@ function h_admin(): void
         $rows = $s !== '' ? all('SELECT * FROM users WHERE email LIKE ? OR name LIKE ? ORDER BY id DESC LIMIT 50', ['%' . $s . '%', '%' . $s . '%']) : all('SELECT * FROM users ORDER BY id DESC LIMIT 50');
         ?><form class="filters" method="get"><input type="hidden" name="tab" value="users"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>" aria-label="<?= e(L('ابحث بالاسم أو البريد', 'Search by name or email')) ?>"><button class="btn small"><?= e(t('filter')) ?></button></form>
 <?php foreach ($rows as $r) { ?>
-<div class="card"><strong><?= e($r['name']) ?></strong> <span class="muted small" dir="ltr"><?= e($r['email']) ?> · +<?= e($r['phone']) ?></span> <?= $r['banned'] ? '<span class="badge sand">banned</span>' : '' ?>
+<div class="card"><strong><?= e($r['name']) ?></strong> <span class="muted small" dir="ltr"><?= e($r['email']) ?><?= $r['phone'] !== '' ? ' · +' . e($r['phone']) : '' ?></span> <?= $r['banned'] ? '<span class="badge sand">banned</span>' : '' ?>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="user"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
 <div class="row2"><label><?= e(t('adm_expert_level')) ?><select name="expert_level"><option value="">—</option><?= opts(expert_levels(), $r['expert_level']) ?></select></label>
 <label><?= e(t('adm_shop_name')) ?><input name="shop_name" value="<?= e($r['shop_name']) ?>"></label></div>

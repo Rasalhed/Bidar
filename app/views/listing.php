@@ -10,6 +10,7 @@
 <div class="card who"><span class="av"><?= e(initial($seller)) ?></span><div><b><?= e($seller) ?></b><?php if ($r['seller_verified']): ?><span class="badge ok"><?= icon('shield') ?><?= e(L('بائع موثّق', 'Verified seller')) ?></span><?php elseif ($r['expert_level'] !== ''): ?><span class="badge ok"><?= icon('shield') ?><?= e(expert_level_name($r['expert_level'])) ?></span><?php else: ?><small><?= e(L('لم يوثّق بيدار هذا البائع', 'Not verified by Bidar')) ?></small><?php endif; ?></div></div>
 <div class="contact">
 <?php if ($me && $own): ?><a class="btn" href="<?= e(url('/my-listings')) ?>"><?= e(L('إدارة إعلاني', 'Manage my listing')) ?></a>
+<?php elseif ($me && $r['status'] === 'active' && $r['phone'] === ''): ?><p class="muted"><?= e(L('لم يضف البائع رقم هاتف.', 'The seller hasn’t added a phone number.')) ?></p>
 <?php elseif ($me && $r['status'] === 'active' && $tap): ?><a class="btn" href="<?= e('https://wa.me/' . $r['phone'] . '?text=' . rawurlencode(sprintf(t('wa_text'), $r['title'], (string)cfg('base_url', '') . url('/market/' . $id)))) ?>" target="_blank" rel="noopener"><?= icon('chat') ?><?= e(L('واتساب', 'WhatsApp')) ?></a><a class="btn ghost" href="tel:+<?= e($r['phone']) ?>"><?= e(L('اتصل', 'Call')) ?></a>
 <?php elseif ($me && $r['status'] === 'active'): ?><a class="btn" href="<?= e(url('/market/' . $id . '?tap=1')) ?>"><?= icon('chat') ?><?= e(L('تواصل مع البائع', 'Contact the seller')) ?></a>
 <?php elseif ($me): ?><span class="muted"><?= e(t('st_sold')) ?></span>

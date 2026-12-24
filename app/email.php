@@ -61,7 +61,7 @@ function h_verify_email(): void
             $error = send_signup_code($p);
             if ($error === '') {
                 flash('ok', L('أرسلنا رمزاً جديداً. استخدم آخر رمز وصلك.', 'We sent a new code. Use the latest one.'));
-                redirect('/verify-email');
+                redirect('/signup?step=verify');
             }
             $err[] = $error;
         } elseif ($challenge['expires'] > now() && $challenge['tries'] > 0) {
@@ -92,19 +92,20 @@ function h_verify_email(): void
     if (!$active) $err[] = L('لم يعد هذا الرمز صالحاً. اطلب رمزاً جديداً.', 'This code is no longer valid. Request a new code.');
     $title = L('تأكيد البريد الإلكتروني', 'Verify your email');
     ob_start(); ?>
-<div class="solo stack">
-<h1><?= e($title) ?></h1>
-<p><?= e(L('أرسلنا رمزاً من ستة أرقام إلى', 'We sent a six-digit code to')) ?> <bdi dir="ltr"><?= e($p['email']) ?></bdi></p>
+<div class="solo stack signup">
+<div class="pagehead"><h1><?= e($title) ?></h1>
+<p><?= e(L('أرسلنا رمزاً من 6 أرقام إلى', 'We sent a 6-digit code to')) ?> <bdi dir="ltr"><?= e($p['email']) ?></bdi></p></div>
+<?= view('signup_progress', ['verify'=>true]) ?>
 <?= errs($err) ?>
 <?php if ($active): ?>
-<form method="post" class="form"><?= csrf_field() ?>
-<label><?= e(L('رمز التأكيد', 'Verification code')) ?><input name="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" pattern="[0-9٠-٩]{6}" maxlength="6" required>
+<form method="post" action="<?= e(url('/signup?step=verify')) ?>" class="form"><?= csrf_field() ?>
+<label><?= e(L('رمز التأكيد', 'Verification code')) ?><input name="code" class="signup-code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" pattern="[0-9٠-٩]{6}" minlength="6" maxlength="6" required>
 <span class="hint"><?= e(L('أدخل الرمز في هذا المتصفح خلال 15 دقيقة.', 'Enter the code in this browser within 15 minutes.')) ?></span></label>
 <button type="submit" class="btn block"><?= e(L('تأكيد وإنشاء الحساب', 'Verify and create account')) ?></button>
 </form>
 <?php endif; ?>
 <p class="small muted"><?= e(L('لم تصلك الرسالة؟ راجع البريد غير المرغوب فيه أو اطلب رمزاً جديداً بعد دقيقة.', 'No email yet? Check your spam folder or request a new code after one minute.')) ?></p>
-<form method="post"><?= csrf_field() ?><button class="btn ghost" name="act" value="resend" type="submit"><?= e(L('إعادة إرسال الرمز', 'Resend code')) ?></button></form>
+<form method="post" action="<?= e(url('/signup?step=verify')) ?>"><?= csrf_field() ?><button class="btn ghost" name="act" value="resend" type="submit"><?= e(L('إعادة إرسال الرمز', 'Resend code')) ?></button></form>
 <p class="small"><a href="<?= e(url('/signup')) ?>"><?= e(L('تغيير البريد الإلكتروني', 'Change email address')) ?></a></p>
 </div>
 <?php page($title, ob_get_clean(), ['noindex' => true]);

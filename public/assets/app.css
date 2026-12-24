@@ -206,6 +206,10 @@ legend{padding:0;margin-block-end:var(--s2);font-weight:700}
 .croppick input:checked+.tile::after{content:"✓";position:absolute;inset-block-start:6px;inset-inline-end:8px;color:var(--action);font-weight:800}
 .croppick input:focus-visible+.tile{outline:3px solid var(--action);outline-offset:3px}
 .strength{font-size:var(--t-xs);color:var(--muted)} .strength.met{color:var(--action);font-weight:700}
+.solo.signup{max-width:540px;margin-inline:auto}
+.signup .signup-code{font-size:var(--t-xl);font-weight:700;letter-spacing:.32em;text-align:center;font-variant-numeric:tabular-nums}
+.signup .ferr:empty{display:none}
+.signup bdi{overflow-wrap:anywhere}
 
 /* photo picker */
 .photos-pick{display:grid;gap:var(--s3)}

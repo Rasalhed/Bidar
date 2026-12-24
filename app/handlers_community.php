@@ -240,7 +240,7 @@ function h_shops(): void
 <form class="filters" method="get"><select name="w" aria-label="<?= e(t('f_wilayat')) ?>"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select><button class="btn small"><?= e(t('filter')) ?></button></form>
 <?php if (!$rows): ?><div class="card center"><p><?= e(L('لا محلات موثقة بعد.', 'No verified shops yet.')) ?></p></div><?php endif; ?>
 <?php foreach ($rows as $s): ?><div class="card"><strong><?= e($s['shop_name'] !== '' ? $s['shop_name'] : $s['name']) ?></strong> <span class="muted small"><?= e(wilayat_name((string)$s['wilayat'])) ?></span>
-<div class="cta"><?php if ($u): ?><a class="btn small" href="tel:+<?= e($s['phone']) ?>"><?= e(L('اتصل', 'Call')) ?></a><?php endif; ?><a class="btn ghost small" href="<?= e(maps_link($s)) ?>" target="_blank" rel="noopener"><?= e(L('الاتجاهات', 'Directions')) ?></a></div></div><?php endforeach; ?>
+<div class="cta"><?php if ($u && $s['phone'] !== ''): ?><a class="btn small" href="tel:+<?= e($s['phone']) ?>"><?= e(L('اتصل', 'Call')) ?></a><?php endif; ?><a class="btn ghost small" href="<?= e(maps_link($s)) ?>" target="_blank" rel="noopener"><?= e(L('الاتجاهات', 'Directions')) ?></a></div></div><?php endforeach; ?>
 <?php page(L('المحلات الموثقة', 'Verified shops'), ob_get_clean());
 }
 

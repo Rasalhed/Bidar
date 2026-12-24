@@ -114,7 +114,7 @@ function page(string $title, string $html, array $o = []): void
 <nav aria-label="<?= e(L('روابط إضافية', 'More links')) ?>"><a href="<?= e(url('/menu')) ?>"><?= e(L('كل الصفحات', 'All pages')) ?></a><a href="<?= e(url('/saved')) ?>"><?= e(L('المحفوظات', 'Saved pages')) ?></a><a href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>"><?= $other === 'en' ? 'English' : 'العربية' ?></a><a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a><a href="<?= e(url('/privacy')) ?>"><?= e(t('privacy')) ?></a><a href="<?= e(url('/about')) ?>"><?= e(t('about')) ?></a></nav>
 <?php if ($u && $path !== '/account'): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
 <p><?= e(t('sandbox_notice')) ?></p>
-<p><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? (cfg('owner_name_ar') ?: 'غذاء المستقبل') : (cfg('owner_name_en') ?: 'Future Foods LLC')) ?></p>
+<p><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? (cfg('owner_name_ar') ?: 'غذاء المستقبل') : (cfg('owner_name_en') ?: 'Future Foods LLC')) ?><?= e(L('، سلطنة عُمان', ', Sultanate of Oman')) ?></p>
 </div></footer>
 <?= tab_nav($path) ?>
 <?php if ($path === '/garden/chat'): ?><script src="<?= e(asset('chat.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/chat.js') ?>" defer></script><?php endif; ?>

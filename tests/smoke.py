@@ -4,6 +4,7 @@ Uses the sqlite test config. Run: python3 -I tests/smoke.py"""
 import re, sys, io, json, uuid, urllib.request, urllib.parse, http.cookiejar, struct, zlib
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 from lib import signup, signup_code, verify_signup
+from pathlib import Path
 
 BASE = 'http://127.0.0.1:8099'
 KEY = 'local-test-key-123456'
@@ -62,13 +63,33 @@ s, h, _ = req(a, '/admin'); check('admin page loads', s == 200 and 'class="queue
 # --- signup rules
 u = client()
 s, h, _ = req(u, '/signup'); tok = csrf(h)
+check('one bilingual contact field', 'name="contact"' in h and 'name="phone"' not in h and 'name="email"' not in h)
+check('Arabic footer country', 'شركة غذاء المستقبل ذ.م.م، سلطنة عُمان' in h)
+trial = dict(csrf=tok, name='Signup test', contact='٩١٢٣٤٥٦٧', wilayat='muscat', password='abcdefgh', terms='1')
+mailbox = Path(__file__).resolve().parents[1] / 'data' / 'mail.jsonl'
+mail_before = mailbox.read_bytes() if mailbox.exists() else b''
+s, msg, _ = req(u, '/signup', trial)
+check('phone entry in Arabic asks for email', s == 200 and 'التحقق عبر الرسائل النصية غير متاح' in msg and 'id="f-contact" aria-invalid="true"' in msg)
+english = client()
+req(english, '/lang/en')
+_, initial, _ = req(english, '/signup')
+check('English footer country', 'Future Foods LLC, Sultanate of Oman' in initial)
+for payload in [dict(contact='+968 9123-4567'), dict(contact='', phone='91234567')]:
+    form = dict(trial, csrf=csrf(initial), **payload)
+    if not form['contact']: del form['contact']
+    s, msg, _ = req(english, '/signup', form)
+    check('SMS unavailable with email instructions', s == 200 and 'SMS verification is currently unavailable. Please use your email address' in msg and 'aria-invalid="true"' in msg)
+for short in ['1234567', 'ابجدهوز', '🍎🍎🍎🍎']:
+    s, msg, _ = req(english, '/signup', dict(trial, csrf=csrf(initial), contact='short@example.com', password=short))
+    check('eight characters required regardless of byte length', s == 200 and 'id="f-password" aria-invalid="true"' in msg)
+check('invalid signup sends no mail', (mailbox.read_bytes() if mailbox.exists() else b'') == mail_before)
 s, h, _ = req(u, '/signup', {'csrf': tok, 'name': 'x', 'email': 'bad', 'phone': '1', 'wilayat': 'muscat', 'kind': 'farmer', 'password': 'short'})
 check('signup validation errors shown', s == 200 and 'flash err' in h)
 s, h, _ = req(u, '/signup', {'csrf': 'wrong', 'name': 'Salim', 'email': 's@example.com', 'phone': '91234567', 'wilayat': 'barka', 'kind': 'farmer', 'password': 'password123', 'terms': '1'})
 check('signup rejects bad CSRF', s == 400)
 s, h, _ = req(u, '/signup'); tok = csrf(h)
 s, h, hd = req(u, '/signup', {'csrf': tok, 'name': 'Salim <script>alert(1)</script>', 'email': 'salim@example.com', 'phone': '91234567', 'wilayat': 'barka', 'kind': 'farmer', 'password': 'password123', 'terms': '1'})
-check('signup requires verification', s == 302 and hd['Location'] == '/verify-email')
+check('signup requires verification within signup', s == 302 and hd['Location'] == '/signup?step=verify')
 s, h, _ = req(u, '/verify-email')
 code = signup_code('salim@example.com')
 check('Arabic verification form hides code', s == 200 and 'رمز التأكيد' in h and code not in re.sub(r'[a-f0-9]{32,}', '', h))
@@ -134,11 +155,28 @@ s, h, _ = req(a, '/admin?tab=listings', {'csrf': csrf(h), 'act': 'approve', 'id'
 s, h, _ = req(client(), '/market?cat=chem'); check('approved chem visible with reg no on detail', 'Insecticide X' in h)
 # unverified user cannot list chem
 n = client(); req(n, '/lang/en'); s, h, _ = req(n, '/signup')
-s, h, _ = req(n, '/signup', {'csrf': csrf(h), 'name': 'Nasser', 'email': 'n@example.com', 'phone': '92223344', 'wilayat': 'sohar', 'kind': 'hobbyist', 'password': 'password123', 'terms': '1'})
-s, h, _ = req(n, '/verify-email')
-check('English verification form', 'Verify your email' in h)
+s, h, hd = req(n, '/signup', {'csrf': csrf(h), 'name': 'Nasser', 'contact': 'n@example.com', 'wilayat': 'sohar', 'kind': 'hobbyist', 'password': 'ابجدهوزح', 'terms': '1'})
+check('email only and exactly eight Arabic characters accepted', s == 302 and hd.get('Location') == '/signup?step=verify')
+s, h, _ = req(n, '/signup?step=verify')
+check('English verification form', 'Verify your email' in h and 'autocomplete="one-time-code"' in h and 'action="/signup?step=verify"' in h)
+mail = next(body for to, body in map(json.loads, mailbox.read_text().splitlines()) if to == 'n@example.com')
+check('signup email contains exactly one six-digit code and no link', len(re.findall(r'^[0-9]{6}$', mail, re.M)) == 1 and 'http' not in mail and '/verify' not in mail)
 arabic_code = signup_code('n@example.com').translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
-check('accept Arabic digits', req(n, '/verify-email', {'csrf':csrf(h), 'code':arabic_code})[2].get('Location') == '/')
+check('accept Arabic digits', req(n, '/signup?step=verify', {'csrf':csrf(h), 'code':arabic_code})[2].get('Location') == '/')
+s, profile, _ = req(n, '/account')
+check('no phone required on profile', s == 200 and 'name="phone" type="tel" value=""' in profile and not re.search(r'name="phone"[^>]*required',profile))
+req(n, '/account', {'csrf':csrf(profile), 'act':'profile', 'name':'Nasser Garden', 'phone':'', 'wilayat':'muscat'})
+check('profile changes save without phone', 'Nasser Garden' in req(n, '/account')[1])
+login_email = client()
+_, login_view, _ = req(login_email, '/login')
+check('digits in an email never match another member’s phone', req(login_email, '/login', {'csrf':csrf(login_view), 'id':'91234567@example.com','password':'password123'})[0] == 200)
+check('email-only member can sign in', req(login_email, '/login', {'csrf':csrf(login_view), 'id':'n@example.com','password':'ابجدهوزح'})[0] == 302)
+s, h, _ = req(n, '/sell')
+s, _, hd = req(n, '/sell', {'csrf': csrf(h), 'category': 'plants', 'title': 'Young palms', 'price': '5', 'unit': 'tree', 'wilayat': 'sohar', 'description': 'Palms ready for planting.', 'pickup[]': ['pickup']})
+check('email-only seller can post', s == 302)
+req(_o, '/lang/en')
+s, item, _ = req(_o, hd['Location'] + '?tap=1')
+check('no empty seller contact links', s == 200 and 'The seller hasn’t added a phone number.' in item and 'href="tel:+"' not in item)
 s, h, _ = req(n, '/sell'); s, h, _ = req(n, '/sell', {'csrf': csrf(h), 'category': 'chem', 'title': 'Pesticide', 'wilayat': 'sohar', 'description': 'Some pesticide to sell now.', 'ministry_reg': 'ABC-1'})
 check('unverified user cannot list chemicals', s == 200 and 'flash err' in h)
 
