@@ -1,208 +1,282 @@
-(function () {
+/* Bidar: small progressive enhancements. Every page works without this file. */
+(() => {
   'use strict';
-  // Show the pesticide/fertiliser box only for that category.
-  var radios = document.querySelectorAll('input[name="category"]');
-  var box = document.querySelector('[data-show-for]');
-  function sync() {
-    if (!box) return;
-    var sel = document.querySelector('input[name="category"]:checked');
-    box.classList.toggle('show', !!sel && sel.value === box.getAttribute('data-show-for'));
-  }
-  radios.forEach(function (r) { r.addEventListener('change', sync); });
-  sync();
-  // Limit number of selected photos in the browser (server enforces too).
-  document.querySelectorAll('input[type=file][data-max]').forEach(function (f) {
-    f.addEventListener('change', function () {
-      var max = parseInt(f.getAttribute('data-max'), 10);
-      if (f.files.length > max) { alert(max + ' max'); f.value = ''; }
-    });
-  });
-  document.querySelectorAll('form[data-confirm]').forEach(function (f) {
-    f.addEventListener('submit', function (e) { if (!confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
-  });
-  // Crop page: tick off this month's tasks on this device (prototype checklist).
-  document.querySelectorAll('[data-tasks]').forEach(function (box) {
-    var key = 'bidar-tasks-' + box.getAttribute('data-tasks'), done = {};
-    try { done = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
-    box.querySelectorAll('input[type=checkbox]').forEach(function (c) {
-      c.checked = !!done[c.getAttribute('data-i')];
-      c.addEventListener('change', function () { done[c.getAttribute('data-i')] = c.checked; try { localStorage.setItem(key, JSON.stringify(done)); } catch (e) {} });
-    });
-  });
-  // Heal your plant: show the chosen photo inside the viewfinder.
-  document.querySelectorAll('.viewfinder input[type=file]').forEach(function (f) {
-    f.addEventListener('change', function () {
-      var vf = f.closest('.viewfinder'), old = vf.querySelector('img');
-      if (old) old.remove();
-      if (f.files && f.files[0]) { var im = document.createElement('img'); im.alt = ''; im.src = URL.createObjectURL(f.files[0]); vf.insertBefore(im, vf.firstChild); vf.classList.add('has'); }
-    });
-  });
-  document.querySelectorAll('select[data-autosubmit]').forEach(function (s) {
-    s.addEventListener('change', function () { s.form.submit(); });
-  });
-  // Menus: one open drop-down at a time; close on outside click or Escape; phone menu button toggles the drawer.
-  var dds = document.querySelectorAll('nav.main > details.dd');
-  dds.forEach(function (d) {
-    d.addEventListener('toggle', function () {
-      if (d.open) dds.forEach(function (o) { if (o !== d) o.open = false; });
-    });
-  });
-  document.addEventListener('click', function (e) {
-    if (!e.target.closest('nav.main') && window.innerWidth >= 1060) dds.forEach(function (d) { d.open = false; });
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { dds.forEach(function (d) { d.open = false; }); document.body.classList.remove('menu-open'); if (mb) mb.setAttribute('aria-expanded','false'); }
-  });
-  var mb = document.getElementById('menubtn');
-  if (mb) mb.addEventListener('click', function (e) {
-    e.preventDefault();
-    var on = document.body.classList.toggle('menu-open');
-    mb.setAttribute('aria-expanded', on ? 'true' : 'false');
-  });
-  document.querySelectorAll('.lcard img,.qcard img').forEach(img => {
-    const fallback = () => {
-      if (img.parentNode?.classList.contains('lcard')) {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'noimg';
-        placeholder.textContent = document.documentElement.lang === 'ar' ? 'الصورة غير متاحة' : 'Photo unavailable';
-        img.replaceWith(placeholder);
-      } else img.remove();
-    };
-    img.addEventListener('error', fallback, {once:true});
-    if (img.complete && img.naturalWidth === 0) fallback();
-  });
   const ar = document.documentElement.lang === 'ar';
   const say = (a, b) => ar ? a : b;
-  const drawer = document.getElementById('mainnav');
-  const screen = matchMedia('(min-width:1060px)');
-  screen.addEventListener('change', () => {
-    document.body.classList.remove('menu-open');
-    mb.setAttribute('aria-expanded','false');
-  });
-  drawer.addEventListener('focusout', event => {
-    if (screen.matches && event.relatedTarget && !drawer.contains(event.relatedTarget)) {
-      dds.forEach(d => d.open = false);
-    }
-  });
-  document.querySelectorAll('.filters [name]').forEach(field => {
-    if (!field.closest('label') && !field.hasAttribute('aria-label')) field.setAttribute('aria-label',
-      field.placeholder || field.options?.[0]?.text || field.name);
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  };
+
+  /* ---------- forms: confirm, auto-submit, errors ---------- */
+  document.addEventListener('submit', e => {
+    const text = e.submitter?.dataset.confirm || e.target.dataset.confirm;
+    if (text && !confirm(text)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener('change', e => { if (e.target.matches('[data-autosubmit]')) e.target.form.requestSubmit(); });
+  $('[data-errors]')?.focus();
+  if (matchMedia('(min-width:1040px)').matches) $$('details[data-wide]').forEach(d => { d.open = true; });
+  const chem = $('[data-show-for]');
+  if (chem) {
+    const sync = () => { chem.hidden = $('input[name=category]:checked')?.value !== chem.dataset.showFor; };
+    $$('input[name=category]').forEach(r => r.addEventListener('change', sync));
+    sync();
+  }
+  $$('[data-minlength]').forEach(hint => {
+    const input = $('#' + hint.dataset.for);
+    input?.addEventListener('input', () => hint.classList.toggle('met', input.value.length >= +hint.dataset.minlength));
   });
 
-  // Retain original uploads for small files. Compress large photo inputs locally.
-  document.querySelectorAll('input[type=file][name="photos[]"]').forEach(input => {
-    const tray = document.createElement('div');
-    tray.className = 'photos';
-    input.after(tray);
-    let revision = 0;
-    let urls = [];
-    input.addEventListener('change', async () => {
-      const token = ++revision;
-      const files = Array.from(input.files);
-      urls.forEach(url => URL.revokeObjectURL(url));
-      tray.replaceChildren();
-      urls = files.filter(file=>/image\/(jpeg|png|webp)$/.test(file.type)).map(file => {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.src = url;
-        img.alt = file.name;
-        tray.append(img);
-        return url;
-      });
-      if (!files.length || !window.createImageBitmap || !window.DataTransfer) return;
-      const hold = event => { event.preventDefault(); };
-      input.form.addEventListener('submit', hold);
-      const wait = document.createElement('span');
-      wait.role = 'status';
-      wait.textContent = say('جارٍ تجهيز الصور…','Preparing photos…');
-      tray.append(wait);
-      try {
-        const result = new DataTransfer();
-        for (let file of files) {
-          if (token !== revision) return;
-          if (file.size > 900000 && file.size < 24000000 && /image\/(jpeg|webp)$/.test(file.type)) {
-            const img = await createImageBitmap(file);
-            const scale = Math.min(1,1800/Math.max(img.width,img.height));
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1,Math.round(img.width*scale));
-            canvas.height = Math.max(1,Math.round(img.height*scale));
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(0,0,canvas.width,canvas.height);
-            ctx.drawImage(img,0,0,canvas.width,canvas.height);
-            img.close();
-            const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.85));
-            if (blob && blob.size < file.size) file = new File([blob], 'bidar.jpg', {type:'image/jpeg'});
-          }
-          result.items.add(file);
-        }
-        if (revision === token) input.files = result.files;
-      } catch { /* Server-side validation still handles original files. */ }
-      finally {
-        input.form.removeEventListener('submit',hold);
-        wait.remove();
+  /* ---------- photos ---------- */
+  async function shrink(file) {
+    if (!window.createImageBitmap || file.size < 900000 || file.size > 30000000 || !/image\/(jpeg|webp)$/.test(file.type)) return file;
+    try {
+      const img = await createImageBitmap(file);
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      img.close();
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+      return blob && blob.size < file.size ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
+    } catch { return file; }
+  }
+  $$('[data-photos]').forEach(box => {
+    if (!window.DataTransfer) return;
+    const max = +box.dataset.max, shots = $('.shots', box), status = $('[data-photo-status]', box);
+    const inputs = $$('input[type=file]', box), bank = inputs[inputs.length - 1];
+    const hint = status.textContent;
+    let files = [];
+    const count = () => $$('.shot', shots).length;
+    const refresh = () => {
+      const dt = new DataTransfer();
+      files.forEach(f => dt.items.add(f));
+      bank.files = dt.files;
+      const n = count();
+      shots.classList.toggle('one', n === 1);
+      $('.pickrow', box).hidden = n >= max;
+      box.dispatchEvent(new CustomEvent('photos', { bubbles: true, detail: n }));
+    };
+    const remover = (fig, drop) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = say('إزالة', 'Remove');
+      b.onclick = () => { drop(); fig.remove(); status.textContent = hint; refresh(); };
+      fig.append(b);
+    };
+    $$('[data-kept]', shots).forEach(fig => { const l = $('label', fig); l.hidden = true; remover(fig, () => l.remove()); });
+    inputs.forEach(input => input.addEventListener('change', async () => {
+      const chosen = [...input.files], room = max - count();
+      if (input !== bank) input.value = '';
+      if (!chosen.length) { refresh(); return; }
+      const ok = chosen.filter(f => /image\/(jpeg|png|webp)$/.test(f.type));
+      status.textContent = say('جارٍ تجهيز الصورة…', 'Preparing the photo…');
+      box.closest('form').dataset.preparing = '1';
+      for (const raw of ok.slice(0, room)) {
+        const f = await shrink(raw);
+        files.push(f);
+        const fig = document.createElement('figure'), img = new Image();
+        fig.className = 'shot';
+        img.src = URL.createObjectURL(f);
+        img.alt = say('الصورة المختارة', 'Chosen photo');
+        fig.append(img);
+        remover(fig, () => { URL.revokeObjectURL(img.src); files = files.filter(x => x !== f); });
+        shots.append(fig);
       }
+      delete box.closest('form').dataset.preparing;
+      status.textContent = ok.length < chosen.length ? say('تُقبل صور JPG وPNG وWebP فقط.', 'Only JPG, PNG or WebP photos are accepted.')
+        : ok.length > room ? say(`يمكنك إضافة ${max} صور كحد أقصى.`, `You can add up to ${max} photos.`) : hint;
+      refresh();
+    }));
+    refresh();
+  });
+
+  /* ---------- unfinished text is kept on this device ---------- */
+  $$('form[data-draft]').forEach(form => {
+    const key = 'bidar-draft-' + form.dataset.draft;
+    const fields = () => [...form.elements].filter(f => f.name && !['hidden', 'file', 'submit', 'password'].includes(f.type) && f.name !== 'keep[]');
+    const saved = store.get(key);
+    if (saved && Date.now() - saved.at < 7 * 864e5 && !$('[data-errors]')) {
+      let used = false;
+      for (const f of fields()) {
+        const v = saved.v[f.name];
+        if (v === undefined) continue;
+        if (f.type === 'radio' || f.type === 'checkbox') { if (!form.querySelector(`[name="${f.name}"]:checked`) && [].concat(v).includes(f.value)) { f.checked = true; } }
+        else if (!f.value && v) { f.value = v; used = true; }
+      }
+      if (used) {
+        const p = document.createElement('p');
+        p.className = 'notice info';
+        p.setAttribute('role', 'status');
+        p.textContent = say('استعدنا ما كتبته سابقاً. ', 'We restored what you wrote earlier. ');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'link'; b.textContent = say('ابدأ من جديد', 'Start again');
+        b.onclick = () => { store.set(key, null); form.reset(); p.remove(); };
+        p.append(b);
+        form.prepend(p);
+      }
+    }
+    form.addEventListener('input', () => {
+      const v = {};
+      for (const f of fields()) {
+        if (f.type === 'radio') { if (f.checked) v[f.name] = f.value; }
+        else if (f.type === 'checkbox') { if (f.checked) (v[f.name] ||= []).push(f.value); }
+        else if (f.value) v[f.name] = f.value;
+      }
+      store.set(key, { at: Date.now(), v });
     });
   });
 
-  // Bookmarks stay on this device. Only supported internal paths may be reopened.
-  const open = document.getElementById('saved-open');
-  const panel = document.getElementById('saved-panel');
-  const save = document.getElementById('save-current');
-  const storeKey = 'bidar-saved-v1';
-  const valid = item => item && typeof item.title === 'string' &&
-    typeof item.path === 'string' && /^\/(?:[a-z0-9_-]+\/)*(?:crops|library|guides|market|questions)\/[a-z0-9-]+$/i.test(item.path);
-  let saved = [];
-  function load() {
-    try {
-      const data = JSON.parse(localStorage.getItem(storeKey) || '[]');
-      if (Array.isArray(data)) saved = data.filter(valid).slice(0,100);
-    } catch { /* Bookmarks can still be viewed in this tab. */ }
+  /* ---------- sending with progress: a lost connection never clears the form ---------- */
+  $$('form[data-send]').forEach(form => form.addEventListener('submit', async e => {
+    if (e.defaultPrevented || !window.FormData || !window.XMLHttpRequest) return;
+    e.preventDefault();
+    while (form.dataset.preparing) await new Promise(r => setTimeout(r, 120));
+    const data = new FormData(form);
+    if (e.submitter?.name) data.append(e.submitter.name, e.submitter.value);
+    const pic = $('.shot img', form)?.src;
+    const panel = document.createElement('section');
+    panel.className = 'busy';
+    panel.setAttribute('role', 'status');
+    panel.innerHTML = (pic ? '<img alt="">' : '') + '<h2></h2><div class="meter"><i></i></div><p class="muted"></p>';
+    if (pic) $('img', panel).src = pic;
+    const head = $('h2', panel), meter = $('.meter', panel), note = $('p', panel);
+    head.textContent = say('جارٍ الإرسال…', 'Sending…');
+    form.hidden = true;
+    form.after(panel);
+    panel.scrollIntoView({ block: 'center' });
+    const x = new XMLHttpRequest();
+    x.open('POST', form.action);
+    x.setRequestHeader('X-Bidar', 'form');
+    x.timeout = 120000;
+    x.upload.onprogress = p => { if (p.lengthComputable) $('i', meter).style.width = Math.round(100 * p.loaded / p.total) + '%'; };
+    x.upload.onload = () => {
+      meter.classList.add('wait');
+      head.textContent = form.dataset.wait || say('لحظة من فضلك…', 'One moment…');
+      note.textContent = form.dataset.waitNote || '';
+    };
+    const failed = () => {
+      panel.remove();
+      form.hidden = false;
+      let box = $('.sendfail', form);
+      if (!box) { box = document.createElement('div'); box.className = 'flash err sendfail'; box.setAttribute('role', 'alert'); form.prepend(box); }
+      box.textContent = say('انقطع الاتصال ولم يصل طلبك. صورك وما كتبته ما زالت هنا؛ حاول مرة أخرى.', 'The connection dropped and nothing was sent. Your photos and text are still here; please try again.');
+      box.scrollIntoView({ block: 'center' });
+    };
+    x.onerror = x.ontimeout = failed;
+    x.onload = () => {
+      if (x.status >= 500) { failed(); return; }
+      if ((x.getResponseHeader('Content-Type') || '').includes('json')) {
+        const to = JSON.parse(x.responseText).location;
+        if (form.dataset.draft && !/\/login$/.test(to)) store.set('bidar-draft-' + form.dataset.draft, null);
+        if (new URL(to, location.href).pathname === location.pathname && to.includes('#')) { location.href = to; location.reload(); } else location.href = to;
+        return;
+      }
+      document.open(); document.write(x.responseText); document.close();
+      scrollTo(0, 0);
+    };
+    x.send(data);
+  }));
+
+  /* ---------- Diagnose: one step at a time ---------- */
+  const steps = $('form[data-steps]');
+  if (steps) {
+    const parts = $$('[data-step]', steps), line = $$('.stepline li');
+    let n = 0, photos = $$('.shot', steps).length;
+    const next = $$('[data-next]', steps);
+    const show = (i, move = true) => {
+      n = i;
+      parts.forEach((p, k) => { p.hidden = k !== i; });
+      line.forEach((l, k) => { l.className = k === i ? 'on' : k < i ? 'was' : ''; k === i ? l.setAttribute('aria-current', 'step') : l.removeAttribute('aria-current'); });
+      if (move) { const h = $('h1,h2', parts[i]); h.tabIndex = -1; h.focus({ preventScroll: true }); scrollTo(0, 0); }
+    };
+    const sync = () => next.forEach(b => { b.hidden = !photos; });
+    steps.addEventListener('photos', e => { const first = !photos; photos = e.detail; sync(); if (first && photos) next[0].scrollIntoView({ block: 'center' }); });
+    next.forEach(b => { b.addEventListener('click', () => show(1)); });
+    $$('[data-prev]', steps).forEach(b => { b.hidden = false; b.addEventListener('click', () => show(0)); });
+    steps.addEventListener('submit', e => { if (!photos) { e.preventDefault(); e.stopImmediatePropagation(); show(0); } }, true);
+    sync();
+    show(photos && steps.dataset.steps === '1' ? 1 : 0, false);
   }
-  function draw() {
-    open.classList.toggle('filled', !!saved.length);
-    if (save) {
-      const on = saved.some(i=>i.path===location.pathname);
-      save.setAttribute('aria-pressed',String(on));
-      save.querySelector('span').textContent = on ? say('محفوظ','Saved') : say('حفظ','Save');
-    }
-    const list = panel.querySelector('ul');
-    list.replaceChildren();
-    panel.querySelector('p').hidden = !!saved.length;
-    for (const item of saved) {
-      const row = document.createElement('li');
-      const link = document.createElement('a');
-      link.href = item.path;
-      link.textContent = item.title;
-      const remove = document.createElement('button');
-      remove.textContent = say('إزالة','Remove');
-      remove.setAttribute('aria-label',remove.textContent+' '+item.title);
-      remove.onclick = () => toggle(item);
-      row.append(link,remove);
-      list.append(row);
-    }
+
+  /* ---------- Joining: two short steps ---------- */
+  const wiz = $('form[data-wizard]');
+  if (wiz) {
+    const parts = $$('[data-step]', wiz);
+    const show = i => { parts.forEach((p, k) => { p.hidden = k !== i; }); $('input', parts[i])?.focus(); };
+    const next = $('[data-next]', wiz), prev = $('[data-prev]', wiz);
+    next.hidden = prev.hidden = false;
+    next.onclick = () => { const bad = $$('input,select', parts[0]).find(f => !f.checkValidity()); bad ? bad.reportValidity() : show(1); };
+    prev.onclick = () => show(0);
+    parts[0].addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); next.click(); } });
+    const bad = parts.findIndex(p => $('[aria-invalid]', p));
+    parts[1].hidden = bad !== 1; parts[0].hidden = bad === 1;
   }
-  function toggle(item) {
-    if (!valid(item)) return;
-    load();
-    const rest = saved.filter(i=>i.path!==item.path);
-    saved = rest.length === saved.length ? [item,...rest].slice(0,100) : rest;
-    try { localStorage.setItem(storeKey,JSON.stringify(saved)); }
-    catch { alert(say('تعذّر الحفظ على هذا الجهاز.','Could not save on this device.')); }
+
+  /* ---------- Ask: similar questions while typing ---------- */
+  const title = $('[data-similar]');
+  if (title) {
+    const box = $('#similar');
+    let timer;
+    title.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const s = title.value.trim();
+        if (s.length < 6) { box.hidden = true; return; }
+        try {
+          const r = await fetch(title.dataset.similar + '?s=' + encodeURIComponent(s.slice(0, 80)));
+          const h = r.ok ? (await r.text()).trim() : '';
+          box.innerHTML = h;
+          box.hidden = !h;
+        } catch { box.hidden = true; }
+      }, 450);
+    });
+  }
+
+  /* ---------- saved pages, on this device ---------- */
+  const KEY = 'bidar-saved-v1';
+  const valid = i => i && typeof i.title === 'string' && typeof i.path === 'string' && /^\/(?:[a-z0-9_-]+\/)*(?:crops|library|guides|market|questions)\/[a-z0-9-]+$/i.test(i.path);
+  const load = () => { const d = store.get(KEY); return Array.isArray(d) ? d.filter(valid).slice(0, 100) : []; };
+  const save = $('#save-current');
+  if (save) {
+    const draw = () => {
+      const on = load().some(i => i.path === location.pathname);
+      save.setAttribute('aria-pressed', on);
+      $('span', save).textContent = on ? say('محفوظة', 'Saved') : say('احفظ الصفحة', 'Save page');
+    };
+    save.hidden = false;
+    save.onclick = () => {
+      const all = load(), rest = all.filter(i => i.path !== location.pathname);
+      if (!store.set(KEY, rest.length === all.length ? [{ title: save.dataset.title, path: location.pathname }, ...rest] : rest)) alert(say('تعذّر الحفظ على هذا الجهاز.', 'Could not save on this device.'));
+      draw();
+    };
+    draw();
+    addEventListener('pageshow', draw);
+  }
+  const list = $('#saved-list');
+  if (list) {
+    const draw = () => {
+      const all = load();
+      list.hidden = !all.length;
+      $('#saved-empty').hidden = !!all.length;
+      list.replaceChildren(...all.map(i => {
+        const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('button');
+        a.href = i.path; a.textContent = i.title; a.className = 'grow link';
+        b.className = 'link danger'; b.textContent = say('إزالة', 'Remove'); b.setAttribute('aria-label', b.textContent + ' ' + i.title);
+        b.onclick = () => { store.set(KEY, load().filter(x => x.path !== i.path)); draw(); };
+        li.append(a, b);
+        return li;
+      }));
+    };
     draw();
   }
-  if (panel && panel.showModal) {
-    load(); draw();
-    open.hidden = false;
-    open.onclick = () => { load(); draw(); panel.showModal(); };
-    if (save) {
-      save.hidden = false;
-      save.onclick = () => toggle({title:save.dataset.title,path:location.pathname});
-    }
-    window.addEventListener('pageshow',()=>{load();draw();});
-  }
+  const share = $('[data-share]');
+  if (share && navigator.share) share.addEventListener('click', e => { e.preventDefault(); navigator.share({ title: document.title, url: location.href }).catch(() => {}); });
+
   if ('serviceWorker' in navigator) {
-    var base = document.querySelector('link[rel=manifest]').getAttribute('href').replace(/\/manifest\.webmanifest$/, '');
-    navigator.serviceWorker.register(base + '/sw.js').catch(function () {});
+    const base = $('link[rel=manifest]').getAttribute('href').replace(/\/manifest\.webmanifest$/, '');
+    navigator.serviceWorker.register(base + '/sw.js').catch(() => {});
   }
 })();

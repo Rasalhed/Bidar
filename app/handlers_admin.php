@@ -9,10 +9,17 @@ function target_url(string $type, int $id): string
     return $a ? url('/questions/' . $a['question_id'] . '#a' . $id) : url('/');
 }
 
+/** The reported words, so an admin can decide without opening another page. */
+function reported_text(string $type, int $id): string
+{
+    $r = match ($type) { 'q' => one('SELECT title, body FROM questions WHERE id = ?', [$id]), 'l' => one('SELECT title, description AS body FROM listings WHERE id = ?', [$id]), default => one('SELECT body FROM answers WHERE id = ?', [$id]) };
+    return $r ? trim(($r['title'] ?? '') . ' — ' . $r['body'], ' —') : L('حُذف المحتوى', 'The content was deleted');
+}
+
 function h_admin(): void
 {
     $me = require_admin();
-    $tab = qs('tab', post('tab_') ?: 'reports');
+    $tab = qs('tab', post('tab_') ?: 'reports'); // opens on work that is waiting
     if (isset(admin_extra_tabs()[$tab])) { admin_extra($tab, $me); return; }
     if (is_post()) {
         csrf_check();
@@ -57,22 +64,23 @@ function h_admin(): void
         if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
         foreach ($rows as $r) { ?>
 <div class="card"><a href="<?= e(target_url($r['target_type'], (int)$r['target_id'])) ?>"><?= e(['q' => t('adm_question'), 'a' => t('adm_answer'), 'l' => t('adm_listing')][$r['target_type']] ?? '') ?> #<?= (int)$r['target_id'] ?></a>
-<p class="small"><?= e($r['reason']) ?> — <?= e($r['uname']) ?> · <?= e(ago((int)$r['created_at'])) ?></p>
-<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['target_id'] ?>"><input type="hidden" name="type" value="<?= e($r['target_type']) ?>"><input type="hidden" name="report" value="<?= (int)$r['id'] ?>"><button class="btn small danger" name="act" value="hide"><?= e(t('adm_hide')) ?></button></form>
+<blockquote class="prose" dir="auto"><?= e(clip(reported_text($r['target_type'], (int)$r['target_id']), 400)) ?></blockquote>
+<p class="small"><strong><?= e($r['reason']) ?></strong> · <?= e($r['uname']) ?> · <?= e(ago((int)$r['created_at'])) ?></p>
+<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['target_id'] ?>"><input type="hidden" name="type" value="<?= e($r['target_type']) ?>"><input type="hidden" name="report" value="<?= (int)$r['id'] ?>"><button class="btn small danger" name="act" value="hide" data-confirm="<?= e(L('إخفاء هذا المحتوى عن الجميع؟', 'Hide this from everyone?')) ?>"><?= e(t('adm_hide')) ?></button></form>
 <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn small ghost" name="act" value="resolve"><?= e(t('adm_dismiss')) ?></button></form></div>
 <?php }
     } elseif ($tab === 'listings') {
         $rows = all("SELECT l.*, u.name AS uname, u.seller_verified, u.shop_name FROM listings l JOIN users u ON u.id = l.user_id WHERE l.status = 'pending' ORDER BY l.id");
         if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
         foreach ($rows as $r) { ?>
-<div class="card"><a href="<?= e(url('/market/' . $r['id'])) ?>"><strong><?= e($r['title']) ?></strong></a> <span class="muted small"><?= e($r['uname']) ?> · <?= e($r['shop_name']) ?> <?= $r['seller_verified'] ? '✔' : '✘' ?></span>
-<p class="small"><?= e(t('f_ministry_reg')) ?>: <span dir="ltr"><?= e($r['ministry_reg']) ?></span></p>
-<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn small" name="act" value="approve"><?= e(t('adm_approve')) ?></button> <button class="btn small danger" name="act" value="reject"><?= e(t('adm_reject')) ?></button></form></div>
+<div class="card"><a href="<?= e(url('/market/' . $r['id'])) ?>"><strong><?= e($r['title']) ?></strong></a> <span class="muted small"><?= e($r['uname']) ?> · <?= e($r['shop_name']) ?> <?= e($r['seller_verified'] ? L('بائع موثّق', 'verified seller') : L('غير موثّق', 'not verified')) ?></span>
+<p dir="auto"><?= e(clip((string)$r['description'], 300)) ?></p><p class="small"><?= e(t('f_ministry_reg')) ?>: <span dir="ltr"><?= e($r['ministry_reg']) ?></span></p><?= gallery('l', (int)$r['id']) ?>
+<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn small" name="act" value="approve"><?= e(t('adm_approve')) ?></button> <button class="btn small danger" name="act" value="reject" data-confirm="<?= e(L('رفض هذا الإعلان؟', 'Reject this listing?')) ?>"><?= e(t('adm_reject')) ?></button></form></div>
 <?php }
     } elseif ($tab === 'users') {
         $s = qs('s');
         $rows = $s !== '' ? all('SELECT * FROM users WHERE email LIKE ? OR name LIKE ? ORDER BY id DESC LIMIT 50', ['%' . $s . '%', '%' . $s . '%']) : all('SELECT * FROM users ORDER BY id DESC LIMIT 50');
-        ?><form class="filters" method="get"><input type="hidden" name="tab" value="users"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>"><button class="btn small"><?= e(t('filter')) ?></button></form>
+        ?><form class="filters" method="get"><input type="hidden" name="tab" value="users"><input name="s" value="<?= e($s) ?>" placeholder="<?= e(t('search')) ?>" aria-label="<?= e(L('ابحث بالاسم أو البريد', 'Search by name or email')) ?>"><button class="btn small"><?= e(t('filter')) ?></button></form>
 <?php foreach ($rows as $r) { ?>
 <div class="card"><strong><?= e($r['name']) ?></strong> <span class="muted small" dir="ltr"><?= e($r['email']) ?> · +<?= e($r['phone']) ?></span> <?= $r['banned'] ? '<span class="badge sand">banned</span>' : '' ?>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="user"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
@@ -80,7 +88,7 @@ function h_admin(): void
 <label><?= e(t('adm_shop_name')) ?><input name="shop_name" value="<?= e($r['shop_name']) ?>"></label></div>
 <label class="check"><input type="checkbox" name="seller_verified" value="1" <?= $r['seller_verified'] ? 'checked' : '' ?>> <span><?= e(t('adm_seller_verified')) ?></span></label>
 <button class="btn small"><?= e(t('save')) ?></button></form>
-<?php if (!$r['is_admin']): ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn small <?= $r['banned'] ? 'ghost' : 'danger' ?>" name="act" value="<?= $r['banned'] ? 'unban' : 'ban' ?>"><?= e($r['banned'] ? t('adm_unban') : t('adm_ban')) ?></button></form><?php endif; ?></div>
+<?php if (!$r['is_admin']): ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn small <?= $r['banned'] ? 'ghost' : 'danger' ?>" name="act" value="<?= $r['banned'] ? 'unban' : 'ban' ?>"<?= $r['banned'] ? '' : ' data-confirm="' . e(sprintf(L('حظر %s؟ لن يستطيع الدخول.', 'Ban %s? They will not be able to log in.'), $r['name'])) . '"' ?>><?= e($r['banned'] ? t('adm_unban') : t('adm_ban')) ?></button></form><?php endif; ?></div>
 <?php }
     } elseif ($tab === 'guides') {
         $edit = (int)qs('edit');

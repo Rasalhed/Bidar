@@ -16,7 +16,7 @@ $GLOBALS['CFG'] = (static function () {
 
 function cfg(string $k, $d = null) { return $GLOBALS['CFG'][$k] ?? $d; }
 
-foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'ui', 'data', 'menu', 'seed', 'content', 'ai', 'handlers_auth', 'handlers_qa', 'handlers_market', 'handlers_content', 'handlers_daleeluk', 'handlers_garden', 'garden', 'notify', 'handlers_heal', 'handlers_community', 'handlers_admin', 'handlers_admin2', 'search', 'routes'] as $f) {
+foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'ui', 'data', 'menu', 'seed', 'content', 'ai', 'handlers_auth', 'handlers_qa', 'handlers_market', 'handlers_content', 'handlers_daleeluk', 'handlers_garden', 'garden', 'plants', 'notify', 'handlers_heal', 'handlers_community', 'handlers_admin', 'handlers_admin2', 'search', 'routes'] as $f) {
     require APP_DIR . "/$f.php";
 }
 
@@ -38,7 +38,7 @@ function bidar_run(): void
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
     init_lang();
     try {
         dispatch();

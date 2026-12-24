@@ -7,13 +7,13 @@ const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
  * Save up to $max uploaded photos from $_FILES[$field] (multiple). Images are validated, re-encoded as JPEG
  * (strips EXIF/location data) and scaled to at most 1600 px. Returns relative paths (under uploads/).
  */
-function save_photos(string $field, int $max, array &$errors): array
+function save_photos(string $field, int $max, array &$errors, string $dir = ''): array
 {
     $out = [];
     if (empty($_FILES[$field]) || !is_array($_FILES[$field]['name'])) return $out;
     $f = $_FILES[$field];
-    $n = min(count($f['name']), $max);
-    for ($i = 0; $i < $n; $i++) {
+    $n = count($f['name']);
+    for ($i = 0; $i < $n && count($out) < $max; $i++) {
         if ($f['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
         if ($f['error'][$i] !== UPLOAD_ERR_OK) { $errors[] = t('err_upload'); continue; }
         if ($f['size'][$i] > MAX_UPLOAD_BYTES) { $errors[] = t('err_photo_big'); continue; }
@@ -37,7 +37,7 @@ function save_photos(string $field, int $max, array &$errors): array
         $dst = imagecreatetruecolor($nw, $nh);
         imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
         imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
-        $rel = date('Y/m') . '/' . bin2hex(random_bytes(12)) . '.jpg';
+        $rel = ($dir !== '' ? $dir : date('Y/m')) . '/' . bin2hex(random_bytes(12)) . '.jpg';
         $abs = PUBLIC_DIR . '/uploads/' . $rel;
         if (!is_dir(dirname($abs))) mkdir(dirname($abs), 0775, true);
         imagejpeg($dst, $abs, 82);
@@ -61,14 +61,44 @@ function gallery(string $type, int $id): string
 {
     $ph = photos_of($type, $id);
     if (!$ph) return '';
-    $h = '<div class="gallery">';
-    foreach ($ph as $p) $h .= '<a href="' . e(photo_url($p['path'])) . '" target="_blank" rel="noopener"><img src="' . e(photo_url($p['path'])) . '" alt="" loading="lazy"></a>';
+    $h = '<div class="gallery' . (count($ph) === 1 ? ' one' : '') . '">';
+    foreach ($ph as $p) $h .= '<a href="' . e(photo_url($p['path'])) . '" target="_blank" rel="noopener" aria-label="' . e(L('افتح الصورة', 'Open photo')) . '"><img src="' . e(photo_url($p['path'])) . '" alt="" loading="lazy"></a>';
     return $h . '</div>';
 }
-function photo_input(int $max): string
+/* Photo drafts: a photo is stored as soon as it arrives, so a form error or a sign-in step never loses it. */
+function draft_photos(string $form): array
 {
-    return '<input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple data-max="' . $max . '">'
-        . '<div class="hint">' . e(sprintf(t('photos_hint'), $max)) . '</div>';
+    $l = $_SESSION['photo_drafts'][$form] ?? [];
+    return array_values(array_filter($l, fn($p) => is_string($p) && is_file(PUBLIC_DIR . '/uploads/' . $p)));
+}
+/** New uploads plus the earlier ones the member kept. */
+function collect_photos(string $form, int $max, array &$errors, string $field = 'photos'): array
+{
+    $keep = array_filter((array)($_POST['keep'] ?? []), 'is_string');
+    $old = draft_photos($form);
+    $list = array_values(array_intersect($old, $keep));
+    foreach (array_diff($old, $list) as $p) @unlink(PUBLIC_DIR . '/uploads/' . $p);
+    $list = array_slice(array_merge($list, save_photos($field, max(0, $max - count($list)), $errors, 'drafts')), 0, $max);
+    $_SESSION['photo_drafts'][$form] = $list;
+    return $list;
+}
+/** Move the draft photos to their permanent place and forget the draft. */
+function claim_photos(string $form): array
+{
+    $out = [];
+    foreach (draft_photos($form) as $p) {
+        $rel = date('Y/m') . '/' . basename($p);
+        $abs = PUBLIC_DIR . '/uploads/' . $rel;
+        if (!is_dir(dirname($abs))) mkdir(dirname($abs), 0775, true);
+        if (@rename(PUBLIC_DIR . '/uploads/' . $p, $abs)) $out[] = $rel;
+    }
+    unset($_SESSION['photo_drafts'][$form]);
+    return $out;
+}
+/** Drafts nobody finished are removed after two days. */
+function clean_photo_drafts(): void
+{
+    foreach (glob(PUBLIC_DIR . '/uploads/drafts/*.jpg') ?: [] as $f) if (filemtime($f) < now() - 2 * 86400) @unlink($f);
 }
 
 /** One PDF or image report (lab report, credential). PDFs are checked by their header and kept as-is; images are re-encoded. */

@@ -73,6 +73,7 @@ function garden_write(int $uid, string $tab): never
     if (isset(garden_tools()[$tab])) garden_tool_write($uid, $tab);
     $action = post('act');
     $id = (int)post('id');
+    if ($action === 'merge') garden_merge($uid);
     if ($action === 'profile') {
         $name = garden_value('name', 120);
         if ($name === '') garden_error(garden_words('Enter a garden name.', 'أدخل اسم الحديقة.'), 'profile');
@@ -87,30 +88,30 @@ function garden_write(int $uid, string $tab): never
         garden_saved('profile');
     }
     if ($action === 'plant') {
-        $ref = garden_value('plant_ref',60); $name = garden_value('name_en',120);
-        $ar = garden_value('name_ar',120); $bn = garden_value('name_bn',120);
-        $qty = filter_var(post('qty','1'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>100000]]);
-        $crop = post('crop'); if (!isset(page_crops()[$crop])) $crop = '';
-        if ($ref === '' || ($name === '' && $ar === '' && $bn === '') || $qty === false)
-            garden_error(garden_words('Provide a plant ID, at least one name, and a valid quantity.', 'أدخل رمز النبات واسماً واحداً على الأقل وعدداً صحيحاً.'), 'plants');
-        if (one('SELECT id FROM garden_plants WHERE user_id=? AND plant_ref=? AND id<>?', [$uid,$ref,$id]))
+        $ref = garden_value('plant_ref',60);
+        $qty = filter_var(post('qty','1'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>0,'max_range'=>100000]]);
+        $crop = post('crop'); if (!isset(crops()[$crop]) || $crop === 'other') $crop = '';
+        $v = ['plant_ref'=>$ref,'name_en'=>garden_value('name_en',120),'name_ar'=>garden_value('name_ar',120),'name_bn'=>garden_value('name_bn',120),'crop'=>$crop,
+            'age'=>garden_value('age',40),'qty'=>(int)$qty,'irrigation_group'=>garden_value('irrigation_group',120),'notes'=>garden_value('notes',2000),
+            'age_band'=>isset(ages()[post('age_band')])?post('age_band'):'','irrigation'=>isset(irrigations()[post('irrigation')])?post('irrigation'):'','water'=>isset(waters()[post('water')])?post('water'):'','place'=>garden_value('place',120)];
+        if ($qty === false || ($crop === '' && $v['name_en'] === '' && $v['name_ar'] === '' && $v['name_bn'] === ''))
+            garden_error(garden_words('Choose a plant or give it a name, and enter a valid quantity.', 'اختر النبتة أو اكتب اسمها، وأدخل عدداً صحيحاً.'), 'plants');
+        if ($ref !== '' && one('SELECT id FROM garden_plants WHERE user_id=? AND plant_ref=? AND id<>?', [$uid,$ref,$id]))
             garden_error(garden_words('This plant ID is already in use.', 'رمز النبات مستخدم بالفعل.'), 'plants');
-        $a = [$ref,$name,$ar,$bn,$crop,garden_value('age',40),$qty,garden_value('irrigation_group',120),garden_value('notes',2000)];
         if ($id > 0) {
-            if (!one('SELECT id FROM garden_plants WHERE user_id=? AND id=?',[$uid,$id])) garden_error(garden_words('Plant not found.','النبات غير موجود.'), 'plants');
-            q('UPDATE garden_plants SET plant_ref=?,name_en=?,name_ar=?,name_bn=?,crop=?,age=?,qty=?,irrigation_group=?,notes=? WHERE user_id=? AND id=?',[...$a,$uid,$id]);
+            $old = plant_of($uid, $id);
+            if (!$old) garden_error(garden_words('Plant not found.','النبات غير موجود.'), 'plants');
+            if ($ref === '') $v['plant_ref'] = $old['plant_ref'];
+            q('UPDATE garden_plants SET plant_ref=?,name_en=?,name_ar=?,name_bn=?,crop=?,age=?,qty=?,irrigation_group=?,notes=?,age_band=?,irrigation=?,water=?,place=? WHERE user_id=? AND id=?',[...array_values($v),$uid,$id]);
+            // Tasks point at the plant ID, so they follow a renamed plant.
+            if ($v['plant_ref'] !== $old['plant_ref']) q('UPDATE garden_tasks SET plant_ref=? WHERE user_id=? AND plant_ref=?',[$v['plant_ref'],$uid,$old['plant_ref']]);
         } else {
             garden_limit('garden_plants',$uid,1000,'plants');
-            q('INSERT INTO garden_plants (plant_ref,name_en,name_ar,name_bn,crop,age,qty,irrigation_group,notes,user_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[...$a,$uid,now()]);
+            $id = add_plant($uid, $v);
         }
-        garden_saved('plants');
+        flash('ok', t('saved')); redirect('/garden/plant/'.$id);
     }
-    if ($action === 'delete_plant') {
-        q('DELETE FROM garden_map WHERE user_id=? AND plant_id=?',[$uid,$id]);
-        q('DELETE FROM garden_plans WHERE user_id=? AND plant_id=?',[$uid,$id]);
-        q('DELETE FROM garden_plants WHERE user_id=? AND id=?',[$uid,$id]);
-        garden_saved('plants');
-    }
+    if ($action === 'delete_plant') { delete_plant($uid, $id); garden_saved('plants'); }
     if ($action === 'observation') {
         $date = post('observed_date'); $rain=post('rain'); $moisture=post('moisture');
         if (!garden_date_ok($date) || $date > date('Y-m-d') || !in_array($rain,['unknown','none','yes'],true) || !in_array($moisture,['unknown','dry','moist','saturated','standing'],true))
@@ -158,6 +159,7 @@ function garden_label(array $item, string $prefix, ?string $language = null): st
     $language = $language ?? lang();
     $keys = [$prefix.'_'.$language, $prefix.'_en', $prefix, $prefix.'_ar', $prefix.'_bn'];
     foreach ($keys as $key) if (($item[$key] ?? '') !== '') return (string)$item[$key];
+    if ($prefix === 'name' && isset(crops()[$item['crop'] ?? ''])) return crops()[$item['crop']][$language === 'ar' ? 0 : 1];
     return '';
 }
 function garden_input(string $label, string $key, array $row, int $max, string $type='text', bool $required=false): void { ?>
@@ -167,14 +169,13 @@ function garden_area(string $label, string $key, array $row): void { ?>
 <label><?= e($label) ?><textarea name="<?= e($key) ?>" maxlength="2000" rows="3"><?= e($row[$key] ?? '') ?></textarea></label>
 <?php }
 function garden_action(string $action, int $id, string $label, bool $delete=false): void { ?>
-<form method="post" class="inline" <?= $delete?'data-confirm="'.e(t('confirm_delete')).'"':'' ?>><?= csrf_field() ?><input type="hidden" name="act" value="<?= e($action) ?>"><input type="hidden" name="id" value="<?= $id ?>"><button type="submit" class="link<?= $delete?' danger':'' ?>"><?= e($label) ?></button></form>
+<form method="post" class="inline<?= $delete?' danger':'' ?>" <?= $delete?'data-confirm="'.e(t('confirm_delete')).'"':'' ?>><?= csrf_field() ?><input type="hidden" name="act" value="<?= e($action) ?>"><input type="hidden" name="id" value="<?= $id ?>"><button type="submit" class="link<?= $delete?' danger':'' ?>"><?= e($label) ?></button></form>
 <?php }
 function garden_nav(string $tab): void
 {
-    $links=['home'=>garden_words('Overview','نظرة عامة'),'profile'=>garden_words('Profile','بيانات الحديقة'),'plants'=>garden_words('Plants','النباتات'),
-        'watering'=>garden_words('Watering','الري'),'pruning'=>garden_words('Pruning','التقليم'),'nutrition'=>garden_words('Nutrition & pests','التغذية والآفات'),'tasks'=>garden_words('Tasks','المهام')] + garden_tools(); ?>
-<details class="garden-sections">
-<summary><?= icon('garden') ?><strong><?= e($links[$tab]) ?></strong><span><?= e(garden_words('All sections','كل الأقسام')) ?> <?= icon('chev') ?></span></summary>
+    $links=['home'=>garden_words('My plants','نباتاتي'),'tasks'=>garden_words('Tasks','المهام'),'plants'=>garden_words('Inventory','السجل'),'profile'=>garden_words('Profile','بيانات الحديقة'),
+        'watering'=>garden_words('Watering','الري'),'pruning'=>garden_words('Pruning','التقليم'),'nutrition'=>garden_words('Nutrition & pests','التغذية والآفات')] + garden_tools(); ?>
+<details class="more"><summary><?= e(garden_words('Other garden tools','أدوات الحديقة الأخرى')) ?></summary>
 <nav class="garden-tabs" aria-label="<?= e(garden_words('Garden sections','أقسام الحديقة')) ?>">
 <?php foreach ($links as $k=>$label): ?><a class="<?= $tab===$k?'on':'' ?>" <?= $tab===$k?'aria-current="page"':'' ?> href="<?= e(url(garden_path($k))) ?>"><?= e($label) ?></a><?php endforeach; ?>
 </nav></details>
@@ -186,25 +187,13 @@ function garden_services(string $cat): void
       'pruning'=>[['/crops','Crop guides','أدلة المحاصيل'],['/experts','Verified experts','خبراء موثقون'],['/groups','Growers’ groups','مجموعات المزارعين']],
       'nutrition'=>[['/soil','Explain soil tests','شرح تحليل التربة'],['/heal','Heal your plant','عالج نبتتك'],['/library','Pest library','مكتبة الآفات'],['/experts','Verified experts','خبراء موثقون'],['/market?cat=fert','Fertiliser & soil marketplace','سوق الأسمدة والتربة']],
     ]; ?>
-<div class="card"><h2><?= e(garden_text(garden_categories()[$cat])) ?></h2><p><?= e(garden_checks($cat)) ?></p>
+<div class="card"><h2><?= e(garden_words('Before you start','قبل أن تبدأ')) ?></h2><p><?= e(garden_checks($cat)) ?></p>
 <div class="garden-links"><?php foreach ($links[$cat] as [$href,$en,$ar]): ?><a href="<?= e(url($href)) ?>"><?= e(garden_words($en,$ar)) ?> <?= icon('forward') ?></a><?php endforeach; ?></div></div>
-<?php }
-function garden_overview(int $uid, ?array $profile): void { ?>
-<?php if (!$profile): ?><div class="notice"><?= e(garden_words('Start by recording your location, soil, water source and irrigation. Unknown information can be left blank.', 'ابدأ بتسجيل الموقع والتربة ومصدر المياه والري. يمكنك ترك المعلومات غير المعروفة فارغة.')) ?> <a href="<?= e(url('/garden/profile')) ?>"><?= e(garden_words('Set up my garden','إعداد حديقتي')) ?></a></div><?php endif; ?>
-<?php garden_hub($uid); ?>
-<div class="garden-stats">
-<a class="card" href="<?= e(url('/garden/plants')) ?>"><strong><?= (int)val('SELECT COALESCE(SUM(qty),0) FROM garden_plants WHERE user_id=?',[$uid]) ?></strong><span><?= e(garden_words('Plants recorded','النباتات المسجلة')) ?></span></a>
-<a class="card" href="<?= e(url('/garden/tasks')) ?>"><strong><?= (int)val('SELECT COUNT(*) FROM garden_tasks WHERE user_id=? AND completed_at=0',[$uid]) ?></strong><span><?= e(garden_words('Open tasks','المهام المفتوحة')) ?></span></a>
-<a class="card" href="<?= e(url('/garden/tasks')) ?>"><strong><?= (int)val('SELECT COUNT(*) FROM garden_tasks WHERE user_id=? AND completed_at=0 AND due_date<?',[$uid,date('Y-m-d')]) ?></strong><span><?= e(garden_words('Overdue tasks','المهام المتأخرة')) ?></span></a>
-</div>
-<div class="garden-pillars"><?php foreach (garden_categories() as $cat=>$names): ?><a class="card" href="<?= e(url(garden_path($cat))) ?>"><?= icon($cat==='watering'?'drop':($cat==='pruning'?'leaf':'flask')) ?><strong><?= e(garden_text($names)) ?></strong><?= icon('forward') ?></a><?php endforeach; ?></div>
-<?php garden_task_list($uid,'tasks',true); ?>
 <?php }
 function garden_profile_form(?array $profile): void
 {
     $r=$profile ?? []; ?>
-<form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="profile"><h2><?= e(garden_words('Garden profile','بيانات الحديقة')) ?></h2>
-<?php garden_input(garden_words('Garden name','اسم الحديقة'),'name',$r,120,'text',true);
+<form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="profile"><?php garden_input(garden_words('Garden name','اسم الحديقة'),'name',$r,120,'text',true);
 garden_input(garden_words('Town / general location (not exact address)','الولاية أو الموقع العام (دون عنوان دقيق)'),'location',$r,160);
 garden_input(garden_words('Elevation, if known (m)','الارتفاع إن عُرف (م)'),'elevation',$r,40);
 garden_input(garden_words('Water source / test status','مصدر المياه وحالة التحليل'),'water_source',$r,120);
@@ -213,28 +202,20 @@ garden_area(garden_words('Irrigation system, valves, emitter flow and unknowns',
 garden_input(garden_words('Gardener visits / preferred days','زيارات عامل الحديقة والأيام المفضلة'),'visit_schedule',$r,120); ?>
 <button class="btn" type="submit"><?= e(garden_words('Save profile','حفظ البيانات')) ?></button></form>
 <?php }
+/** The full inventory, or the add/edit form. */
 function garden_plant_view(int $uid): void
 {
-    $edit=(int)qs('edit'); $r=$edit>0 ? (one('SELECT * FROM garden_plants WHERE user_id=? AND id=?',[$uid,$edit]) ?? []) : [];
-    $rows=all('SELECT * FROM garden_plants WHERE user_id=? ORDER BY plant_ref,id',[$uid]); ?>
-<form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="plant"><input type="hidden" name="id" value="<?= (int)($r['id']??0) ?>"><h2><?= e($r?garden_words('Edit plant or group','تعديل نبات أو مجموعة'):garden_words('Add plant or group','إضافة نبات أو مجموعة')) ?></h2>
-<?php garden_input(garden_words('Plant ID / position','رمز النبات أو موقعه'),'plant_ref',$r,60,'text',true);
-garden_input('Plant name (English)','name_en',$r,120); garden_input('اسم النبات (العربية)','name_ar',$r,120); garden_input('গাছের নাম (বাংলা)','name_bn',$r,120); ?>
-<label><?= e(garden_words('Optional Bidar crop guide','دليل المحصول في بيدار (اختياري)')) ?><select name="crop"><option value=""><?= e(garden_words('Not specified','غير محدد')) ?></option><?php foreach (page_crops() as $k=>$v): ?><option value="<?= e($k) ?>" <?= ($r['crop']??'')===$k?'selected':'' ?>><?= e(crop_name($k)) ?></option><?php endforeach; ?></select></label>
-<div class="garden-fields"><?php garden_input(garden_words('Age / planting year','العمر أو سنة الزراعة'),'age',$r,40); ?>
-<label><?= e(garden_words('Quantity','العدد')) ?><input type="number" name="qty" value="<?= (int)($r['qty']??1) ?>" min="1" max="100000" required></label></div>
-<?php garden_input(garden_words('Plant water needs group','مجموعة الاحتياج المائي'),'irrigation_group',$r,120);
-garden_area(garden_words('Notes / variety / condition','ملاحظات أو الصنف أو الحالة'),'notes',$r); ?>
-<button class="btn" type="submit"><?= e(garden_words('Save plant','حفظ النبات')) ?></button>
-<?php if ($r): ?><a href="<?= e(url('/garden/plants')) ?>"><?= e(garden_words('Cancel edit','إلغاء التعديل')) ?></a><?php endif; ?></form>
-<section class="card"><h2><?= e(garden_words('My plant inventory','سجل نباتاتي')) ?></h2>
-<?php if (!$rows): ?><p class="muted"><?= e(garden_words('No plants recorded yet.','لم تُسجّل نباتات بعد.')) ?></p><?php endif; ?>
-<?php foreach ($rows as $p): ?><article class="garden-record"><h3><?= e($p['plant_ref'].' · '.garden_label($p,'name')) ?> <span class="badge sand">×<?= (int)$p['qty'] ?></span></h3>
+    $edit=(int)qs('edit'); $rows=all('SELECT * FROM garden_plants WHERE user_id=? ORDER BY plant_ref,id',[$uid]);
+    $r=$edit>0?plant_of($uid,$edit):null;
+    if ($r || qs('add')==='1' || !$rows) { echo view('plant_form',['r'=>$r??['crop'=>qs('crop')]]); return; } ?>
+<div class="pagehead"><h1><?= e(garden_words('My plant inventory','سجل نباتاتي')) ?></h1><a class="btn" href="<?= e(url('/garden/plants?add=1')) ?>"><?= icon('plus') ?><?= e(L('أضف نبتة','Add a plant')) ?></a></div>
+<section class="card">
+<?php foreach ($rows as $p): ?><article class="garden-record"><h3 dir="auto"><a href="<?= e(url('/garden/plant/'.(int)$p['id'])) ?>"><?= e($p['plant_ref'].' · '.plant_name($p)) ?></a> <span class="badge">×<?= (int)$p['qty'] ?></span></h3>
 <p class="small"><?= e(implode(' · ',array_filter([$p['name_en'],$p['name_ar'],$p['name_bn']],fn($v)=>$v!==''))) ?></p>
-<p class="muted small"><?= e(implode(' · ',array_filter([$p['age'],$p['irrigation_group']]))) ?></p>
-<?php if ($p['notes']): ?><p><?= e($p['notes']) ?></p><?php endif; ?>
-<div class="row garden-actions"><a href="<?= e(url('/garden/plants?edit='.(int)$p['id'])) ?>"><?= e(garden_words('Edit','تعديل')) ?></a>
-<?php if ($p['crop']!==''): ?><a href="<?= e(url('/crops/'.$p['crop'])) ?>"><?= e(garden_words('Crop guide','دليل المحصول')) ?></a><?php endif; garden_action('delete_plant',(int)$p['id'],garden_words('Remove','حذف'),true); ?></div></article><?php endforeach; ?></section>
+<p class="muted small"><?= e(implode(' · ',array_filter([$p['age'] ?: (ages()[$p['age_band']]??''),$p['irrigation_group'],$p['place']]))) ?></p>
+<?php if ($p['notes']): ?><p dir="auto"><?= e($p['notes']) ?></p><?php endif; ?>
+<div class="garden-actions"><a href="<?= e(url('/garden/plants?edit='.(int)$p['id'])) ?>"><?= e(garden_words('Edit','تعديل')) ?></a>
+<?php garden_action('delete_plant',(int)$p['id'],garden_words('Remove','حذف'),true); ?></div></article><?php endforeach; ?></section>
 <?php }
 function garden_conditions(): array
 {
@@ -266,53 +247,49 @@ function garden_weather_view(int $uid): void
 function garden_task_form(int $uid,string $tab): void
 {
     $edit=(int)qs('edit'); $r=$edit>0 ? (one('SELECT * FROM garden_tasks WHERE user_id=? AND id=?',[$uid,$edit]) ?? []) : [];
-    $cat=$r['category']??(isset(garden_categories()[$tab])?$tab:'watering'); ?>
-<section class="card"><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="task"><input type="hidden" name="id" value="<?= (int)($r['id']??0) ?>">
-<h2><?= e($r?garden_words('Edit task','تعديل المهمة'):garden_words('Add a task for owner approval','إضافة مهمة لاعتماد المالك')) ?></h2>
-<p class="muted small"><?= e(garden_words('Choose a planning check or enter an approved task. Suggested checks are not treatment instructions.','اختر فحصاً للتخطيط أو أدخل مهمة معتمدة. الفحوص المقترحة ليست تعليمات علاجية.')) ?></p>
-<label><?= e(garden_words('Category','الفئة')) ?><select name="category"><?php foreach (garden_categories() as $k=>$n): ?><option value="<?= e($k) ?>" <?= $cat===$k?'selected':'' ?>><?= e(garden_text($n)) ?></option><?php endforeach; ?></select></label>
-<label><?= e(garden_words('Planning check (optional; match category above)','فحص للتخطيط (اختياري؛ اختر الفئة المناسبة أعلاه)')) ?><select name="template_key"><option value=""><?= e(garden_words('Custom task','مهمة مخصصة')) ?></option><?php foreach (garden_templates() as $k=>[$c,$n]): ?><option value="<?= e($k) ?>" <?= ($r['template_key']??'')===$k?'selected':'' ?>><?= e(garden_text(garden_categories()[$c]).' — '.garden_text($n)) ?></option><?php endforeach; ?></select></label>
-<?php garden_input('Task title (English / custom)','title',$r,160);garden_input('عنوان المهمة (العربية)','title_ar',$r,160);garden_input('কাজের শিরোনাম (বাংলা)','title_bn',$r,160); ?>
-<p class="small muted"><?= e(garden_words('If you select a planning check, its three standard translations replace the custom titles.','عند اختيار فحص للتخطيط، تستبدل ترجماته الثلاث العناوين المخصصة.')) ?></p>
-<label><?= e(garden_words('Plant ID / group (optional)','رمز النبات أو المجموعة (اختياري)')) ?><input name="plant_ref" list="garden-refs" maxlength="180" value="<?= e($r['plant_ref']??'') ?>"><datalist id="garden-refs"><?php foreach (all('SELECT plant_ref,name_en,name_ar,name_bn FROM garden_plants WHERE user_id=? ORDER BY plant_ref',[$uid]) as $p): ?><option value="<?= e($p['plant_ref']) ?>"><?= e(garden_label($p,'name')) ?></option><?php endforeach; ?></datalist></label>
+    $cat=$r['category']??(isset(garden_categories()[$tab])?$tab:'watering');
+    $mine=lang()==='ar'?'title_ar':'title'; $names=['title'=>'Task title (English)','title_ar'=>'عنوان المهمة (العربية)','title_bn'=>'কাজের শিরোনাম (বাংলা)']; ?>
+<details class="card" id="task-form" <?= $r||qs('add')==='1'?'open':'' ?>><summary><?= e($r?garden_words('Edit task','تعديل المهمة'):garden_words('Add a task','أضف مهمة')) ?></summary>
+<form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="task"><input type="hidden" name="id" value="<?= (int)($r['id']??0) ?>">
+<label><?= e(garden_words('What needs doing?','ما المطلوب؟')) ?><input name="<?= $mine ?>" value="<?= e($r[$mine]??'') ?>" maxlength="160"></label>
+<label><?= e(garden_words('Or choose a ready-made check','أو اختر فحصاً جاهزاً')) ?><select name="template_key"><option value=""><?= e(garden_words('My own task','مهمتي الخاصة')) ?></option><?php foreach (garden_templates() as $k=>[$c,$n]): ?><option value="<?= e($k) ?>" <?= ($r['template_key']??'')===$k?'selected':'' ?>><?= e(garden_text(garden_categories()[$c]).' — '.garden_text($n)) ?></option><?php endforeach; ?></select></label>
+<div class="row2"><label><?= e(garden_words('Type','النوع')) ?><select name="category"><?php foreach (garden_categories() as $k=>$n): ?><option value="<?= e($k) ?>" <?= $cat===$k?'selected':'' ?>><?= e(garden_text($n)) ?></option><?php endforeach; ?></select></label>
 <label><?= e(garden_words('Due date','تاريخ الاستحقاق')) ?><input type="date" name="due_date" required value="<?= e($r['due_date']??date('Y-m-d')) ?>"></label>
-<?php garden_area(garden_words('Owner-approved instructions / notes (not auto-translated)','تعليمات المالك المعتمدة أو ملاحظات (لا تترجم تلقائياً)'),'notes',$r); ?>
+<label><span><?= e(garden_words('Plant','النبتة')) ?> <span class="optional"><?= e(L('(اختياري)','(optional)')) ?></span></span><select name="plant_ref"><option value=""><?= e(garden_words('Whole garden','الحديقة كلها')) ?></option><?php $refs=[]; foreach (plants_of($uid) as $p): $refs[]=$p['plant_ref']; ?><option value="<?= e($p['plant_ref']) ?>" <?= ($r['plant_ref']??'')===$p['plant_ref']?'selected':'' ?>><?= e($p['plant_ref'].' · '.plant_name($p)) ?></option><?php endforeach; if (($r['plant_ref']??'')!=='' && !in_array($r['plant_ref'],$refs,true)): ?><option value="<?= e($r['plant_ref']) ?>" selected><?= e($r['plant_ref']) ?></option><?php endif; ?></select></label></div>
+<?php garden_area(garden_words('Notes','ملاحظات'),'notes',$r); ?>
+<details class="more"><summary><?= e(garden_words('Titles for the gardener’s sheet','عناوين لورقة عامل الحديقة')) ?></summary><div class="row2"><?php foreach ($names as $k=>$label) if ($k!==$mine) garden_input($label,$k,$r,160); ?></div></details>
 <button class="btn" type="submit"><?= e(garden_words('Save task','حفظ المهمة')) ?></button>
-<?php if ($r): ?><a href="<?= e(url(garden_path($tab))) ?>"><?= e(garden_words('Cancel edit','إلغاء التعديل')) ?></a><?php endif; ?>
-</form></section>
+<?php if ($r): ?><a class="link" href="<?= e(url(garden_path($tab))) ?>"><?= e(garden_words('Cancel edit','إلغاء التعديل')) ?></a><?php endif; ?>
+</form></details>
 <?php }
-function garden_task_list(int $uid,string $tab,bool $overview=false): void
+function garden_task_list(int $uid,string $tab): void
 {
-    if (!$overview && in_array($tab,['tasks','watering'],true)) garden_scheduled_runs($uid);
+    if (in_array($tab,['tasks','watering'],true)) garden_scheduled_runs($uid);
     $args=[$uid];$where='user_id=?';
     if (isset(garden_categories()[$tab])) { $where.=' AND category=?';$args[]=$tab; }
-    if ($overview) $where.=' AND completed_at=0';
-    $per=$overview?8:50; $total=(int)val("SELECT COUNT(*) FROM garden_tasks WHERE $where",$args);
-    $pg=$overview?1:min(page_no(),max(1,(int)ceil($total/$per))); $offset=($pg-1)*$per;
+    $per=50; $total=(int)val("SELECT COUNT(*) FROM garden_tasks WHERE $where",$args);
+    $pg=min(page_no(),max(1,(int)ceil($total/$per))); $offset=($pg-1)*$per;
     $rows=all("SELECT * FROM garden_tasks WHERE $where ORDER BY (completed_at>0),due_date,id LIMIT $per OFFSET $offset",$args); ?>
-<section class="card"><h2><?= e($overview?garden_words('Upcoming and overdue tasks','المهام القادمة والمتأخرة'):garden_words('Task calendar & history','تقويم المهام والسجل')) ?></h2>
-<?php if (!$rows): ?><p class="muted"><?= e(garden_words('No tasks yet. Add planning checks and owner-approved work with dates.','لا توجد مهام بعد. أضف فحوص التخطيط والأعمال المعتمدة مع التواريخ.')) ?></p><?php endif; ?>
-<?php foreach ($rows as $r): $done=(int)$r['completed_at']>0; ?>
-<article class="garden-record"><div class="row"><span class="badge <?= $done?'ok':'sand' ?>"><?= e($r['due_date']) ?></span><span class="small muted"><?= e(garden_text(garden_categories()[$r['category']])) ?></span></div>
-<h3><?= e(garden_label($r,'title')) ?></h3>
-<?php if($r['plant_ref']!==''): ?><p class="small"><?= e($r['plant_ref']) ?></p><?php endif; ?>
-<?php if($r['notes']): ?><p><?= nl2br(e($r['notes'])) ?></p><?php endif; ?>
-<p class="small muted"><?= e($done?garden_words('Completed','مكتملة').' · '.fmt_date((int)$r['completed_at']):($r['due_date']<date('Y-m-d')?garden_words('Overdue','متأخرة'):garden_words('Open','مفتوحة'))) ?></p>
-<div class="row garden-actions"><?php garden_action($done?'reopen_task':'complete_task',(int)$r['id'],$done?garden_words('Reopen','إعادة فتح'):garden_words('Mark complete','وضع علامة مكتملة')); ?>
-<a href="<?= e(url(garden_path($tab).'?edit='.(int)$r['id'])) ?>"><?= e(garden_words('Edit','تعديل')) ?></a><?php garden_action('delete_task',(int)$r['id'],garden_words('Remove','حذف'),true); ?></div>
-</article><?php endforeach; ?>
-<?php if(!$overview) echo pager($total,$pg,$per,url(garden_path($tab))); ?>
-<?php if ($overview): ?><a href="<?= e(url('/garden/tasks')) ?>"><?= e(garden_words('View full task calendar','عرض تقويم المهام الكامل')) ?></a><?php endif; ?>
+<section class="group"><h2><?= e(garden_words('Task calendar & history','تقويم المهام والسجل')) ?></h2>
+<?php if (!$rows): ?><p class="muted"><?= e(garden_words('No tasks yet. Add one below, or create a programme for a whole season.','لا توجد مهام بعد. أضف مهمة أدناه أو أنشئ برنامجاً لموسم كامل.')) ?></p><?php endif; ?>
+<div class="tasks"><?php foreach ($rows as $r): $done=(int)$r['completed_at']>0; $late=!$done && $r['due_date']<date('Y-m-d'); ?>
+<article class="task<?= $done?' done':'' ?>"><span class="ico"><?= icon($done?'check':type_icon($r['category'])) ?></span><div><h3 dir="auto"><?= e(garden_label($r,'title')) ?></h3>
+<p class="meta"><span class="<?= $late?'late':'' ?>"><?= e($done?garden_words('Completed','مكتملة').' · '.fmt_date((int)$r['completed_at']):due_text($r['due_date'])) ?></span> · <?= e(garden_text(garden_categories()[$r['category']])) ?><?= $r['plant_ref']!==''?' · '.e($r['plant_ref']):'' ?></p>
+<?php if($r['notes']): ?><p class="small" dir="auto"><?= nl2br(e($r['notes'])) ?></p><?php endif; ?></div>
+<div class="actions"><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="<?= $done?'reopen_task':'complete_task' ?>"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn small<?= $done?' ghost':'' ?>" type="submit"><?= e($done?garden_words('Reopen','إعادة فتح'):L('تم','Done')) ?></button></form>
+<a class="link" href="<?= e(url(garden_path($tab).'?edit='.(int)$r['id'].'#task-form')) ?>"><?= e(garden_words('Edit','تعديل')) ?></a><?php garden_action('delete_task',(int)$r['id'],garden_words('Remove','حذف'),true); ?></div>
+</article><?php endforeach; ?></div>
+<?= pager($total,$pg,$per,url(garden_path($tab))) ?>
 </section>
 <?php }
 function garden_sheet_links(): void { ?>
-<section class="card"><h2><?= e(garden_words('Gardener task sheet','ورقة مهام عامل الحديقة')) ?></h2>
+<details class="card"><summary><?= e(garden_words('Gardener task sheet','ورقة مهام عامل الحديقة')) ?></summary>
 <form class="form" method="get" action="<?= e(url('/garden/sheet')) ?>">
 <div class="garden-fields"><label><?= e(garden_words('From','من')) ?><input name="from" type="date" required value="<?= e(date('Y-m-d')) ?>"></label>
 <label><?= e(garden_words('To','إلى')) ?><input name="to" type="date" required value="<?= e(date('Y-m-d',strtotime('+6 days'))) ?>"></label></div>
 <label><?= e(garden_words('Sheet language','لغة الورقة')) ?><select name="language"><option value="en">English</option><option value="ar">العربية</option><option value="bn">বাংলা</option></select></label>
 <button class="btn" type="submit"><?= e(garden_words('Open printable task sheet','فتح ورقة مهام قابلة للطباعة')) ?></button></form>
-</section>
+</details>
 <?php }
 function h_garden(string $tab='home'): void
 {
@@ -321,23 +298,24 @@ function h_garden(string $tab='home'): void
     $title=garden_words('Manage My Garden','إدارة حديقتي');
     $uid=(int)$u['id']; if(is_post()) garden_write($uid,$tab);
     $profile=one('SELECT * FROM garden_profiles WHERE user_id=?',[$uid]);
+    if($tab==='home') { page(garden_words('My plants','نباتاتي'),garden_plants_home($uid,$profile),['noindex'=>true,'back'=>'/']); return; }
+    $names=['tasks'=>garden_words('Tasks','المهام'),'profile'=>garden_words('Garden profile','بيانات الحديقة')]+array_map('garden_text',garden_categories())+garden_tools();
     ob_start(); ?>
-<div class="stack garden-page"><div class="garden-title"><h1><?= e($title) ?></h1>
-<?php if($profile): ?><p class="muted" dir="auto"><?= e(implode(' · ',array_filter([$profile['name'],$profile['location']]))) ?></p><?php endif; ?>
-</div>
-<?php garden_nav($tab); ?>
-<?php if($tab==='home'): garden_overview($uid,$profile);garden_sheet_links();
-elseif($tab==='profile'): garden_profile_form($profile);
+<div class="stack solo garden-page">
+<?php if(isset($names[$tab])): ?><h1><?= e($names[$tab]) ?></h1><?php endif; ?>
+<?php if($tab==='profile'): garden_profile_form($profile);
 elseif($tab==='plants'): garden_plant_view($uid);
 elseif(isset(garden_tools()[$tab])): garden_tool_view($uid,$tab);
 else:
-    if(isset(garden_categories()[$tab])) garden_services($tab);
     if($tab==='watering') garden_weather_view($uid);
-    garden_task_form($uid,$tab); garden_task_list($uid,$tab); if($tab==='tasks') garden_sheet_links();
-endif; ?>
+    garden_task_list($uid,$tab); garden_task_form($uid,$tab);
+    if(isset(garden_categories()[$tab])) garden_services($tab);
+    if($tab==='tasks') garden_sheet_links();
+endif;
+garden_nav($tab); ?>
 <p class="muted small"><?= e(garden_words('Private planning records. Bidar does not change your irrigation controller, approve treatments or invent missing test results. Review weather, site conditions and expert advice before execution.','سجلات تخطيط خاصة. لا يغير بيدار جهاز التحكم بالري ولا يعتمد العلاجات ولا يخترع نتائج تحاليل مفقودة. راجع الطقس وظروف الموقع ورأي الخبراء قبل التنفيذ.')) ?></p>
 </div>
-<?php page($title,ob_get_clean(),['noindex'=>true,'head'=>['title'=>garden_words('My garden','إدارة حديقتي')]]);
+<?php page($names[$tab]??garden_words('My plants','نباتاتي'),ob_get_clean(),['noindex'=>true,'back'=>'/garden']);
 }
 function h_garden_sheet(): void
 {
@@ -352,7 +330,7 @@ function h_garden_sheet(): void
     $profile=one('SELECT * FROM garden_profiles WHERE user_id=?',[$uid]);
     $rows=all('SELECT * FROM garden_tasks WHERE user_id=? AND due_date>=? AND due_date<=? ORDER BY due_date,id',[$uid,$from,$to]);
     $plants=[];
-    foreach(all('SELECT plant_ref,name_en,name_ar,name_bn FROM garden_plants WHERE user_id=?',[$uid]) as $p) $plants[$p['plant_ref']]=$p;
+    foreach(all('SELECT plant_ref,name_en,name_ar,name_bn,crop FROM garden_plants WHERE user_id=?',[$uid]) as $p) $plants[$p['plant_ref']]=$p;
     $title=$w('Gardener task sheet','ورقة مهام عامل الحديقة','মালির কাজের তালিকা');
     ob_start(); ?>
 <div class="card garden-print" lang="<?= e($language) ?>" dir="<?= $language==='ar'?'rtl':'ltr' ?>">
@@ -366,5 +344,5 @@ function h_garden_sheet(): void
 <?php foreach(garden_categories() as $cat=>$label): ?><h3><?= e(garden_text($label,$language)) ?></h3><p><?= e(garden_checks($cat,$language)) ?></p><?php endforeach; ?>
 <p class="print-help"><a href="<?= e(url('/garden/tasks')) ?>"><?= e($w('Return to tasks','العودة إلى المهام','কাজের তালিকায় ফিরুন')) ?></a></p>
 </div>
-<?php page($title,ob_get_clean(),['noindex'=>true]);
+<?php page($title,ob_get_clean(),['noindex'=>true,'back'=>'/garden/tasks']);
 }

@@ -1,10 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/**
- * The agreed navigation (22 Oct 2026): Home plus five drop-down menus. Every item has an Arabic and an English label.
- * An item with 'sub' opens a sub-menu (marked with a small arrow in the design).
- */
+/** Everything in Bidar, by area. Shown on /menu ("All pages"); the five main tabs are in main_tabs(). */
 function menu_def(): array
 {
     $u = current_user();
@@ -33,7 +30,6 @@ function menu_def(): array
             ['مكتبة الأمراض والآفات', 'Disease & pest library', '/library'],
             ['تقويم العناية', 'Care calendar', '/care'],
             ['اشرح تحليل التربة', 'Explain my soil test', '/soil'],
-            ['محاصيلي', 'My crops', '/my-crops'],
             ['مقالات إرشادية', 'Guide articles', '/guides'],
         ]],
         ['heal', 'عالج نبتتك', 'Heal your plant', [
@@ -63,10 +59,16 @@ function menu_def(): array
             ['حديقتي', 'My garden', '/garden'],
             ['بيانات الحديقة', 'Garden profile', '/garden/profile'],
             ['سجل النباتات', 'Plant inventory', '/garden/plants'],
+            ['ماذا تزرع؟', 'What do you grow?', '/my-crops'],
             ['الري', 'Watering', '/garden/watering'],
             ['التقليم', 'Pruning', '/garden/pruning'],
             ['التغذية والوقاية من الآفات', 'Minerals, fertiliser & pest control', '/garden/nutrition'],
             ['جدول المهام', 'Task calendar', '/garden/tasks'],
+            ['البرامج', 'Programmes', '/garden/plan'],
+            ['الطقس', 'Weather', '/garden/forecast'],
+            ['التحاليل والسماد', 'Lab & fertiliser', '/garden/lab'],
+            ['خريطة الحديقة', 'Garden map', '/garden/layout'],
+            ['مناطق الري', 'Irrigation zones', '/garden/zones'],
         ] : [
             ['سجّل الدخول لإدارة حديقتك', 'Sign in to manage your garden', '/garden'],
         ]],
@@ -97,58 +99,72 @@ function menu_items_html(array $items, int $depth = 0): string
     foreach ($items as $it) {
         $href = $it[2]; $sub = $it[3] ?? null;
         if ($href === '#logout') {
-            $h .= '<li><form method="post" action="' . e(url('/logout')) . '">' . csrf_field() . '<button class="mlink" type="submit">' . e(mlabel($it)) . '</button></form></li>';
+            $h .= '<li><form method="post" action="' . e(url('/logout')) . '">' . csrf_field() . '<button class="link" type="submit">' . e(mlabel($it)) . '</button></form></li>';
         } elseif ($sub) {
-            $h .= '<li><details class="sub"><summary>' . e(mlabel($it)) . '</summary>' . menu_items_html($sub, $depth + 1) . '</details></li>';
+            $h .= '<li><details class="more"><summary>' . e(mlabel($it)) . '</summary>' . menu_items_html($sub, $depth + 1) . '</details></li>';
         } else {
-            $h .= '<li><a class="mlink" href="' . e(url($href)) . '">' . e(mlabel($it)) . '</a></li>';
+            $h .= '<li><a class="mlink link" href="' . e(url($href)) . '">' . e(mlabel($it)) . '</a></li>';
         }
     }
     return $h . '</ul>';
 }
 
-/** Desktop and drawer navigation: Home + six drop-downs (native <details>, so it works without JavaScript). */
-function site_nav(string $path): string
-{
-    $h = '<nav class="main" id="mainnav" aria-label="Main"><a class="mhome' . ($path === '/' ? ' on' : '') . '" href="' . e(url('/')) . '">' . icon('home') . '<span>' . e(t('nav_home')) . '</span></a>';
-    foreach (menu_def() as [$key, $ar, $en, $items]) {
-        $section = explode('/',trim($path,'/'))[0];
-        $match = ['daleeluk'=>['crops','my-crops','soil','library','guides','care'],'heal'=>['heal'],'market'=>['market','sell','shops','orders'],'community'=>['questions','ask','groups','growers','experts','events'],'garden'=>['garden'],'account'=>['login','signup','account','notifications']];
-        $h .= '<details class="dd' . (in_array($section,$match[$key],true) ? ' current' : '') . '" data-key="' . e($key) . '"><summary>' . icon($key) . '<span>' . e($key === 'account' && !current_user() ? L('دخول','Sign in') : (lang() === 'ar' ? $ar : $en)) . '</span></summary><div class="panel">' . menu_items_html($items) . '</div></details>';
-    }
-    return $h . '</nav>';
-}
-
-/** Phone bottom bar, as in the prototype: Home · Community · camera (Heal your plant) · Marketplace · My account. */
-function bottom_nav(string $path): string
+/** The five tabs: [href, icon, label, path prefixes that light it up]. Visitors get Daleeluk in place of My plants. */
+function main_tabs(): array
 {
     $u = current_user();
-    $items = [
-        ['/', 'home', 'nav_home', ['/']],
-        ['/groups', 'community', 'm_community', ['/groups', '/questions', '/experts', '/ask', '/growers', '/events', '/expert']],
-        ['/heal', 'cam', 'm_heal', ['/heal']],
-        ['/market', 'market', 'm_market', ['/market', '/sell', '/shops', '/orders']],
-        [$u ? '/account' : '/login', 'account', 'nav_account', ['/account', '/login', '/signup', '/notifications', '/my-', '/quotes']],
+    $guides = ['/crops', '/library', '/guides', '/soil', '/care', '/alerts'];
+    $plants = ['/garden', '/my-crops'];
+    return [
+        ['/', $u ? 'calendar' : 'home', $u ? L('اليوم', 'Today') : t('nav_home'), ['/']],
+        $u ? ['/garden', 'garden', L('نباتاتي', 'My plants'), array_merge($plants, ['/care'])] : ['/crops', 'book', L('دليلك', 'Daleeluk'), $guides],
+        ['/heal', 'cam', L('شخّص', 'Diagnose'), ['/heal']],
+        ['/questions', 'community', L('المجتمع', 'Community'), ['/groups', '/questions', '/expert', '/ask', '/growers', '/events', '/quotes', '/my-groups']],
+        ['/market', 'market', L('السوق', 'Market'), ['/market', '/sell', '/shops', '/orders', '/my-listings']],
     ];
-    $h = '<nav class="bottom" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
-    foreach ($items as [$href, $ic, $key, $pre]) {
-        $on = false;
-        foreach ($pre as $p) if ($p === '/' ? $path === '/' : str_starts_with($path, $p)) $on = true;
-        if ($ic === 'cam') {
-            $h .= '<a href="' . e(url($href)) . '" class="camb' . ($on ? ' on' : '') . '" aria-label="' . e(L('عالج نبتتك', 'Heal your plant')) . '"><span>' . icon('cam') . '</span>' . e(t($key)) . '</a>';
-        } else {
-            $h .= '<a href="' . e(url($href)) . '"' . ($on ? ' class="on" aria-current="page"' : '') . '>' . icon($ic) . '<span>' . e(t($key)) . '</span></a>';
-        }
+}
+
+function tab_on(string $path, array $prefixes): bool
+{
+    foreach ($prefixes as $p) if ($p === '/' ? $path === '/' : str_starts_with($path, $p)) return true;
+    return false;
+}
+
+/** Phone tab bar. */
+function tab_nav(string $path): string
+{
+    $h = '<nav class="tabs-nav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
+    foreach (main_tabs() as [$href, $ic, $label, $pre]) {
+        $on = tab_on($path, $pre);
+        $h .= '<a href="' . e(url($href)) . '" class="' . ($href === '/heal' ? 'shoot' : '') . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . '>' . ($href === '/heal' ? '<span>' . icon($ic) . '</span>' : icon($ic)) . e($label) . '</a>';
     }
     return $h . '</nav>';
 }
 
-/** /menu: the whole menu as a page (also the no-JavaScript fallback for the phone menu button). */
+/** Desktop navigation: the same places, with Daleeluk always present and Diagnose as the button. */
+function top_nav(string $path): string
+{
+    $tabs = main_tabs(); $heal = $tabs[2]; unset($tabs[2]);
+    if (current_user()) $tabs[] = ['/crops', 'book', L('دليلك', 'Daleeluk'), ['/crops', '/library', '/guides', '/soil', '/alerts']];
+    $tabs[] = $heal;
+    $h = '<nav class="topnav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
+    foreach ($tabs as [$href, $ic, $label, $pre]) {
+        $on = tab_on($path, $pre);
+        $h .= '<a href="' . e(url($href)) . '" class="' . ($href === '/heal' ? 'shoot' : '') . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . '>' . ($href === '/heal' ? icon($ic) : '') . e($label) . '</a>';
+    }
+    return $h . '</nav>';
+}
+
+/** /menu: every page, by area. */
 function h_menu(): void
 {
-    ob_start();
-    echo '<h1>' . e(t('menu')) . '</h1><div class="menupage">';
-    foreach (menu_def() as [$key, $ar, $en, $items]) echo '<section class="card"><h2>' . icon($key) . ' ' . e(lang() === 'ar' ? $ar : $en) . '</h2>' . menu_items_html($items) . '</section>';
-    echo '</div>';
-    page(t('menu'), ob_get_clean(), ['noindex' => true]);
+    $h = '<div class="stack"><h1>' . e(L('كل الصفحات', 'All pages')) . '</h1><div class="grid2">';
+    foreach (menu_def() as [$key, $ar, $en, $items]) $h .= '<section class="card"><h2>' . e(lang() === 'ar' ? $ar : $en) . '</h2>' . menu_items_html($items) . '</section>';
+    page(t('menu'), $h . '</div></div>', ['noindex' => true]);
+}
+
+/** /saved: pages kept on this device (filled in by app.js from local storage). */
+function h_saved(): void
+{
+    page(L('المحفوظات', 'Saved pages'), '<div class="stack solo"><div class="pagehead"><h1>' . e(L('المحفوظات', 'Saved pages')) . '</h1><p>' . e(L('محفوظة على هذا الجهاز فقط.', 'Kept on this device only.')) . '</p></div><ul class="rows" id="saved-list" hidden></ul><div class="empty" id="saved-empty">' . icon('save') . '<p>' . e(L('افتح محصولاً أو سؤالاً أو إعلاناً واضغط «حفظ» لتجده هنا.', 'Open a crop, question or listing and choose Save to find it here.')) . '</p><a class="btn" href="' . e(url('/crops')) . '">' . e(L('تصفّح الأدلة', 'Browse guides')) . '</a></div></div>', ['noindex' => true]);
 }

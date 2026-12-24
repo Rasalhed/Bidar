@@ -36,26 +36,6 @@ function garden_ai_status(): void
     elseif(!Bidar\Garden\key()) echo '<p class="notice">'.e(garden_words('AI unavailable. Manual tools remain available.', 'المساعد الذكي غير متاح. يمكنك استخدام الأدوات اليدوية.')).'</p>';
 }
 
-function garden_hub(int $uid): void
-{
-    $weather=garden_forecast($uid);
-    $pending=count(garden_changes($uid,$weather));
-    $drafts=(int)val('SELECT COUNT(*) FROM garden_plans WHERE user_id=? AND approved_at=0',[$uid]);
-    $tools=garden_tools(); ?>
-<section class="garden-hub">
-    <div><h2><?= e(garden_words('Plan the months ahead','خطّط للأشهر المقبلة')) ?></h2>
-    <p><?= e(garden_words('Review a season or a year of checks for your plants.', 'راجع فحوص نباتاتك لموسم أو سنة كاملة.')) ?></p>
-    <a class="btn" href="<?= e(url('/garden/plan')) ?>"><?= e($drafts ? garden_words('Review drafts','راجع المسودات').' · '.$drafts : garden_words('Create programme','أنشئ برنامجاً')) ?> <?= icon('forward') ?></a></div>
-    <?= botanical('lemon') ?>
-</section>
-<div class="garden-shortcuts">
-<?php foreach(['forecast'=>'drop','lab'=>'flask','layout'=>'garden','zones'=>'palm'] as $tab=>$i): ?>
-<a class="card" href="<?= e(url(garden_path($tab))) ?>"><?= icon($i) ?><span><?= e($tools[$tab]) ?></span>
-<?php if ($tab==='forecast' && $pending): ?><b class="badge sand"><?= $pending ?></b><?php endif; ?></a>
-<?php endforeach; ?>
-</div>
-<?php }
-
 function garden_plan_view(int $uid): void
 {
     $plans=all('SELECT a.*,p.plant_ref,p.crop FROM garden_plans a JOIN garden_plants p ON p.id=a.plant_id AND p.user_id=a.user_id WHERE a.user_id=? ORDER BY a.id DESC',[$uid]); ?>
@@ -67,7 +47,7 @@ function garden_plan_view(int $uid): void
 <form class="form" method="post"><?php garden_hidden('draft'); garden_plants_menu($uid); ?>
 <div class="garden-fields">
 <label><?= e(garden_words('Start date','تاريخ البداية')) ?><input name="start" type="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required></label>
-<label><?= e(garden_words('Duration','المدة')) ?><select name="months"><option value="3"><?= e(garden_words('3 calendar months','٣ أشهر تقويمية')) ?></option><option value="12"><?= e(garden_words('12 calendar months','١٢ شهراً تقويمياً')) ?></option></select></label>
+<label><?= e(garden_words('Duration','المدة')) ?><select name="months"><option value="3"><?= e(garden_words('3 calendar months','3 أشهر تقويمية')) ?></option><option value="12"><?= e(garden_words('12 calendar months','12 شهراً تقويمياً')) ?></option></select></label>
 </div>
 <p class="muted small"><?= e(garden_words('Starts in the selected month. Review the checks before adding them to tasks. Dates are for inspections and reviews only.', 'يبدأ البرنامج في الشهر المحدد. راجع الفحوص قبل إضافتها للمهام. المواعيد للفحص والمراجعة فقط.')) ?></p>
 <button class="btn ghost" name="method" value="guide"><?= e(garden_words('Draft from Daleeluk','مسودة من دليلك')) ?></button>
@@ -178,18 +158,18 @@ garden_numeric('ceiling_g',garden_words('Maximum product for this area (g)','ا�
 
 function garden_layout_view(int $uid): void
 {
-    $rows=all('SELECT m.*,p.plant_ref,p.name_en,p.name_ar,p.name_bn,p.irrigation_group,z.name AS valve FROM garden_map m JOIN garden_plants p ON p.user_id=m.user_id AND p.id=m.plant_id LEFT JOIN garden_zones z ON z.id=m.zone_id AND z.user_id=m.user_id WHERE m.user_id=? ORDER BY m.y,m.x',[$uid]);
+    $rows=all('SELECT m.*,p.plant_ref,p.name_en,p.name_ar,p.name_bn,p.crop,p.irrigation_group,z.name AS valve FROM garden_map m JOIN garden_plants p ON p.user_id=m.user_id AND p.id=m.plant_id LEFT JOIN garden_zones z ON z.id=m.zone_id AND z.user_id=m.user_id WHERE m.user_id=? ORDER BY m.y,m.x',[$uid]);
     $cells=[];
     foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r; ?>
 <section class="card"><h2><?= e(garden_words('Plant positions','مواقع النباتات')) ?></h2>
 <p><?= e(garden_words('Each cell holds one plant or inventory group. Select an empty square to set its position, or a numbered square to move a planting.', 'تتسع كل خانة لنبات أو مجموعة. اختر خانة فارغة لتحديد الموقع أو رقماً لنقل نبات.')) ?></p>
-<div class="garden-grid" dir="ltr">
+<div class="gridscroll" dir="ltr"><div class="garden-grid" dir="ltr">
 <?php for($y=1;$y<=8;$y++): for($x=1;$x<=12;$x++):
     $r=$cells[$x.'-'.$y]??null;
     $label=chr(64+$x).$y; ?>
 <button type="button" data-x="<?= $x ?>" data-y="<?= $y ?>" data-plant="<?= (int)($r['plant_id']??0) ?>" data-zone="<?= (int)($r['zone_id']??0) ?>"
  class="<?= $r?'planted':'' ?>" aria-label="<?= e($label.' '.($r['plant_ref']??'')) ?>"><?= e($r ? $r['plant_id'] : $label) ?></button>
-<?php endfor; endfor; ?></div>
+<?php endfor; endfor; ?></div></div>
 <form method="post" class="form" id="garden-placement"><?php garden_hidden('place'); garden_plants_menu($uid); ?>
 <div class="garden-fields">
 <label><?= e(garden_words('Column','العمود')) ?><select name="x"><?php for($x=1;$x<=12;$x++): ?><option value="<?= $x ?>"><?= chr(64+$x) ?></option><?php endfor; ?></select></label>
@@ -227,7 +207,7 @@ function garden_zone_view(int $uid): void
 <?php if ($s): ?><p class="notice" dir="auto"><?= e(date('Y-m-d H:i',$s['measured_at']).' · '.$s['vwc'].'% VWC · '.$s['rain_mm'].' mm · '.($s['origin']==='sensor'?garden_words('Sensor','حساس'):garden_words('Manual','يدوي'))) ?></p><?php endif; ?>
 <details class="garden-detail"><summary><?= e(garden_words('Record a reading now','سجّل قراءة الآن')) ?></summary>
 <form class="form" method="post"><?php garden_hidden('sample',['id'=>$id]); ?>
-<div class="garden-fields"><?php garden_numeric('vwc',garden_words('Root zone (% VWC)','رطوبة الجذور (%)'),0,100); garden_numeric('rain_mm',garden_words('Rain in past 24 h (mm)','مطر آخر ٢٤ ساعة (مم)'),0,1000); ?></div>
+<div class="garden-fields"><?php garden_numeric('vwc',garden_words('Root zone (% VWC)','رطوبة الجذور (%)'),0,100); garden_numeric('rain_mm',garden_words('Rain in past 24 h (mm)','مطر آخر 24 ساعة (مم)'),0,1000); ?></div>
 <label><?= e(garden_words('Standing water or saturation?','مياه راكدة أو تربة مشبعة؟')) ?><select name="standing" required><option value="">—</option><option value="yes"><?= e(garden_words('Yes','نعم')) ?></option><option value="no"><?= e(garden_words('No','لا')) ?></option></select></label>
 <?php garden_button('Save reading','حفظ القراءة'); ?></form></details>
 <?php $start=(int)(ceil((now()+600)/60)*60);

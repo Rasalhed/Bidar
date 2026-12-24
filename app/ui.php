@@ -1,95 +1,111 @@
 <?php
 declare(strict_types=1);
 
-/* Small building blocks for the agreed interface (prototype, Oct 2026). Styles are in public/assets/ui.css. */
+/* Shared interface components. Styles: public/assets/app.css. Use these instead of writing markup again. */
+
+/** Arabic and English plurals. $ar = [one, two, few (3-10), many (11+)], $en = [one, other]; %d is the number. */
+function plural(int $n, array $ar, array $en): string
+{
+    if (lang() !== 'ar') return sprintf($n === 1 ? $en[0] : $en[1], $n);
+    $m = $n % 100;
+    $form = $n === 1 ? $ar[0] : ($n === 2 ? $ar[1] : ($m >= 3 && $m <= 10 ? $ar[2] : $ar[3]));
+    return sprintf($form, $n);
+}
+function answers_text(int $n): string
+{
+    return $n === 0 ? L('لا إجابات بعد', 'No answers yet') : plural($n, ['إجابة واحدة', 'إجابتان', '%d إجابات', '%d إجابة'], ['%d answer', '%d answers']);
+}
+function members_text(int $n): string { return $n === 0 ? L('لا أعضاء بعد', 'No members yet') : plural($n, ['عضو واحد', 'عضوان', '%d أعضاء', '%d عضواً'], ['%d member', '%d members']); }
+function plants_text(int $n): string { return $n === 0 ? L('العدد غير محدد', 'Quantity not set') : plural($n, ['نبتة واحدة', 'نبتتان', '%d نباتات', '%d نبتة'], ['%d plant', '%d plants']); }
 
 function initial(string $name): string
 {
     $n = trim(preg_replace('/^(م\.|د\.|Dr\.?|Eng\.?)\s*/u', '', trim($name)) ?? '');
     return $n === '' ? '?' : mb_strtoupper(mb_substr($n, 0, 1));
 }
+function first_name(string $name): string { return (preg_split('/\s+/u', trim($name)) ?: [''])[0]; }
 
-function first_name(string $name): string
+/** Where a piece of advice comes from. One label, one icon and one colour each, everywhere. */
+function trust(string $kind, string $extra = ''): string
 {
-    $p = preg_split('/\s+/u', trim($name)) ?: [''];
-    return $p[0];
+    $m = [
+        'ai' => ['spark', L('اقتراح الذكاء الاصطناعي', 'AI suggestion')],
+        'member' => ['user', L('عضو', 'Member')],
+        'draft' => ['note', L('دليل مسودة', 'Draft guide')],
+        'expert' => ['shield', L('راجعه خبير', 'Expert reviewed')],
+    ][$kind];
+    return '<span class="trust ' . $kind . '">' . icon($m[0]) . e($m[1] . ($extra !== '' ? ' · ' . $extra : '')) . '</span>';
 }
 
-/** Section heading with an optional "all" link on the far side. */
+/** Section heading with an optional link on the far side. */
 function sh(string $title, string $href = '', string $label = ''): string
 {
     return '<div class="sh"><h2>' . e($title) . '</h2>' . ($href !== '' ? '<a href="' . e(url($href)) . '">' . e($label !== '' ? $label : L('الكل', 'All')) . '</a>' : '') . '</div>';
 }
 
-/** One question as a white row: title, then "expert answered · n replies" or the place and time. */
+/** Nothing here yet: says why and offers the one useful next step. */
+function empty_state(string $text, string $href = '', string $label = '', string $art = ''): string
+{
+    return '<div class="empty">' . ($art !== '' ? botanical($art) : '') . '<p>' . e($text) . '</p>' . ($href !== '' ? '<a class="btn" href="' . e(url($href)) . '">' . e($label) . '</a>' : '') . '</div>';
+}
+
+function no_photo(): string { return '<span class="nophoto">' . icon('image') . e(L('لا توجد صورة', 'No photo')) . '</span>'; }
+
+function first_photo(string $type, int $id): ?string
+{
+    $p = one('SELECT path FROM photos WHERE owner_type = ? AND owner_id = ? ORDER BY id LIMIT 1', [$type, $id]);
+    return $p ? photo_url($p['path']) : null;
+}
+
+/** A crop drawing, or a leaf for plants without one. */
+function crop_art(string $crop): string { return botanical($crop) ?: icon('leaf'); }
+
+/** One question in a list. */
 function q_row(array $r): string
 {
-    $id = (int)$r['id'];
-    $thumb = one("SELECT path FROM photos WHERE owner_type = 'q' AND owner_id = ? ORDER BY id LIMIT 1", [$id]);
+    $id = (int)$r['id']; $n = (int)$r['answers_count'];
+    $thumb = first_photo('q', $id);
     $expert = (int)val("SELECT COUNT(*) FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' AND u.expert_level <> ''", [$id]) > 0;
-    $n = (int)$r['answers_count'];
-    $meta = ($r['crop'] ? crop_name((string)$r['crop']) . ' · ' : '') . ($r['wilayat'] ? wilayat_name((string)$r['wilayat']) . ' · ' : '') . ago((int)$r['created_at']);
-    $line = $expert ? '<span class="ok">' . e(L('رد خبير موثّق', 'Verified expert replied') . ' · ' . sprintf(t('n_answers'), $n)) . '</span>'
-        : '<span class="meta">' . e($n ? sprintf(t('n_answers'), $n) : L('بانتظار إجابة', 'Waiting for an answer')) . ' · ' . e($meta) . '</span>';
-    $body = '<strong>' . e($r['title']) . '</strong>' . $line;
-    if ($thumb) return '<a class="qrow withimg" href="' . e(url('/questions/' . $id)) . '"><img src="' . e(photo_url($thumb['path'])) . '" alt="" loading="lazy"><div>' . $body . '</div></a>';
-    return '<a class="qrow" href="' . e(url('/questions/' . $id)) . '">' . $body . '</a>';
+    $meta = array_filter([$r['crop'] ? crop_name((string)$r['crop']) : '', $r['wilayat'] ? wilayat_name((string)$r['wilayat']) : '', ago((int)$r['created_at'])]);
+    return '<a class="qrow" href="' . e(url('/questions/' . $id)) . '"><div class="grow"><h3 dir="auto">' . e($r['title']) . '</h3><div class="meta">'
+        . ($expert ? '<span class="trust expert">' . icon('shield') . e(L('أجاب خبير', 'Expert answered')) . '</span>' : '')
+        . '<span>' . e($n ? answers_text($n) : L('بانتظار إجابة', 'Waiting for an answer')) . '</span><span>' . e(implode(' · ', $meta)) . '</span></div></div>'
+        . ($thumb ? '<img src="' . e($thumb) . '" alt="" width="76" height="76" loading="lazy">' : '') . '</a>';
 }
 
-/** Product card for the Marketplace grid. */
+/** One listing in the market grid. */
 function product_card(array $r): string
 {
-    $thumb = one("SELECT path FROM photos WHERE owner_type = 'l' AND owner_id = ? ORDER BY id LIMIT 1", [$r['id']]);
-    $art = $thumb ? '<img src="' . e(photo_url($thumb['path'])) . '" alt="" loading="lazy">' : (listing_art($r) ?: icon('store'));
-    return '<a class="pcard" href="' . e(url('/market/' . $r['id'])) . '">' . (!empty($r['trusted']) ? '<span class="vbadge">' . e(L('بائع موثّق', 'Verified seller')) . '</span>' : '')
-        . '<div class="ph">' . $art . '</div><div class="pb"><span class="pt">' . e($r['title']) . '</span><span class="pp">' . price_text($r) . '</span>'
-        . ($r['wilayat'] ? '<span class="pm">' . e(wilayat_name((string)$r['wilayat'])) . '</span>' : '') . '</div></a>';
+    $thumb = first_photo('l', (int)$r['id']);
+    return '<a class="pcard" href="' . e(url('/market/' . $r['id'])) . '">' . ($thumb ? '<img src="' . e($thumb) . '" alt="" loading="lazy">' : no_photo())
+        . '<div class="pb"><h3 dir="auto">' . e($r['title']) . '</h3><span class="price">' . price_text($r) . '</span>'
+        . ($r['wilayat'] ? '<span class="muted small">' . e(wilayat_name((string)$r['wilayat'])) . '</span>' : '')
+        . (!empty($r['trusted']) ? '<span class="badge ok">' . e(L('بائع موثّق', 'Verified seller')) . '</span>' : '') . '</div></a>';
 }
 
-/** Small listing row (crop page, Heal your plant). */
+/** Listing as a row inside another page. */
 function mini_listing(array $r): string
 {
-    $thumb = one("SELECT path FROM photos WHERE owner_type = 'l' AND owner_id = ? ORDER BY id LIMIT 1", [$r['id']]);
-    $art = $thumb ? '<img src="' . e(photo_url($thumb['path'])) . '" alt="" loading="lazy">' : listing_art($r);
-    return '<a class="mini" href="' . e(url('/market/' . $r['id'])) . '"><span class="ph">' . $art . '</span><span class="grow">' . e($r['title']) . '</span><span class="pp">' . price_text($r) . '</span></a>';
+    $thumb = first_photo('l', (int)$r['id']);
+    return '<a href="' . e(url('/market/' . $r['id'])) . '"><span class="ico">' . ($thumb ? '<img src="' . e($thumb) . '" alt="" loading="lazy">' : icon('store')) . '</span><span class="grow" dir="auto">' . e($r['title']) . '</span><span class="price">' . price_text($r) . '</span></a>';
 }
 
-/** A drawing for a listing without photos: the crop named in its title, else nothing. */
-function listing_art(array $r): string
+function expert_row(array $x): string
 {
-    $t = mb_strtolower((string)$r['title']);
-    foreach (page_crops() as $slug => $c) {
-        if (mb_stripos($t, mb_strtolower($c[0])) !== false || mb_stripos($t, mb_strtolower($c[1])) !== false) return botanical($slug);
-    }
-    return '';
+    return '<a href="' . e(url('/expert/' . $x['id'])) . '"><span class="av g">' . e(initial((string)$x['name'])) . '</span><span class="grow"><b>' . e($x['name']) . '</b><span class="sub"><span class="badge ok">' . e(expert_level_name((string)$x['expert_level'])) . '</span> ' . e((string)($x['expert_title'] ?? '')) . '</span>'
+        . (!empty($x['expert_specialties']) ? '<span class="sub">' . e($x['expert_specialties']) . '</span>' : '') . '</span><span class="end">' . icon('chev') . '</span></a>';
 }
 
-/** Expert chip: avatar initial, name and level. */
-function expert_chip(array $x, int $i = 0): string
-{
-    return '<a href="' . e(url('/expert/' . $x['id'])) . '"><span class="av ' . ($i % 2 ? 't' : 'g') . '">' . e(initial((string)$x['name'])) . '</span><span><b>' . e($x['name']) . '</b><small>' . e(expert_level_name((string)$x['expert_level'])) . '</small></span></a>';
-}
-
-/** Community screens share one header, the three tabs of the prototype and the "new question" button. */
+/** The three Community sections. */
 function community_top(string $tab): string
 {
-    $tabs = ['groups' => ['/groups', L('المجموعات', 'Groups')], 'questions' => ['/questions', L('الأسئلة', 'Questions')], 'experts' => ['/experts', L('الخبراء', 'Experts')]];
-    $h = '<h1 class="deskonly">' . e(L('المجتمع', 'Community')) . '</h1><nav class="seg" aria-label="' . e(L('أقسام المجتمع', 'Community sections')) . '">';
+    $tabs = ['questions' => ['/questions', L('الأسئلة', 'Questions')], 'groups' => ['/groups', L('المجموعات', 'Groups')], 'experts' => ['/experts', L('الخبراء', 'Experts')]];
+    $h = '<div class="pagehead"><h1>' . e(L('المجتمع', 'Community')) . '</h1><a class="btn" href="' . e(url('/ask')) . '">' . icon('plus') . e(L('اسأل سؤالاً', 'Ask a question')) . '</a></div><nav class="seg" aria-label="' . e(L('أقسام المجتمع', 'Community sections')) . '">';
     foreach ($tabs as $k => [$href, $label]) $h .= '<a href="' . e(url($href)) . '"' . ($k === $tab ? ' class="on" aria-current="page"' : '') . '>' . e($label) . '</a>';
     return $h . '</nav>';
 }
 
-function community_head(): array
-{
-    return ['tab' => true, 'title' => L('المجتمع', 'Community'), 'action' => '<a class="round" href="' . e(url('/search')) . '" aria-label="' . e(t('search')) . '">' . icon('search') . '</a>'];
-}
-
-function fab_ask(string $q = ''): string
-{
-    return '<a class="fab" href="' . e(url('/ask' . $q)) . '">' . icon('plus') . e(L('سؤال جديد', 'New question')) . '</a>';
-}
-
-/** The line under a crop's name on its page. */
+/** The line under a crop's name. */
 function crop_subtitle(string $slug): string
 {
     $v = [
@@ -99,4 +115,45 @@ function crop_subtitle(string $slug): string
         'bee' => ['تربية النحل وعسل السدر', 'Beekeeping and sidr honey'],
     ];
     return isset($v[$slug]) ? L($v[$slug][0], $v[$slug][1]) : L('دليلك للعناية بالمحصول', 'Your crop care guide');
+}
+
+/** Crop chooser with drawings. $type radio or checkbox. Nothing is selected unless $sel says so. */
+function crop_picker(string $name, array $keys, array $sel, string $legend, string $type = 'radio', bool $required = false): string
+{
+    $h = '<fieldset class="croppick"' . ($type === 'radio' && $required ? ' data-required' : '') . '><legend>' . e($legend) . '</legend>';
+    foreach ($keys as $k) {
+        if (!isset(crops()[$k])) continue;
+        $h .= '<label><input type="' . $type . '" name="' . e($name) . '" value="' . e($k) . '"' . (in_array($k, $sel, true) ? ' checked' : '') . ($required && $type === 'radio' ? ' required' : '') . '><span class="tile">' . crop_art($k) . e(crop_name($k)) . '</span></label>';
+    }
+    return $h . '</fieldset>';
+}
+
+/** Messages at the top of a form, linked to the field when $err has a field name as its key. */
+function errs(array $err): string
+{
+    if (!$err) return '';
+    $h = '';
+    foreach (array_unique($err) as $k => $x) $h .= '<li>' . (is_string($k) ? '<a href="#f-' . e($k) . '">' . e($x) . '</a>' : e($x)) . '</li>';
+    return '<div class="flash err" role="alert" tabindex="-1" data-errors><ul>' . $h . '</ul></div>';
+}
+/** Attributes for a field: id, plus the error state when this field failed. */
+function fattr(string $k, array $err): string
+{
+    return ' id="f-' . e($k) . '"' . (isset($err[$k]) ? ' aria-invalid="true" aria-describedby="e-' . e($k) . '"' : '');
+}
+function ferr(string $k, array $err): string { return isset($err[$k]) ? '<span class="ferr" id="e-' . e($k) . '">' . e($err[$k]) . '</span>' : ''; }
+
+/**
+ * Photo picker: take or choose, see each photo large, remove, and keep them if the form comes back with an error.
+ * $form is the draft name used by collect_photos().
+ */
+function photo_picker(string $form, int $max, bool $hint = true): string
+{
+    $kept = draft_photos($form);
+    $accept = 'image/jpeg,image/png,image/webp';
+    $h = '<div class="photos-pick" data-photos data-max="' . $max . '"><div class="shots' . (count($kept) === 1 ? ' one' : '') . '">';
+    foreach ($kept as $p) $h .= '<figure class="shot" data-kept><img src="' . e(photo_url($p)) . '" alt="' . e(L('الصورة المختارة', 'Chosen photo')) . '"><label><input type="checkbox" name="keep[]" value="' . e($p) . '" checked>' . e(L('إبقاء', 'Keep')) . '</label></figure>';
+    return $h . '</div><div class="pickrow"><label class="btn ghost">' . icon('cam') . '<span>' . e(L('التقط صورة', 'Take a photo')) . '</span><input type="file" name="photos[]" accept="' . $accept . '" capture="environment"></label>'
+        . '<label class="btn ghost">' . icon('image') . '<span>' . e($max > 1 ? L('اختر صوراً', 'Choose photos') : L('اختر صورة', 'Choose a photo')) . '</span><input type="file" name="photos[]" accept="' . $accept . '"' . ($max > 1 ? ' multiple' : '') . '></label></div>'
+        . '<p class="hint" data-photo-status role="status">' . ($hint ? e(sprintf(t('photos_hint'), $max)) : '') . '</p></div>';
 }

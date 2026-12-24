@@ -20,7 +20,7 @@ function garden_plan_inputs(int $uid,array $plant,string $start,int $months): ar
         $monthsData[$m->format('Y-m')]=array_values(array_unique($rules));
     }
     return [
-        'species'=>$plant['crop'] ?: garden_label($plant,'name'), 'age'=>$plant['age'] ?: null,
+        'species'=>$plant['crop'] ?: garden_label($plant,'name'), 'age'=>$plant['age'] ?: (['young'=>'under 3 years','mid'=>'3-7 years','old'=>'over 7 years'][$plant['age_band']??'']??null),
         'quantity'=>(int)$plant['qty'],'town'=>$p['location']??null,'elevation_m'=>$p['elevation']??null,
         'latest_observation'=>$obs,'latest_lab'=>$lab ? ['date'=>$lab['measured'],'values'=>json_decode($lab['readings'],true)] : null,
         'start'=>$start,'months'=>$monthsData,

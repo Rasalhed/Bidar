@@ -14,7 +14,14 @@ function base_path(): string
 }
 function url(string $path = '/'): string { return base_path() . $path; }
 function asset(string $p): string { return base_path() . '/assets/' . ltrim($p, '/'); }
-function redirect(string $path): never { header('Location: ' . (str_starts_with($path, 'http') ? $path : url($path))); exit; }
+function redirect(string $path): never
+{
+    $to = str_starts_with($path, 'http') ? $path : url($path);
+    // Forms sent by app.js (with upload progress) read the next address from JSON instead of following a redirect.
+    if (($_SERVER['HTTP_X_BIDAR'] ?? '') === 'form') { header('Content-Type: application/json'); echo json_encode(['location' => $to]); exit; }
+    header('Location: ' . $to);
+    exit;
+}
 function is_post(): bool { return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'; }
 function post(string $k, string $d = ''): string { $v = $_POST[$k] ?? $d; return is_string($v) ? trim($v) : $d; }
 function qs(string $k, string $d = ''): string { $v = $_GET[$k] ?? $d; return is_string($v) ? trim($v) : $d; }
@@ -44,13 +51,22 @@ function throttle_count(string $key, int $window): int
     return (int)val('SELECT COUNT(*) FROM throttle WHERE k = ? AND ts > ?', [$key, now() - $window]);
 }
 
-function fmt_date(int $ts): string { return date('Y-m-d', $ts); }
+function fmt_date(int $ts): string { return date('j', $ts) . ' ' . month_name((int)date('n', $ts)) . ' ' . date('Y', $ts); }
+/** A due date in words: today, tomorrow, late by n days, or the date. */
+function due_text(string $day): string
+{
+    $n = (int)round((strtotime($day) - strtotime(date('Y-m-d'))) / 86400);
+    if ($n === 0) return L('اليوم', 'Today');
+    if ($n === 1) return L('غداً', 'Tomorrow');
+    if ($n < 0) return plural(-$n, ['متأخرة يوماً', 'متأخرة يومين', 'متأخرة %d أيام', 'متأخرة %d يوماً'], ['%d day late', '%d days late']);
+    return fmt_date((int)strtotime($day));
+}
 function ago(int $ts): string
 {
     $d = max(0, now() - $ts);
-    if ($d < 3600) return sprintf(t('ago_min'), max(1, intdiv($d, 60)));
-    if ($d < 86400) return sprintf(t('ago_hour'), intdiv($d, 3600));
-    if ($d < 86400 * 30) return sprintf(t('ago_day'), intdiv($d, 86400));
+    if ($d < 3600) return plural(max(1, intdiv($d, 60)), ['قبل دقيقة', 'قبل دقيقتين', 'قبل %d دقائق', 'قبل %d دقيقة'], ['%d minute ago', '%d minutes ago']);
+    if ($d < 86400) return plural(intdiv($d, 3600), ['قبل ساعة', 'قبل ساعتين', 'قبل %d ساعات', 'قبل %d ساعة'], ['%d hour ago', '%d hours ago']);
+    if ($d < 86400 * 30) return plural(intdiv($d, 86400), ['قبل يوم', 'قبل يومين', 'قبل %d أيام', 'قبل %d يوماً'], ['%d day ago', '%d days ago']);
     return fmt_date($ts);
 }
 

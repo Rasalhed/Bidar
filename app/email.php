@@ -80,7 +80,10 @@ function h_verify_email(): void
                 }
                 login_user($id);
                 flash('ok', t('welcome_msg'));
-                redirect('/');
+                // Go back to what the person was doing when they were asked to join.
+                $next = safe_next($_SESSION['next'] ?? '/');
+                unset($_SESSION['next']);
+                redirect($next);
             }
             $err[] = L('رمز التأكيد غير صحيح. راجع آخر رسالة وصلتك.', 'Incorrect code. Check the latest email from Bidar.');
         }
@@ -89,7 +92,7 @@ function h_verify_email(): void
     if (!$active) $err[] = L('لم يعد هذا الرمز صالحاً. اطلب رمزاً جديداً.', 'This code is no longer valid. Request a new code.');
     $title = L('تأكيد البريد الإلكتروني', 'Verify your email');
     ob_start(); ?>
-<div class="card narrow">
+<div class="solo stack">
 <h1><?= e($title) ?></h1>
 <p><?= e(L('أرسلنا رمزاً من ستة أرقام إلى', 'We sent a six-digit code to')) ?> <bdi dir="ltr"><?= e($p['email']) ?></bdi></p>
 <?= errs($err) ?>

@@ -35,10 +35,20 @@ foreach(schema_sql2()['tables'] as $ddl) {
 set_setting('schema_v','4');
 q('INSERT INTO garden_profiles (user_id,name,updated_at) VALUES (?,?,?)',[$uid,'بستان',now()]);
 $plant=ins('INSERT INTO garden_plants (user_id,plant_ref,name_en,name_bn,crop,created_at) VALUES (?,?,?,?,?,?)',[$uid,'A','Lime','লেবু','lemon',now()]);
+// Entries in the two older lists, before the plant lists are joined (version 6).
+foreach([['date',12],['lemon',3]] as [$c,$n]) q('INSERT INTO care_trees (user_id,crop,qty,age,irrigation,water,wilayat,created_at) VALUES (?,?,?,?,?,?,?,?)',[$uid,$c,$n,'mid','drip','well','barka',now()]);
+foreach(['date','mango'] as $c) q('INSERT INTO my_crops (user_id,crop) VALUES (?,?)',[$uid,$c]);
 ensure_schema();
 install_schema();
-verify(val("SELECT v FROM settings WHERE k='schema_v'")==='5' && val('SELECT name FROM garden_profiles')==='بستان'
+verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT name FROM garden_profiles')==='بستان'
     && val('SELECT name_bn FROM garden_plants')==='লেবু' && (int)val('SELECT COUNT(*) FROM users')===1,'repeat migration preserves existing multilingual data');
+
+$date=one("SELECT * FROM garden_plants WHERE crop='date'");
+verify((int)val('SELECT COUNT(*) FROM garden_plants')===3 && (int)$date['qty']===12 && $date['irrigation']==='drip' && $date['age_band']==='mid','care calendar entry copied into the plant list once');
+verify((int)val("SELECT qty FROM garden_plants WHERE crop='mango'")===0,'crop from My crops joins without an invented quantity');
+verify((int)val("SELECT COUNT(*) FROM garden_plants WHERE crop='lemon'")===1 && (int)val("SELECT plant_id FROM care_trees WHERE crop='lemon'")===0,'possible duplicate waits for the grower');
+verify((int)val('SELECT COUNT(*) FROM care_trees')===2 && (int)val('SELECT COUNT(*) FROM my_crops')===2,'older lists are kept');
+q('DELETE FROM garden_plants WHERE id<>?',[$plant]);
 
 $_SESSION=['uid'=>$uid];
 $_POST=['consent'=>'1'];

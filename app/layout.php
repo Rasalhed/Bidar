@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+/** Line icons drawn on a 24-unit grid. */
 function icon(string $n): string
 {
     $p = [
@@ -15,6 +16,12 @@ function icon(string $n): string
         'save' => '<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>',
         'world' => '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
         'close' => '<path d="M6 6l12 12M6 18 18 6"/>',
+        'check' => '<path d="M4 12.5 9.5 18 20 6.5"/>',
+        'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/>',
+        'note' => '<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/>',
+        'share' => '<path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v7h14v-7"/>',
+        'trash' => '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>',
+        'warn' => '<path d="M12 4 2.5 20h19zM12 10v4.5M12 17.5h.01"/>',
         'home' => '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
         'q' => '<path d="M4 5h16v11H9l-5 4z"/>',
         'shop' => '<path d="M4 8h16l-1 12H5zM8 8a4 4 0 018 0"/>',
@@ -44,111 +51,101 @@ function icon(string $n): string
     return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }
 
+/**
+ * Page shell: header, tabs, messages, footer.
+ * $o: back (path or false), desc, noindex, actions (save/share row), class (extra body class).
+ */
 function page(string $title, string $html, array $o = []): void
 {
     $u = current_user();
-    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-    $path = substr($path, strlen(base_path())) ?: '/';
+    $path = current_path();
+    $home = $path === '/';
+    $back = $home ? false : ($o['back'] ?? parent_path($path));
     $other = lang() === 'ar' ? 'en' : 'ar';
-    $desc = $o['desc'] ?? t('meta_desc');
+    $css = (int)filemtime(PUBLIC_DIR . '/assets/app.css');
+    $js = (int)filemtime(PUBLIC_DIR . '/assets/app.js');
+    $unread = $u ? unread_count((int)$u['id']) : 0;
+    $prompt = L('ابحث عن محصول أو آفة أو سؤال', 'Search crops, pests or questions');
     ?><!doctype html>
 <html lang="<?= e(lang()) ?>" dir="<?= e(dir_attr()) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title === t('site_name') ? $title : $title . ' · ' . t('site_name')) ?></title>
-<meta name="description" content="<?= e($desc) ?>">
+<meta name="description" content="<?= e($o['desc'] ?? t('meta_desc')) ?>">
 <meta name="theme-color" content="#1E5B3A">
 <?php if (!empty($o['noindex'])): ?><meta name="robots" content="noindex"><?php endif; ?>
 <link rel="icon" href="<?= e(url('/favicon.svg')) ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
 <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="<?= e(asset('style.css')) ?>?v=orchard1">
-<link rel="stylesheet" href="<?= e(asset('ui.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR . '/assets/ui.css') ?>">
+<link rel="preload" href="<?= e(asset('fonts/almarai-regular.woff2')) ?>" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="<?= e(asset('app.css')) ?>?v=<?= $css ?>">
 </head>
-<body class="<?= $path === '/' ? ($u ? 'landing' : 'landing visiting') : 'inside' ?><?= empty($o['head']) ? ' plainhead' : '' ?>">
-<a class="skip" href="#content"><?= e(L('تخطّ إلى المحتوى','Skip to content')) ?></a>
-<header class="top">
-<?= app_head($path, $title, $o) ?>
-  <div class="wrap bar">
-    <a class="brand" href="<?= e(url('/')) ?>" aria-label="<?= e(t('site_name')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>"></a>
-    <?= site_nav($path) ?>
-    <div class="utilities">
-    <?php if ($path !== '/'): ?><a href="<?= e(url('/search')) ?>" aria-label="<?= e(t('search')) ?>"><?= icon('search') ?></a><?php endif; ?>
-    <button type="button" hidden id="saved-open" aria-label="<?= e(L('المحفوظات','Saved pages')) ?>"><?= icon('save') ?><i></i></button>
-    <?php if ($u): $nn = function_exists('unread_count') ? unread_count((int)$u['id']) : 0; ?><a class="bell" href="<?= e(url('/notifications')) ?>" aria-label="<?= e(t('m_notifications')) ?>"><?= icon('bell') ?><?php if ($nn): ?><b><?= (int)$nn ?></b><?php endif; ?></a><?php endif; ?>
-    <a class="lang" href="<?= e(url('/lang/' . $other)) ?>"><?= icon('world') ?><?= $other === 'en' ? 'English' : 'العربية' ?></a>
-    </div>
-  </div>
-</header>
-<dialog id="saved-panel" aria-labelledby="saved-title">
-<div class="head"><h2 id="saved-title"><?= e(L('محفوظاتي على هذا الجهاز','Saved on this device')) ?></h2>
-<form method="dialog"><button aria-label="<?= e(L('إغلاق','Close')) ?>"><?= icon('close') ?></button></form></div>
-<p class="muted"><?= e(L('افتح صفحة محصول أو سؤال أو إعلان واضغط على حفظ للعودة إليه هنا.','Open a crop, question or listing and choose Save to find it here.')) ?></p>
-<ul class="rows"></ul></dialog>
-<?= function_exists('alerts_strip') ? alerts_strip($u) : '' ?>
+<body class="<?= $home ? ($u ? 'today' : 'visiting') : 'inside' ?>">
+<a class="skip" href="#content"><?= e(L('تخطّ إلى المحتوى', 'Skip to content')) ?></a>
+<header class="top"><div class="wrap bar">
+<?php if ($back !== false): ?><a class="iconbtn back" href="<?= e(url($back)) ?>" aria-label="<?= e(L('رجوع', 'Back')) ?>"><span class="flip"><?= icon('back') ?></span></a><?php endif; ?>
+<a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>" width="132" height="34"></a>
+<?= top_nav($path) ?>
+<span class="gap"></span>
+<form class="sbox topsearch" role="search" action="<?= e(url('/search')) ?>"><?= icon('search') ?><input type="search" name="s" minlength="2" maxlength="80" required placeholder="<?= e(t('search')) ?>" aria-label="<?= e($prompt) ?>"></form>
+<a class="iconbtn findbtn" href="<?= e(url('/search')) ?>" aria-label="<?= e($prompt) ?>"><?= icon('search') ?></a>
+<?php if ($u): ?>
+<a class="iconbtn" href="<?= e(url('/notifications')) ?>" aria-label="<?= e(t('m_notifications') . ($unread ? ' (' . $unread . ')' : '')) ?>"><?= icon('bell') ?><?php if ($unread): ?><b aria-hidden="true"><?= min(99, $unread) ?></b><?php endif; ?></a>
+<a class="iconbtn" href="<?= e(url('/account')) ?>" aria-label="<?= e(t('nav_account')) ?>"><span class="av sm"><?= e(initial((string)$u['name'])) ?></span></a>
+<?php else: ?>
+<a class="iconbtn" href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>" aria-label="<?= $other === 'en' ? 'English' : 'العربية' ?>"><?= $other === 'en' ? 'EN' : 'ع' ?></a>
+<a class="iconbtn" href="<?= e(url('/login')) ?>" aria-label="<?= e(t('login')) ?>"><?= icon('user') ?></a>
+<?php endif; ?>
+</div></header>
+<?= $home ? '' : alerts_strip($u) ?>
 <main class="wrap" id="content">
-<?php if (preg_match('~^/(crops|library|questions|market|guides)/[a-z0-9-]+$~D',$path,$match)): ?>
+<?php foreach (flashes() as [$ty, $m]): ?><div class="flash <?= e($ty) ?>" role="status"><?= e($m) ?></div><?php endforeach; ?>
+<?= $html ?>
+<?php if (preg_match('~^/(crops|library|questions|market|guides)/[a-z0-9-]+$~D', $path)): ?>
 <div class="page-actions">
-<a href="<?= e(url('/'.$match[1])) ?>"><?= icon('forward') ?><?= e(['crops'=>L('المحاصيل','Crops'),'library'=>L('المكتبة','Library'),'questions'=>t('nav_questions'),'market'=>t('nav_market'),'guides'=>t('nav_guides')][$match[1]]) ?></a>
 <button hidden type="button" id="save-current" data-title="<?= e($title) ?>"><?= icon('save') ?><span></span></button>
-<a href="<?= e('https://wa.me/?text='.rawurlencode($title.' '.rtrim(cfg('base_url',''),'/').$path)) ?>" target="_blank" rel="noopener noreferrer"><?= e(L('واتساب','WhatsApp')) ?></a>
+<a data-share href="<?= e('https://wa.me/?text=' . rawurlencode($title . ' ' . rtrim((string)cfg('base_url', ''), '/') . url($path))) ?>" target="_blank" rel="noopener noreferrer"><?= icon('share') ?><?= e(L('شارك عبر واتساب', 'Share on WhatsApp')) ?></a>
 </div>
 <?php endif; ?>
-<?php foreach (flashes() as [$ty, $m]): ?><div class="flash <?= e($ty) ?>"><?= e($m) ?></div><?php endforeach; ?>
-<?= empty($o['head']) ? preg_replace('/<h1(?=[\s>])/', '<h1 data-bar-title', $html, 1) : $html ?>
 </main>
-<footer class="foot">
-  <div class="wrap">
-    <a class="<?= $path === '/' ? 'deskonly' : '' ?>" href="<?= e(url('/')) ?>"><img width="134" src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>"></a>
-    <p class="sandbox"><?= e(t('sandbox_notice')) ?></p>
-    <p><a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a> · <a href="<?= e(url('/privacy')) ?>"><?= e(t('privacy')) ?></a> · <a href="<?= e(url('/about')) ?>"><?= e(t('about')) ?></a></p>
-    <p class="small"><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? (cfg('owner_name_ar') ?: 'غذاء المستقبل') : (cfg('owner_name_en') ?: 'Future Foods LLC')) ?></p>
-  </div>
-</footer>
-<?= bottom_nav($path) ?>
-<?php if ($path === '/garden/layout'): ?><script src="<?= e(asset('garden.js')) ?>?v=1" defer></script><?php endif; ?>
-<script src="<?= e(asset('app.js')) ?>?v=proto1" defer></script>
+<footer class="foot"><div class="wrap">
+<nav aria-label="<?= e(L('روابط إضافية', 'More links')) ?>"><a href="<?= e(url('/menu')) ?>"><?= e(L('كل الصفحات', 'All pages')) ?></a><a href="<?= e(url('/saved')) ?>"><?= e(L('المحفوظات', 'Saved pages')) ?></a><a href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>"><?= $other === 'en' ? 'English' : 'العربية' ?></a><a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a><a href="<?= e(url('/privacy')) ?>"><?= e(t('privacy')) ?></a><a href="<?= e(url('/about')) ?>"><?= e(t('about')) ?></a></nav>
+<?php if ($u && $path !== '/account'): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
+<p><?= e(t('sandbox_notice')) ?></p>
+<p><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? (cfg('owner_name_ar') ?: 'غذاء المستقبل') : (cfg('owner_name_en') ?: 'Future Foods LLC')) ?></p>
+</div></footer>
+<?= tab_nav($path) ?>
+<?php if ($path === '/garden/layout'): ?><script src="<?= e(asset('garden.js')) ?>?v=2" defer></script><?php endif; ?>
+<script src="<?= e(asset('app.js')) ?>?v=<?= $js ?>" defer></script>
 </body>
 </html><?php
 }
 
-/** Parent page for the phone back arrow. */
+function current_path(): string
+{
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    return substr($path, strlen(base_path())) ?: '/';
+}
+
+/** Where the phone back arrow goes. */
 function parent_path(string $path): string
 {
     $seg = explode('/', trim($path, '/'));
-    $map = ['questions' => '/questions', 'q' => '/questions', 'market' => '/market', 'crops' => '/crops', 'library' => '/library', 'guides' => '/guides', 'groups' => '/groups', 'expert' => '/experts', 'heal' => '/heal', 'garden' => '/garden', 'orders' => '/my-listings', 'quotes' => '/quotes', 'notifications' => '/account'];
-    if (count($seg) > 1 && isset($map[$seg[0]])) return $map[$seg[0]];
-    return '/';
+    if (count($seg) > 1) {
+        $map = ['questions' => '/questions', 'market' => '/market', 'crops' => '/crops', 'library' => '/library', 'guides' => '/guides', 'groups' => '/groups', 'expert' => '/experts', 'heal' => '/heal', 'garden' => '/garden', 'orders' => '/my-listings', 'quotes' => '/quotes', 'notifications' => '/notifications', 'growers' => '/growers'];
+        return $map[$seg[0]] ?? '/';
+    }
+    $map = ['care' => '/garden', 'my-crops' => '/garden', 'soil' => '/garden', 'library' => '/crops', 'guides' => '/crops', 'ask' => '/questions', 'sell' => '/market', 'shops' => '/market', 'my-listings' => '/account', 'my-groups' => '/account', 'saved' => '/account', 'quotes' => '/account', 'admin' => '/account'];
+    $to = $map[$seg[0]] ?? '/';
+    return $to === '/garden' && !current_user() ? '/crops' : ($to === '/account' && !current_user() ? '/' : $to);
 }
 
-/**
- * Phone header, as in the agreed prototype (Dec 2026):
- *  - Home: logo + بيدار, language pill, bell, menu.
- *  - Main sections (Community, Marketplace, My account): big page title with its action button.
- *  - Inner pages: white bar with a back arrow and the page title.
- * $o['head'] = ['title' => .., 'action' => html, 'tab' => true (big title, no back), 'back' => url, 'band' => true (no bar, page draws its own band)]
- */
-function app_head(string $path, string $title, array $o): string
+/** Render a template from app/views with the given variables. */
+function view(string $__name, array $__vars = []): string
 {
-    $h = $o['head'] ?? [];
-    $u = current_user();
-    $other = lang() === 'ar' ? 'en' : 'ar';
-    $tools = '<a class="ah-lang" href="' . e(url('/lang/' . $other)) . '" lang="' . $other . '">' . ($other === 'en' ? 'EN' : 'ع') . '</a>';
-    if ($u) { $nn = function_exists('unread_count') ? unread_count((int)$u['id']) : 0; $tools .= '<a class="ah-icon" href="' . e(url('/notifications')) . '" aria-label="' . e(t('m_notifications')) . '">' . icon('bell') . ($nn ? '<b>' . (int)$nn . '</b>' : '') . '</a>'; }
-    $tools .= '<a class="ah-icon menubtn" id="menubtn" href="' . e(url('/menu')) . '" aria-label="' . e(t('menu')) . '" aria-controls="mainnav" aria-expanded="false">' . icon('menu') . '</a>';
-    if ($path === '/') {
-        return '<div class="apphead home"><a class="ah-brand" href="' . e(url('/')) . '"><img src="' . e(asset('img/logo-wide.svg')) . '" alt="' . e(t('site_name')) . '" width="134" style="width:134px;max-width:100%;height:auto;border-radius:0"></a><span class="ah-gap"></span>' . $tools . '</div>';
-    }
-    $t = $h['title'] ?? $title;
-    if (!empty($h['band'])) {
-        return '<div class="apphead band"><a class="ah-back" href="' . e(url($h['back'] ?? parent_path($path))) . '" aria-label="' . e(L('رجوع', 'Back')) . '">' . icon('back') . '</a><span class="ah-gap"></span>' . $tools . '</div>';
-    }
-    if (!empty($h['tab'])) {
-        return '<div class="apphead tab"><h1 class="ah-title">' . e($t) . '</h1><span class="ah-gap"></span>' . ($h['action'] ?? '') . $tools . '</div>';
-    }
-    return '<div class="apphead bar"><a class="ah-back" href="' . e(url($h['back'] ?? parent_path($path))) . '" aria-label="' . e(L('رجوع', 'Back')) . '">' . icon('back') . '</a><span class="ah-title">' . e($t) . '</span><span class="ah-gap"></span>' . ($h['action'] ?? '') . $tools . '</div>';
+    extract($__vars, EXTR_SKIP);
+    ob_start();
+    require APP_DIR . '/views/' . $__name . '.php';
+    return (string)ob_get_clean();
 }

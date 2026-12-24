@@ -57,7 +57,7 @@ check('admin created (redirect)', s == 302)
 s, h, _ = req(a, '/login'); 
 s, h, _ = req(a, '/login', {'csrf': csrf(h), 'id': 'admin@example.com', 'password': 'a-very-long-admin-pass'})
 check('admin login', s == 302)
-s, h, _ = req(a, '/admin'); check('admin page loads', s == 200 and 'chipopt' in h)
+s, h, _ = req(a, '/admin'); check('admin page loads', s == 200 and 'class="queue"' in h)
 
 # --- signup rules
 u = client()

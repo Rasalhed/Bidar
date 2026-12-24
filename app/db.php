@@ -214,7 +214,15 @@ function schema_sql2(): array
       start_at INT NOT NULL, seconds INT NOT NULL, litres DOUBLE NOT NULL, status VARCHAR(16) NOT NULL,
       created_at INT NOT NULL, updated_at INT NOT NULL
     )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_log (
+      id $pk, user_id INT NOT NULL, plant_id INT NOT NULL, kind VARCHAR(12) NOT NULL, day VARCHAR(10) NOT NULL, note TEXT, created_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_care (
+      user_id INT NOT NULL, crop VARCHAR(30) NOT NULL, ym VARCHAR(6) NOT NULL, task_key VARCHAR(12) NOT NULL,
+      state VARCHAR(6) NOT NULL, until_day VARCHAR(10) NOT NULL DEFAULT '', updated_at INT NOT NULL, PRIMARY KEY (user_id, crop, ym, task_key)
+    )$tail";
     $idx = [
+        'CREATE INDEX idx_glog_owner ON garden_log (user_id, plant_id)',
         'CREATE INDEX idx_gplan_owner ON garden_plans (user_id, id)',
         'CREATE INDEX idx_grun_owner ON garden_runs (user_id, zone_id, start_at)',
         'CREATE INDEX idx_glab_owner ON garden_lab (user_id, measured)',
@@ -255,9 +263,18 @@ function migrate_columns(): void
     add_column('answers', 'helpful_n', 'INT NOT NULL DEFAULT 0');
     add_column('answers', 'audio', "VARCHAR(190) NOT NULL DEFAULT ''");
     add_column('listings', 'sold_at', 'INT NOT NULL DEFAULT 0');
+    // Version 6: one plant record. garden_plants is the only plant list; care_trees and my_crops are kept as history.
+    add_column('garden_plants', 'age_band', "VARCHAR(12) NOT NULL DEFAULT ''");
+    add_column('garden_plants', 'irrigation', "VARCHAR(12) NOT NULL DEFAULT ''");
+    add_column('garden_plants', 'water', "VARCHAR(12) NOT NULL DEFAULT ''");
+    add_column('garden_plants', 'place', "VARCHAR(120) NOT NULL DEFAULT ''");
+    add_column('care_trees', 'plant_id', 'INT NOT NULL DEFAULT 0');
+    add_column('diagnoses', 'plant_id', 'INT NOT NULL DEFAULT 0');
+    add_column('questions', 'plant_id', 'INT NOT NULL DEFAULT 0');
+    add_column('questions', 'plant_note', 'TEXT');
 }
 
-const SCHEMA_VERSION = 5; // Garden programmes, observations, laboratory and hardware connections
+const SCHEMA_VERSION = 6; // One plant record joins My crops, the Care calendar and the garden inventory
 
 function install_schema(): void
 {
@@ -268,6 +285,7 @@ function install_schema(): void
         }
     }
     migrate_columns();
+    join_plant_lists();
     seed_content();
     set_setting('schema_v', (string)SCHEMA_VERSION);
 }

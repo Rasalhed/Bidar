@@ -53,7 +53,7 @@ function alerts_strip(?array $u): string
     }
     if (!$list) return '';
     $a = $list[0];
-    return '<div class="alertbar"><div class="wrap">' . ($a['kind'] === 'weather' ? '☀ ' : '📢 ') . '<strong>' . e(pick($a, 'title')) . '</strong> · <a href="' . e(url('/alerts')) . '">' . e(L('كل التنبيهات', 'All alerts')) . ($u ? '' : '') . '</a></div></div>';
+    return '<div class="alertbar"><div class="wrap">' . icon($a['kind'] === 'weather' ? 'warn' : 'megaphone') . '<strong>' . e(pick($a, 'title')) . '</strong> <a href="' . e(url('/alerts')) . '">' . e(L('كل التنبيهات', 'All alerts')) . '</a></div></div>';
 }
 
 function h_alerts(): void
@@ -75,9 +75,9 @@ function h_notifications(): void
     $rows = all('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 60', [$u['id']]);
     ob_start(); ?>
 <div class="head"><h1><?= e(L('تنبيهاتي', 'My notifications')) ?></h1><a href="<?= e(url('/notifications/settings')) ?>"><?= e(L('الإعدادات', 'Settings')) ?></a></div>
-<?php if (!$rows): ?><div class="card center"><p><?= e(L('لا تنبيهات بعد.', 'No notifications yet.')) ?></p></div><?php else: ?>
-<form method="post"><?= csrf_field() ?><button class="btn ghost small" type="submit"><?= e(L('تعليم الكل كمقروء', 'Mark all as read')) ?></button></form>
-<div class="list" style="margin-top:10px"><?php foreach ($rows as $n): ?><a class="qcard" href="<?= e(url($n['link'] !== '' ? $n['link'] : '/notifications')) ?>" style="<?= $n['read_at'] ? '' : 'border-color:var(--g);border-width:2px' ?>"><div><strong><?= e($n['title']) ?></strong>
+<?php if (!$rows): ?><?= empty_state(L('لا تنبيهات بعد. ستجد هنا الردود على أسئلتك ونتائج فحوصك.', 'No notifications yet. Replies to your questions and photo checks appear here.')) ?><?php else: ?>
+<form method="post"><?= csrf_field() ?><button class="link" type="submit"><?= e(L('تعليم الكل كمقروء', 'Mark all as read')) ?></button></form>
+<div class="list"><?php foreach ($rows as $n): ?><a class="qcard<?= $n['read_at'] ? '' : ' unread' ?>" href="<?= e(url($n['link'] !== '' ? $n['link'] : '/notifications')) ?>"><div><strong><?= e($n['title']) ?></strong>
 <?php if (trim((string)$n['body']) !== ''): ?><div class="small"><?= e(clip((string)$n['body'], 140)) ?></div><?php endif; ?><div class="muted small"><?= e(ago((int)$n['created_at'])) ?></div></div></a><?php endforeach; ?></div><?php endif; ?>
 <?php page(L('تنبيهاتي', 'My notifications'), ob_get_clean(), ['noindex' => true]);
 }
@@ -117,5 +117,6 @@ function maybe_housekeeping(): void
     $today = date('Y-m-d');
     if (setting('hk_day') === $today) return;
     set_setting('hk_day', $today);
+    clean_photo_drafts();
     q("UPDATE listings SET status = 'expired' WHERE status = 'active' AND created_at < ?", [now() - 30 * 86400]);
 }

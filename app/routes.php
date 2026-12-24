@@ -23,6 +23,7 @@ function dispatch(): void
     if (preg_match('#^/market/(\d+)$#', $path, $m)) { h_listing((int)$m[1]); return; }
     if (preg_match('#^/crops/([a-z]+)$#', $path, $m)) { h_crop($m[1]); return; }
     if (preg_match('#^/library/([a-z0-9-]+)$#', $path, $m)) { h_library_item($m[1]); return; }
+    if (preg_match('#^/garden/plant/(\d+)$#', $path, $m)) { h_plant((int)$m[1]); return; }
     if (preg_match('#^/heal/(\d+)$#', $path, $m)) { h_heal_view((int)$m[1]); return; }
     if (preg_match('#^/share/([a-f0-9]{32})$#', $path, $m)) { h_share_view($m[1]); return; }
     if (preg_match('#^/groups/([a-z0-9]+)$#', $path, $m) && $m[1] !== 'new') { h_group($m[1]); return; }
@@ -42,6 +43,9 @@ function dispatch(): void
     switch ($path) {
         case '/': h_home(); break;
         case '/menu': h_menu(); break;
+        case '/saved': h_saved(); break;
+        case '/garden/do': h_garden_do(); break;
+        case '/ask/similar': h_ask_similar(); break;
         case '/crops': h_crops(); break;
         case '/library': h_library(); break;
         case '/care': h_care(); break;

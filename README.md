@@ -3,6 +3,8 @@
 Arabic-first (English second) farming-community website for Oman: Q&A forum with photo posts, free classified listings, knowledge guides and expert profiles.
 Owner: Future Foods LLC (CR 1315594). Built from the Bidar strategy and the 14-screen prototype.
 
+**Interface:** five phone tabs (Today, My plants, Diagnose, Community, Market); visitors get Daleeluk in place of My plants. See [the interface guide](docs/interface.md) before changing a screen.
+
 **Stack:** plain PHP 8.1+ and MySQL/MariaDB (SQLite for local testing). No framework, no Composer, no build step — it runs on ordinary cPanel hosting such as Krystal. It is an installable web app (PWA); no App Store / Google Play.
 
 ## What Release 1 contains
@@ -25,7 +27,7 @@ Owner: Future Foods LLC (CR 1315594). Built from the Bidar strategy and the 14-s
 cp tests/ci-config.php bidar-config.php
 php -S 127.0.0.1:8099 -t public tests/router.php
 python3 -I tests/smoke.py        # base end-to-end checks
-python3 tests/stage2.py; python3 tests/stage3.py; python3 tests/stage4.py   # Daleeluk, Heal/community/orders, admin/search
+python3 tests/stage2.py; python3 tests/stage3.py; python3 tests/stage4.py   # Daleeluk, Heal/community/orders, admin/search, rebuilt journeys
 ```
 Then open http://127.0.0.1:8099/install?key=local-test-key-123456
 
@@ -59,7 +61,7 @@ Set a working domain mailbox in the private `mail_from` setting. Signups, passwo
 ## Honest limits
 - Tested here on PHP 8.3 with SQLite (37 end-to-end checks pass). The MySQL path uses the same portable SQL but **was not run against a live MySQL server**; the installer in step 9 will show any problem immediately.
 - Signup verifies email addresses only. Members can log in with an email address or mobile number and a password.
-- Google Fonts (Almarai) are loaded from Google; self-host the font later if you want zero third-party requests.
+- The Almarai font is served from Bidar's own site (licence: docs/almarai-font-licence.txt). Pages make no third-party requests.
 - This is a first release built to the strategy; expect to refine wording, screens and rules after the founding-member test group.
 
 

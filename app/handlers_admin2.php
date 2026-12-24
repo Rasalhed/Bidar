@@ -8,12 +8,28 @@ function admin_extra_tabs(): array
     return ['dashboard' => L('اللوحة', 'Dashboard'), 'verify' => L('التوثيق', 'Verification'), 'groups' => L('المجموعات', 'Groups'), 'alerts' => L('التنبيهات', 'Alerts'), 'events' => L('الفعاليات', 'Events'), 'review' => L('مراجعة المحتوى', 'Content review'), 'switches' => L('الإعدادات', 'Settings')];
 }
 
+/** What is waiting for an admin: [tab => [label, count, href]]. */
+function admin_work(): array
+{
+    $n = fn(string $sql) => (int)val($sql);
+    return [
+        'reports' => [t('adm_reports'), $n('SELECT COUNT(*) FROM reports WHERE resolved = 0'), '/admin?tab=reports'],
+        'listings' => [t('adm_listings'), $n("SELECT COUNT(*) FROM listings WHERE status = 'pending'"), '/admin?tab=listings'],
+        'verify' => [L('طلبات التوثيق', 'Verification requests'), $n("SELECT COUNT(*) FROM verif_requests WHERE status = 'open'"), '/admin?tab=verify'],
+        'groups' => [L('مجموعات مقترحة', 'Suggested groups'), $n("SELECT COUNT(*) FROM groups_ WHERE status = 'pending'"), '/admin?tab=groups'],
+        'heal' => [L('صور بانتظار خبير', 'Photos waiting for an expert'), $n("SELECT COUNT(*) FROM diagnoses WHERE status = 'review'"), '/heal/expert'],
+    ];
+}
+
 function admin_nav(string $tab): string
 {
-    $all = ['reports' => t('adm_reports'), 'listings' => t('adm_listings'), 'users' => t('adm_users'), 'guides' => t('adm_guides'), 'content' => t('adm_content')] + admin_extra_tabs();
-    $h = '<h1>' . e(t('admin')) . '</h1><div class="chips tabs">';
-    foreach ($all as $k => $n) $h .= '<a class="chipopt ' . ($tab === $k ? 'on' : '') . '" href="' . e(url('/admin?tab=' . $k)) . '"><span>' . e($n) . '</span></a>';
-    return $h . '</div>';
+    $all = ['reports' => t('adm_reports'), 'listings' => t('adm_listings')] + ['verify' => L('التوثيق', 'Verification')] + ['users' => t('adm_users'), 'guides' => t('adm_guides'), 'content' => t('adm_content')] + admin_extra_tabs();
+    $work = admin_work();
+    $h = '<h1>' . e(t('admin')) . '</h1><div class="queue">';
+    foreach ($work as $k => [$label, $n, $href]) $h .= '<a class="' . ($n ? 'due' : '') . '" href="' . e(url($href)) . '"><b>' . $n . '</b><span>' . e($label) . '</span></a>';
+    $h .= '</div><nav class="pills" aria-label="' . e(t('admin')) . '">';
+    foreach ($all as $k => $n) $h .= '<a class="' . ($tab === $k ? 'on' : '') . '"' . ($tab === $k ? ' aria-current="page"' : '') . ' href="' . e(url('/admin?tab=' . $k)) . '">' . e($n) . '</a>';
+    return '<div class="stack">' . $h . '</nav></div>';
 }
 
 function csv_out(string $name, array $rows): void
@@ -76,7 +92,7 @@ function admin_extra(string $tab, array $me): void
     }
     ob_start();
     echo admin_nav($tab);
-    $del = fn(string $a, int $id) => '<form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><button class="link danger" name="act" value="' . $a . '">' . e(t('delete')) . '</button></form>';
+    $del = fn(string $a, int $id) => '<form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><button class="link danger" name="act" value="' . $a . '" data-confirm="' . e(t('confirm_delete')) . '">' . e(t('delete')) . '</button></form>';
     if ($tab === 'dashboard') {
         $wk = now() - 7 * 86400; $n = fn(string $sql, array $a = []) => (int)val($sql, $a);
         $k = [
@@ -100,9 +116,9 @@ function admin_extra(string $tab, array $me): void
         if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
         foreach ($rows as $v) { echo '<div class="card"><strong>' . e($v['name']) . '</strong> <span class="muted small" dir="ltr">' . e($v['email']) . '</span> <span class="badge sand">' . e($v['kind'] === 'seller' ? L('بائع مبيدات', 'Pesticide seller') : L('خبير', 'Expert') . ($v['level'] !== '' ? ' · ' . expert_level_name($v['level']) : '')) . '</span>' . nl2p((string)$v['note']);
             if ($v['doc_path'] !== '') echo '<p><a href="' . e(url('/uploads/' . $v['doc_path'])) . '" target="_blank" rel="noopener">' . e(L('المستند', 'Document')) . '</a></p>';
-            echo '<form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$v['id'] . '"><button class="btn small" name="act" value="verif_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="verif_no">' . e(L('رفض', 'Reject')) . '</button></form></div>'; }
+            echo '<form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$v['id'] . '"><button class="btn small" name="act" value="verif_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="verif_no" data-confirm="' . e(L('رفض هذا الطلب؟', 'Reject this request?')) . '">' . e(L('رفض', 'Reject')) . '</button></form></div>'; }
     } elseif ($tab === 'groups') {
-        foreach (all("SELECT * FROM groups_ WHERE status = 'pending' ORDER BY id") as $g) echo '<div class="card"><strong>' . e(gname($g)) . '</strong> <span class="badge sand">' . e(L('بانتظار الموافقة', 'Pending')) . '</span><form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$g['id'] . '"><button class="btn small" name="act" value="group_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="group_no">' . e(L('رفض', 'Reject')) . '</button></form></div>';
+        foreach (all("SELECT g.*, u.name AS uname FROM groups_ g LEFT JOIN users u ON u.id = g.admin_id WHERE g.status = 'pending' ORDER BY g.id") as $g) echo '<div class="card"><strong>' . e(gname($g)) . '</strong> <span class="muted small">' . e(implode(' · ', array_filter([(string)$g['uname'], crop_name((string)$g['crop']), wilayat_name((string)$g['wilayat'])]))) . '</span><p>' . e(pick($g, 'about')) . '</p> <span class="badge sand">' . e(L('بانتظار الموافقة', 'Pending')) . '</span><form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$g['id'] . '"><button class="btn small" name="act" value="group_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="group_no" data-confirm="' . e(L('رفض هذه المجموعة؟', 'Reject this group?')) . '">' . e(L('رفض', 'Reject')) . '</button></form></div>';
         ?><div class="card"><h2><?= e(L('مجموعة جديدة', 'New group')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="group_new">
 <div class="row2"><label>slug<input name="slug" dir="ltr"></label><label><?= e(t('f_crop')) ?><select name="crop"><option value=""></option><?= opts(crops(), '') ?></select></label></div>
 <div class="row2"><label>العنوان<input name="name_ar"></label><label>Name<input name="name_en" dir="ltr"></label></div>
@@ -122,7 +138,7 @@ function admin_extra(string $tab, array $me): void
 <?php } elseif ($tab === 'review') {
         $secs = all('SELECT id, crop, section FROM crop_sections WHERE reviewed_by = 0 ORDER BY crop, id'); $libs = all('SELECT id, name_ar, name_en FROM library WHERE reviewed_by = 0 ORDER BY id');
         echo '<div class="notice">' . e(L('المحتوى الأولي مسوّدة. اضغط «تمت المراجعة» بعد أن يراجعه خبير، فتختفي ملاحظة «مسودة بانتظار مراجعة خبير» عنه.', 'Starter content is a draft. Press "Reviewed" once an expert has checked it; the "draft awaiting expert review" note then disappears.')) . '</div>';
-        if ($secs || $libs) echo '<form method="post">' . csrf_field() . '<button class="btn small" name="act" value="rev_all" onclick="return confirm(\'?\')">' . e(L('تعليم كل المسودات كمراجَعة', 'Mark all drafts reviewed')) . '</button></form>';
+        if ($secs || $libs) echo '<form method="post">' . csrf_field() . '<button class="btn small" name="act" value="rev_all" data-confirm="' . e(L('هل راجع خبير كل المسودات فعلاً؟ ستختفي علامة «مسودة» عنها جميعاً.', 'Has an expert really checked every draft? The “draft” label disappears from all of them.')) . '">' . e(L('تعليم كل المسودات كمراجَعة', 'Mark all drafts reviewed')) . '</button></form>';
         echo '<ul class="rows card">';
         foreach ($secs as $s) echo '<li>' . e(crop_name($s['crop']) . ' / ' . $s['section']) . ' <form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$s['id'] . '"><button class="link" name="act" value="rev_sec">' . e(L('تمت المراجعة', 'Reviewed')) . '</button></form></li>';
         foreach ($libs as $s) echo '<li>' . e(L($s['name_ar'], $s['name_en'])) . ' <form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$s['id'] . '"><button class="link" name="act" value="rev_lib">' . e(L('تمت المراجعة', 'Reviewed')) . '</button></form></li>';

@@ -41,7 +41,7 @@ def verify_signup(c, email):
     s, h, _ = req(c, '/verify-email')
     assert s == 200 and 'one-time-code' in h
     s, _, hd = req(c, '/verify-email', {'csrf': csrf(h), 'code': signup_code(email)})
-    assert s == 302 and hd['Location'] == '/'
+    assert s == 302 and hd['Location'].startswith('/')  # '/', or the page they were asked to join from
 
 def signup(email, name='Test User', phone='99000001', wilayat='muscat'):
     c = client(); s, h, _ = req(c, '/signup')

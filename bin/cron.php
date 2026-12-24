@@ -10,18 +10,18 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
 ensure_schema();
 $month = (int)date('n'); $ym = date('Ym'); $sent = 0;
 
-foreach (all('SELECT DISTINCT user_id FROM care_trees') as $r) {
+foreach (all("SELECT DISTINCT user_id FROM garden_plants WHERE crop <> ''") as $r) {
     $uid = (int)$r['user_id'];
     if (pref($uid, 'care_remind', '1') === '0' || pref($uid, 'care_last') === $ym || pref($uid, 'care_skip') === $ym) continue;
     if ((int)pref($uid, 'care_snooze', '0') > now()) continue;
     $lines = [];
-    foreach (all('SELECT DISTINCT crop FROM care_trees WHERE user_id = ?', [$uid]) as $c) foreach (tasks_for($c['crop'], $month) as [$type, $text]) $lines[] = crop_name($c['crop']) . ': ' . $text;
+    foreach (all("SELECT DISTINCT crop FROM garden_plants WHERE user_id = ? AND crop <> ''", [$uid]) as $c) foreach (tasks_for($c['crop'], $month) as [$type, $text]) $lines[] = crop_name($c['crop']) . ': ' . $text;
     if (!$lines) continue;
     set_pref($uid, 'care_last', $ym);
-    notify($uid, 'care', L('تذكير العناية بأشجارك هذا الشهر', 'This month\'s care reminders for your trees'), implode("\n", array_slice($lines, 0, 6)), '/care'); $sent++;
+    notify($uid, 'care', L('تذكير العناية بأشجارك هذا الشهر', 'This month\'s care reminders for your trees'), implode("\n", array_slice($lines, 0, 6)), '/'); $sent++;
 }
 foreach (all("SELECT id, user_id FROM diagnoses WHERE followup_at > 0 AND followup_at <= ? AND helped = 0", [now()]) as $d) {
-    notify((int)$d['user_id'], 'heal', L('هل ساعدك محل المبيدات؟', 'Did the shop help?'), '', '/heal/' . $d['id']);
+    notify((int)$d['user_id'], 'heal', L('هل ساعدك محل المبيدات؟', 'Did the shop help?'), '', '/heal/' . $d['id'] . '?followup=1');
     q('UPDATE diagnoses SET followup_at = 0 WHERE id = ?', [$d['id']]); $sent++;
 }
 if ((int)date('w') === 0) {
