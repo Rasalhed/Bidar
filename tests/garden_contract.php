@@ -208,3 +208,7 @@ require __DIR__.'/admin_knowledge.php';
 require __DIR__.'/scene_import.php';
 require __DIR__.'/scene_store.php';
 require __DIR__.'/scene_integration.php';
+require __DIR__.'/oman_places.php';
+require __DIR__.'/weather_advice.php';
+require __DIR__.'/weather_provider.php';
+require __DIR__.'/garden_locations.php';

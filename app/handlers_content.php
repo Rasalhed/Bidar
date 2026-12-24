@@ -43,7 +43,7 @@ function home_visitor(array $alerts, string $tip, int $month): void
 function h_home(): void
 {
     $u = current_user(); $tip = setting('tip_' . lang(), ''); $month = (int)date('n');
-    $alerts = alerts_for((string)($u['wilayat'] ?? ''), 3);
+    $alerts = member_alerts($u, 3);
     if (!$u) { home_visitor($alerts, $tip, $month); return; }
     $uid = (int)$u['id'];
     $alerts = pref($uid, 'mute_all') === '1' ? [] : array_values(array_filter($alerts, fn($a) => pref($uid, 'n_' . $a['kind'], '1') !== '0'));

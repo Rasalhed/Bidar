@@ -13,7 +13,7 @@ function h_signup(): void
     if (current_user()) redirect('/account');
     header('Cache-Control: no-store');
     if (qs('step') === 'verify') { h_verify_email(); return; }
-    $err = []; $v = ['name' => '', 'contact' => '', 'wilayat' => 'muscat', 'kind' => 'hobbyist'];
+    $err = []; $v = ['name' => '', 'contact' => '', 'wilayat' => '', 'town'=>'', 'kind' => 'hobbyist'];
     if (is_post()) {
         csrf_check();
         foreach ($v as $k => $_) $v[$k] = post($k);
@@ -34,7 +34,7 @@ function h_signup(): void
         } elseif (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $err['contact'] = t('err_email');
         }
-        if (!isset(wilayats()[$v['wilayat']])) $err['wilayat'] = t('err_wilayat');
+        if (!isset(wilayats()[$v['wilayat']]) || (($v['town']!=='' || post('consent')==='1') && !oman_place($v['wilayat'],$v['town']))) $err['wilayat'] = t('err_wilayat');
         if (!isset(kinds()[$v['kind']])) $v['kind'] = 'hobbyist';
         if (!valid_member_password($pass)) $err['password'] = t('err_pass');
         if (post('terms') !== '1') $err['terms'] = t('err_terms');
@@ -46,6 +46,7 @@ function h_signup(): void
             $pending['email'] = $email;
             $pending['phone'] = $phone;
             $pending['lang'] = lang();
+            $pending['weather'] = post('consent')==='1';
             $pending['pass_hash'] = password_hash($pass, PASSWORD_DEFAULT);
             $error = send_signup_code($pending);
             if ($error === '') redirect('/signup?step=verify');
@@ -170,8 +171,15 @@ function h_account(): void
         $act = post('act');
         if ($act === 'profile') {
             $name = post('name'); $phone = normalize_phone(post('phone')); $w = post('wilayat');
-            if (mb_strlen($name) >= 2 && (post('phone') === '' || valid_phone($phone)) && isset(wilayats()[$w])) {
-                q('UPDATE users SET name=?, phone=?, wilayat=?, notify=? WHERE id=?', [$name, $phone, $w, post('notify', '1') === '1' ? 1 : 0, $u['id']]);
+            $uid=(int)$u['id'];
+            $town=post('town',$w===$u['wilayat'] ? pref($uid,'town') : '');
+            if (!isset(wilayats()[$w]) || ($town!=='' && !oman_place($w,$town))) {
+                flash('err',t('err_wilayat'));
+            } elseif (mb_strlen($name) >= 2 && (post('phone') === '' || valid_phone($phone))) {
+                garden_tx(function() use($uid,$name,$phone,$w,$town) {
+                    q('UPDATE users SET name=?, phone=?, wilayat=?, notify=? WHERE id=?', [$name, $phone, $w, post('notify', '1') === '1' ? 1 : 0, $uid]);
+                    set_pref($uid,'town',$town);
+                });
                 flash('ok', t('saved'));
             } else flash('err', t('err_phone'));
         } elseif ($act === 'notify_toggle') {

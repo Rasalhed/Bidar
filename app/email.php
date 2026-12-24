@@ -70,8 +70,14 @@ function h_verify_email(): void
             if (preg_match('/\A[0-9]{6}\z/', $code) && password_verify($code, $challenge['digest'])) {
                 unset($_SESSION['pending_signup'], $_SESSION['signup_code']);
                 try {
-                    $id = ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,created_at) VALUES (?,?,?,?,?,?,?,?)',
-                        [$p['name'], $p['email'], $p['phone'], $p['wilayat'], $p['kind'], $p['lang'], $p['pass_hash'], now()]);
+                    $place = !empty($p['weather']) ? oman_place($p['wilayat'],$p['town'] ?? '') : null;
+                    if ($place) scene_storage();
+                    garden_tx(function() use ($p,$place,&$id) {
+                        $id = ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,created_at) VALUES (?,?,?,?,?,?,?,?)',
+                            [$p['name'], $p['email'], $p['phone'], $p['wilayat'], $p['kind'], $p['lang'], $p['pass_hash'], now()]);
+                        if (!empty($p['town'])) set_pref($id,'town',$p['town']);
+                        if ($place) garden_store_place($id,array_intersect_key($place,array_flip(['mode','wilayat','town','grid'])),true);
+                    });
                 } catch (PDOException $ex) {
                     // Another browser could have completed signup with this email first.
                     if ($ex->getCode() !== '23000' || !val('SELECT id FROM users WHERE email = ?', [$p['email']])) throw $ex;

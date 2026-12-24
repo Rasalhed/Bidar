@@ -1,18 +1,17 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/oman_places.php';
 
-/** [slug => [ar, en, governorate]] — pilot governorates first (Muscat, North and South Al Batinah). */
+/** Preserve existing profile, alert and listing IDs, including the legacy fallback. */
 function wilayats(): array
 {
-    return [
-        'muscat' => ['مسقط', 'Muscat'], 'muttrah' => ['مطرح', 'Muttrah'], 'bawshar' => ['بوشر', 'Bawshar'],
-        'seeb' => ['السيب', 'Al Seeb'], 'amerat' => ['العامرات', 'Al Amerat'], 'quriyat' => ['قريات', 'Quriyat'],
-        'sohar' => ['صحار', 'Sohar'], 'shinas' => ['شناص', 'Shinas'], 'liwa' => ['لوى', 'Liwa'],
-        'saham' => ['صحم', 'Saham'], 'khaburah' => ['الخابورة', 'Al Khaburah'], 'suwayq' => ['السويق', 'As Suwayq'],
-        'rustaq' => ['الرستاق', 'Rustaq'], 'awabi' => ['العوابي', 'Al Awabi'], 'nakhal' => ['نخل', 'Nakhal'],
-        'maawil' => ['وادي المعاول', 'Wadi Al Maawil'], 'barka' => ['بركاء', 'Barka'], 'musannah' => ['المصنعة', 'Al Musannah'],
-        'other' => ['ولاية أخرى', 'Other wilayat'],
-    ];
+    static $names = null;
+    if ($names === null) {
+        $names = [];
+        foreach (oman_wilayats() as $slug => $place) $names[$slug] = [$place['ar'], $place['en']];
+        $names['other'] = ['ولاية أخرى', 'Other wilayat'];
+    }
+    return $names;
 }
 function wilayat_name(string $slug): string { $w = wilayats()[$slug] ?? null; return $w ? $w[lang() === 'ar' ? 0 : 1] : ''; }
 

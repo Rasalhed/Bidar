@@ -10,7 +10,8 @@
 <label><?= e(L('كلمة المرور', 'Password')) ?><input type="password" name="password"<?= fattr('password', $err) ?> required minlength="8" autocomplete="new-password"><span class="strength" data-minlength="8" data-for="f-password"><?= e(L('8 أحرف على الأقل', 'At least 8 characters')) ?></span><?= ferr('password', $err) ?></label>
 <button class="btn block" type="button" data-next hidden><?= e(L('التالي', 'Next')) ?></button></section>
 <section class="form" data-step aria-label="<?= e(L('عنك', 'About you')) ?>">
-<label><?= e(t('f_wilayat')) ?><select name="wilayat"<?= fattr('wilayat', $err) ?>><?= opts(wilayats(), $v['wilayat']) ?></select><span class="hint"><?= e(L('لتصلك تنبيهات الطقس والآفات في منطقتك.', 'So you get weather and pest alerts for your area.')) ?></span></label>
+<?= view('location_picker',['signup'=>true,'err'=>$err,'place'=>oman_place($v['wilayat'],$v['town']) ?? ['wilayat'=>$v['wilayat']]]) ?>
+<?= ferr('wilayat',$err) ?>
 <fieldset class="chips"><legend><?= e(t('f_kind')) ?></legend><?php foreach (kinds() as $k => $n): ?><label class="chipopt"><input type="radio" name="kind" value="<?= e($k) ?>" <?= $v['kind'] === $k ? 'checked' : '' ?>><span><?= e(L($n[0], $n[1])) ?></span></label><?php endforeach; ?></fieldset>
 <label class="check"><input type="checkbox" name="terms" value="1" required<?= fattr('terms', $err) ?>><span><?= e(t('agree_terms')) ?> <a href="<?= e(url('/terms')) ?>" target="_blank"><?= e(t('terms')) ?></a><?= ferr('terms', $err) ?></span></label>
 <button class="btn block" type="submit"><?= e(L('أرسل رمز التحقق إلى بريدي', 'Email me a code')) ?></button><button class="link" type="button" data-prev hidden><?= e(L('رجوع', 'Back')) ?></button></section>

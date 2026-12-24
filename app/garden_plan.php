@@ -37,6 +37,19 @@ function garden_plan_rules(array $inputs): array
         if (!$out && $inputs['latest_observation']) {
             $checks[]=in_array($inputs['latest_observation']['moisture'],['standing','saturated'],true) ? 'check_drainage' : 'inspect_water';
         }
+        // Only the first check takes place on the start date. Do not use a
+        // short-term forecast for subsequent weeks or months.
+        $forecast=$inputs['forecast']??null;
+        if (!$out && $forecast) {
+            if ($forecast['rain_mm_covered_hours']>0 ||
+                in_array($inputs['latest_observation']['moisture']??'',['standing','saturated'],true)) {
+                array_unshift($checks,'check_drainage');
+            } elseif ($forecast['high_c']>=35 || $forecast['max_wind_m_s']>=8) {
+                array_unshift($checks,'inspect_water');
+            } elseif ($forecast['this_hour_humidity_pct']>=80) {
+                array_unshift($checks,'inspect_pests');
+            }
+        }
         $out[]=['month'=>$ym,'checks'=>array_slice(array_values(array_unique($checks)),0,4)];
     }
     return ['schedule'=>$out];
@@ -78,6 +91,16 @@ function garden_plan_references(array $inputs): array
     return knowledge_select(knowledge_records(),$topics,$crop,'plan');
 }
 
+function garden_plan_shared(array $inputs): array
+{
+    // Keep the original town and elevation in the member's private evidence.
+    // The provider receives only the broad terrain category and numeric elevation.
+    unset($inputs['town']);
+    $elevation=$inputs['elevation_m']??null;
+    $inputs['elevation_m']=is_numeric($elevation) && (float)$elevation>=-500 && (float)$elevation<=9000 ? (float)$elevation : null;
+    return $inputs;
+}
+
 function garden_make_plan(array $inputs,bool $ai,?array &$sources=null): array
 {
     $sources=[];
@@ -93,10 +116,11 @@ function garden_make_plan(array $inputs,bool $ai,?array &$sources=null): array
     ])]]);
     return ask('garden_plan',
         'Plan monthly garden checks in Oman. Return each listed year-month exactly once in order. For each select one to four distinct checks in priority order. '
-        .'Use species, age, elevation, season, dated observations, laboratory data and monthly crop guide tags. Prioritise review_nutrition if a test is missing. '
+        .'Use species, age, area type, elevation, season, dated observations, laboratory data and monthly crop guide tags. Prioritise review_nutrition if a test is missing. '
+        .'Use a supplied short-term forecast only to prioritise the first check today. Do not infer dry weather from missing hours or extrapolate to later dates. '
         .'inspect_water means verify soil moisture, not irrigate. review_prune is an assessment only. inspect_pests is a visual check. Do not assume future conditions. '
         .knowledge_instructions().'Use relevant crop and protocol excerpts to prioritise checks. Never schedule treatment.',
-        $shape,$inputs,$validate,$rules);
+        $shape,garden_plan_shared($inputs),$validate,$rules);
 }
 
 function garden_plan_write(int $uid): void
@@ -109,7 +133,9 @@ function garden_plan_write(int $uid): void
         garden_require(in_array($months,[3,12],true) && garden_date_ok($start) && $start>=date('Y-m-d') && $start<=date('Y-m-d',strtotime('+1 year')));
         $ai=post('method')==='ai';
         $input=garden_plan_inputs($uid,$plant,$start,$months);
-        $items=garden_make_plan($input,$ai,$sources);
+        // Keep the changing forecast separate from the approval evidence.
+        $conditions=weather_context($uid,$start===date('Y-m-d'));
+        $items=garden_make_plan($input+$conditions,$ai,$sources);
         if ($sources) $input['sources']=$sources;
         $source=$ai ? (cfg('ai_mock')?'simulation':'OpenAI') : 'Daleeluk';
         q('INSERT INTO garden_plans (user_id,plant_id,first_day,source,evidence,items,created_at) VALUES (?,?,?,?,?,?,?)',

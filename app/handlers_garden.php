@@ -82,12 +82,23 @@ function garden_write(int $uid, string $tab): never
         if ($name === '') garden_error(garden_words('Enter a garden name.', 'أدخل اسم الحديقة.'), 'profile');
         $a = [$name, garden_value('location',160), garden_value('elevation',40), garden_value('water_source',120),
             garden_value('soil',2000), garden_value('irrigation',2000), garden_value('visit_schedule',120), now()];
-        // Portable update/insert without destructive replacement; primary key prevents duplicates.
-        if (one('SELECT user_id FROM garden_profiles WHERE user_id=?', [$uid])) {
-            q('UPDATE garden_profiles SET name=?,location=?,elevation=?,water_source=?,soil=?,irrigation=?,visit_schedule=?,updated_at=? WHERE user_id=?', [...$a,$uid]);
-        } else {
-            q('INSERT INTO garden_profiles (name,location,elevation,water_source,soil,irrigation,visit_schedule,updated_at,user_id) VALUES (?,?,?,?,?,?,?,?,?)', [...$a,$uid]);
-        }
+        try {
+            $connect=post('consent')==='1';
+            $blank = !$connect && post('place_mode')==='town' && post('wilayat')==='' && post('town')===''
+                && !garden_place($uid)['saved'];
+            $choice=isset($_POST['place_mode']) && !$blank ? garden_place_input($connect) : null;
+            if ($choice) scene_storage();
+            garden_tx(function() use($uid,$a,$choice,$connect) {
+                if ($choice) garden_store_place($uid,$choice,$connect);
+                // Portable update/insert without destructive replacement; primary key prevents duplicates.
+                if (one('SELECT user_id FROM garden_profiles WHERE user_id=?', [$uid])) {
+                    q('UPDATE garden_profiles SET name=?,location=?,elevation=?,water_source=?,soil=?,irrigation=?,visit_schedule=?,updated_at=? WHERE user_id=?', [...$a,$uid]);
+                } else {
+                    q('INSERT INTO garden_profiles (name,location,elevation,water_source,soil,irrigation,visit_schedule,updated_at,user_id) VALUES (?,?,?,?,?,?,?,?,?)', [...$a,$uid]);
+                }
+            });
+            if ($choice && $connect) garden_refresh_due($uid);
+        } catch (DomainException $e) { garden_error($e->getMessage(),'profile'); }
         garden_saved('profile');
     }
     if ($action === 'plant') {
@@ -194,11 +205,12 @@ function garden_services(string $cat): void
 <div class="card"><h2><?= e(garden_words('Before you start','قبل أن تبدأ')) ?></h2><p><?= e(garden_checks($cat)) ?></p>
 <div class="garden-links"><?php foreach ($links[$cat] as [$href,$en,$ar]): ?><a href="<?= e(url($href)) ?>"><?= e(garden_words($en,$ar)) ?> <?= icon('forward') ?></a><?php endforeach; ?></div></div>
 <?php }
-function garden_profile_form(?array $profile): void
+function garden_profile_form(int $uid,?array $profile): void
 {
     $r=$profile ?? []; ?>
 <form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="profile"><?php garden_input(garden_words('Garden name','اسم الحديقة'),'name',$r,120,'text',true);
-garden_input(garden_words('Town / general location (not exact address)','الولاية أو الموقع العام (دون عنوان دقيق)'),'location',$r,160);
+echo garden_location_fields($uid,false);
+garden_input(garden_words('Location notes (optional)','ملاحظات الموقع (اختياري)'),'location',$r,160);
 garden_input(garden_words('Elevation, if known (m)','الارتفاع إن عُرف (م)'),'elevation',$r,40);
 garden_input(garden_words('Water source / test status','مصدر المياه وحالة التحليل'),'water_source',$r,120);
 garden_area(garden_words('Soil observations / test results and source','ملاحظات التربة ونتائج التحاليل ومصدرها'),'soil',$r);
@@ -309,10 +321,11 @@ function h_garden(string $tab='home'): void
 <?php if ($tab==='layout'): ?>
 <header class="pagehead"><h1><?= e($names[$tab]) ?></h1><?= garden_delete_link() ?></header>
 <?php elseif(isset($names[$tab])): ?><h1><?= e($names[$tab]) ?></h1><?php endif; ?>
-<?php if($tab==='profile'): garden_profile_form($profile);
+<?php if($tab==='profile'): garden_profile_form($uid,$profile);
 elseif($tab==='plants'): garden_plant_view($uid);
 elseif(isset(garden_tools()[$tab])): garden_tool_view($uid,$tab);
 else:
+    echo garden_local_card($uid,'compact');
     if($tab==='watering') garden_weather_view($uid);
     garden_task_list($uid,$tab); garden_task_form($uid,$tab);
     if(isset(garden_categories()[$tab])) garden_services($tab);

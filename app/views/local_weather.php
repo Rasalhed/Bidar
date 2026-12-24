@@ -1,0 +1,62 @@
+<?php
+$href=e(url('/garden/forecast'));
+$full=$size==='full';
+$small=$size==='compact';
+$summary ??= weather_summary($f);
+$area=oman_areas()[$place['area']] ?? '';
+if (!$f): ?>
+<a class="weather-invite" href="<?= $href ?>"><?= icon('pin') ?>
+<span><b><?= e(L('الطقس وإرشادات الحديقة','Local weather and garden advice')) ?></b>
+<small><?= e($place['label'] ? L('اربط التوقعات أو غيّر الموقع','Connect or change location').' · '.$place['label'] : L('اختر موقع حديقتك في عُمان','Choose your garden location in Oman')) ?></small></span>
+<?= icon('forward') ?></a>
+<?php return; endif;
+$tips=weather_advice($f,$place['area']);
+$symbol=explode('_',$summary['symbol']??'')[0];
+$condition=match(true) {
+    str_contains($symbol,'thunder') => L('عواصف رعدية','Thunderstorms'),
+    str_contains($symbol,'rain') => L('أمطار','Rain'),
+    str_contains($symbol,'snow') => L('ثلوج','Snow'),
+    str_contains($symbol,'sleet') => L('أمطار ثلجية','Sleet'),
+    $symbol==='fog'=>L('ضباب','Fog'),
+    $symbol==='cloudy'=>L('غائم','Cloudy'),
+    $symbol==='partlycloudy'=>L('غائم جزئياً','Partly cloudy'),
+    $symbol==='fair'=>L('صافٍ غالباً','Mostly clear'),
+    $symbol==='clearsky'=>L('صافٍ','Clear'),
+    default=>'',
+};
+?>
+<section class="wx-card wx-<?= e($size) ?>">
+<div class="wx-head">
+<div><div class="wx-kicker"><?= icon('pin') ?><bdi><?= e($place['label']) ?></bdi></div>
+<?php if ($area): ?><small><?= e($area) ?></small><?php endif; ?></div>
+<?php if ($summary && $summary['temperature']!==null): ?>
+<div class="wx-temp"><strong dir="ltr"><?= e($summary['temperature']) ?>°C</strong><span><?= e($condition ?: L('توقعات هذه الساعة','This hour’s forecast')) ?></span></div>
+<?php endif; ?>
+</div>
+<?php if ($summary): ?>
+<?php if (!$small): ?>
+<div class="wx-window"><?= e($summary['hours']===24 ? L('خلال 24 ساعة','Next 24 hours') : sprintf(L('الساعات المتاحة · %d من 24','Forecast coverage · %d of 24 hours'),$summary['hours'])) ?></div>
+<dl class="wx-stats">
+<div><dt><?= e(L('الصغرى والعظمى','Low / high')) ?></dt><dd dir="ltr"><?= e($summary['low'].' / '.$summary['high']) ?> °C</dd></div>
+<div><dt><?= e(L('الأمطار','Rain')) ?></dt><dd dir="ltr"><?= e($summary['rain']) ?> mm</dd></div>
+<?php if ($summary['wind']!==null): ?><div><dt><?= e(L('أقصى سرعة رياح','Peak wind')) ?></dt><dd dir="ltr"><?= e(round($summary['wind']*3.6)) ?> km/h</dd></div><?php endif; ?>
+<?php if ($summary['humidity']!==null): ?><div><dt><?= e(L('رطوبة هذه الساعة','Humidity this hour')) ?></dt><dd dir="ltr"><?= e($summary['humidity']) ?>%</dd></div><?php endif; ?>
+</dl>
+<?php endif; ?>
+<?php else: ?>
+<p class="wx-missing"><?= e(L('التوقعات الحالية غير متاحة. تحقّق من الحالة محلياً قبل الري.', 'Current forecast unavailable. Check conditions on site before watering.')) ?></p>
+<?php endif; ?>
+<?php if ($summary || $area): ?>
+<div class="wx-tips">
+<?php if ($full): ?><h2><?= e(L('ما تفحصه اليوم','What to check today')) ?></h2><?php endif; ?>
+<?php foreach (!$summary ? [end($tips)] : ($small ? [$tips[0]] : ($full ? $tips : array_unique([$tips[0],end($tips)]))) as $tip): ?>
+<p><?= icon('garden') ?><span><?= e($tip) ?></span></p>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
+<div class="wx-foot">
+<?php if ($summary): ?><small><?= e(L('توقعات','Forecast')) ?> · <a href="https://api.met.no/weatherapi/locationforecast/2.0/documentation">MET Norway</a> · <bdi><?= e(date('d M H:i',(int)$f['issued_at'])) ?> GST</bdi></small><?php endif; ?>
+<?php if (!$full): ?><a class="link" href="<?= $href ?>"><?= e(L('الطقس والموقع','Weather & location')) ?> <?= icon('forward') ?></a>
+<?php else: ?><small><?= e(L('توقعات تقريبية للموقع. قد تختلف الظروف في الحديقة.','Local conditions can vary within the forecast area.')) ?></small><?php endif; ?>
+</div>
+</section>

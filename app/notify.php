@@ -42,11 +42,24 @@ function alerts_for(string $wilayat, int $limit = 5): array
     return all("SELECT * FROM alerts WHERE starts_at <= ? AND (ends_at = 0 OR ends_at >= ?) AND (wilayat = '' OR wilayat = ?) ORDER BY id DESC LIMIT $limit", [now(), now(), $wilayat]);
 }
 
+// Keep account and national notices. Also show weather bulletins for a
+// separately named garden, without looking up a manually entered grid.
+function member_alerts(?array $member,int $limit): array
+{
+    $home = (string)($member['wilayat'] ?? '');
+    $site = $member ? garden_map_option((int)$member['id'],'place') : [];
+    $garden = $site['wilayat'] ?? '';
+    if (!$garden || $garden===$home || !isset(oman_wilayats()[$garden])) return alerts_for($home,$limit);
+    return all("SELECT * FROM alerts WHERE starts_at<=? AND (ends_at=0 OR ends_at>=?)
+        AND (wilayat='' OR wilayat=? OR (kind='weather' AND wilayat=?))
+        ORDER BY id DESC LIMIT $limit", [now(),now(),$home,$garden]);
+}
+
 function alerts_strip(?array $u): string
 {
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     if (str_starts_with($path, '/admin')) return '';
-    $list = alerts_for((string)($u['wilayat'] ?? ''), 3);
+    $list = member_alerts($u, 3);
     if ($u) {
         if (pref((int)$u['id'], 'mute_all') === '1') return '';
         $list = array_values(array_filter($list, fn($a) => pref((int)$u['id'], 'n_' . $a['kind'], '1') !== '0'));
@@ -59,7 +72,7 @@ function alerts_strip(?array $u): string
 function h_alerts(): void
 {
     $u = current_user();
-    $list = alerts_for((string)($u['wilayat'] ?? ''), 30);
+    $list = member_alerts($u, 30);
     ob_start();
     echo '<h1>' . e(L('التنبيهات الرسمية وتنبيهات الطقس', 'Official and weather alerts')) . '</h1>';
     if (!$list) echo '<div class="card center"><p>' . e(L('لا تنبيهات حالياً.', 'No alerts right now.')) . '</p></div>';

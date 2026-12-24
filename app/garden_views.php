@@ -51,7 +51,7 @@ function garden_plan_view(int $uid): void
 </div>
 <p class="muted small"><?= e(garden_words('Starts in the selected month. Review the checks before adding them to tasks. Dates are for inspections and reviews only.', 'يبدأ البرنامج في الشهر المحدد. راجع الفحوص قبل إضافتها للمهام. المواعيد للفحص والمراجعة فقط.')) ?></p>
 <button class="btn ghost" name="method" value="guide"><?= e(garden_words('Draft from Daleeluk','مسودة من دليلك')) ?></button>
-<?php garden_ai_status(); garden_confirm('consent','Share this plant’s crop or name, age, quantity, town, elevation, last moisture and rain check, lab values and guide tags with OpenAI for this draft.','أوافق على إرسال نوع النبات أو اسمه وعمره وعدده والبلدة والارتفاع وآخر رصد للرطوبة والأمطار ونتائج المختبر ووسوم الدليل إلى OpenAI لهذه المسودة.',false); ?>
+<?php garden_ai_status(); garden_confirm('consent','Share this plant’s crop or name, age, quantity, area type, elevation, any short-term forecast, last moisture and rain check, lab values and guide tags with OpenAI for this draft.','أوافق على إرسال نوع النبات أو اسمه وعمره وعدده ونوع المنطقة والارتفاع والتوقعات القصيرة المدى إن توفرت وآخر رصد للرطوبة والأمطار ونتائج المختبر ووسوم الدليل إلى OpenAI لهذه المسودة.',false); ?>
 <button class="btn" name="method" value="ai"><?= e(garden_words('Personalise with OpenAI','خصّص البرنامج مع OpenAI')) ?></button>
 </form><?php endif; ?></section>
 <?php foreach($plans as $index=>$plan):
@@ -59,7 +59,7 @@ function garden_plan_view(int $uid): void
     $draft=!$plan['approved_at'];
     $checks=json_decode($plan['items'],true); ?>
 <details class="card garden-detail" <?= $index===0?'open':'' ?>><summary><?= e($plan['plant_ref'].' · '.$plan['first_day'].' · '.$plan['source'].' · '.($draft?garden_words('Draft','مسودة'):garden_words('Approved','معتمد'))) ?></summary>
-<p class="small"><?= e(garden_words('Based on','استناداً إلى').' '.implode(' · ',array_filter([$input['species'],$input['age'],$input['town'],$input['elevation_m']!==null && $input['elevation_m']!==''?$input['elevation_m'].' m':'',
+<p class="small"><?= e(garden_words('Based on','استناداً إلى').' '.implode(' · ',array_filter([$input['species'],$input['age'],$input['town']??'',$input['elevation_m']!==null && $input['elevation_m']!==''?$input['elevation_m'].' m':'',
      garden_words('Last field check','آخر فحص').' '.($input['latest_observation']['observed_date']??'—'),garden_words('Latest lab','آخر تحليل').' '.($input['latest_lab']['date']??'—')]))) ?></p>
 <?php if($plan['crop']): ?><a href="<?= e(url('/care?crop='.$plan['crop'])) ?>"><?= e(garden_words('See monthly crop guide','راجع دليل المحصول الشهري')) ?></a><?php endif; ?>
 <?php if (!empty($input['sources'])):
@@ -78,17 +78,24 @@ endif; ?>
 
 function garden_forecast_view(int $uid): void
 {
+    garden_refresh_due($uid);
+    $place=garden_place($uid);
     $f=garden_forecast($uid);
-    $changes=garden_changes($uid,$f); ?>
-<section class="card">
-<h2><?= e(garden_words('Local outlook','التوقعات المحلية')) ?></h2>
-<?php if(!$f): ?>
+    $changes=garden_changes($uid,$f);
+    if ($f) echo view('local_weather',compact('place','f')+['size'=>'full']); ?>
+<?php if ($f): ?><details id="weather-location" class="card weather-edit">
+<summary><?= icon('pin') ?> <?= e(L('تعديل موقع الحديقة','Change garden location')) ?></summary>
+<?php else: ?><section class="card weather-edit"><h2><?= e(L('الطقس في حديقتك','Weather for your garden')) ?></h2><?php endif; ?>
 <form method="post" class="form"><?php garden_hidden('connect'); ?>
-<p><?= e(garden_words('Use your nearest town. Bidar rounds coordinates to two decimal places before sending them.', 'استخدم أقرب بلدة. يقرّب بيدار الإحداثيات إلى منزلتين قبل إرسالها.')) ?></p>
-<div class="garden-fields"><?php garden_numeric('lat',garden_words('Latitude','خط العرض'),-90,90); garden_numeric('lon',garden_words('Longitude','خط الطول'),-180,180); ?></div>
-<?php garden_confirm('consent','Allow periodic forecasts from MET Norway for this approximate location until I disconnect.', 'أوافق على جلب التوقعات دورياً من هيئة الأرصاد النرويجية لهذا الموقع التقريبي حتى أفصل الخدمة.'); garden_button('Connect forecast','اربط التوقعات'); ?></form>
-<?php else: ?>
-<p><bdi><?= e($f['grid_key']) ?></bdi> · <?= e($f['issued_at'] ? garden_words('Issued','صدر في').' '.date('Y-m-d H:i',$f['issued_at']).' GMT+4' : '—') ?></p>
+<p class="muted small"><?= e(L('اختر موقع الزراعة حتى إن اختلف عن ولاية حسابك. يمكنك أيضاً إدخال إحداثيات قرب حديقتك.',
+    'Choose where you grow, even if you live in a different wilayat. You can also enter nearby coordinates.')) ?></p>
+<?= garden_location_fields($uid,true) ?>
+<button class="btn" type="submit"><?= e($f?L('تحديث الموقع والطقس','Update location and forecast'):L('اربط التوقعات','Connect forecast')) ?></button>
+</form>
+<?php if ($f): ?></details><?php else: ?></section><?php endif; ?>
+<?php if ($f): ?>
+<section class="card"><h2><?= e(L('التوقعات اليومية','Daily outlook')) ?></h2>
+<p><bdi><?= e($f['grid_key']) ?></bdi> · <?= e($f['issued_at'] ? L('صدر في','Issued').' '.date('Y-m-d H:i',$f['issued_at']).' GMT+4' : '—') ?></p>
 <?php if (!$f['days']): ?><p class="notice"><?= e(garden_words('Forecast missing or out of date. Irrigation scheduling is paused.', 'التوقعات قديمة أو غير متوفرة. توقفت جدولة الري مؤقتاً.')) ?></p><?php else: ?>
 <div class="garden-outlook"><?php foreach ($f['days'] as $day=>[$rain,$lo,$hi,$hours]): ?>
 <div><bdi><?= e($day) ?></bdi><strong dir="ltr"><?= e($lo.'–'.$hi) ?> °C</strong>
@@ -97,7 +104,6 @@ function garden_forecast_view(int $uid): void
 <p class="small"><?= e(garden_words('Rain totals cover only the forecast hours shown. Check the field before watering.', 'كميات المطر تخص الساعات المعروضة فقط. افحص الحقل قبل الري.')) ?></p>
 <?php endif; ?>
 <div class="garden-actions"><?php garden_action('refresh',0,garden_words('Refresh forecast','تحديث التوقعات')); garden_action('disconnect',0,garden_words('Disconnect','فصل الخدمة'),true); ?></div>
-<?php endif; ?>
 <p class="small"><?= e(garden_words('Hourly forecast summarised by Bidar','توقعات ساعية لخّصها بيدار')) ?> · <a href="https://api.met.no/weatherapi/locationforecast/2.0/documentation">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
 <a href="https://met.caa.gov.om/en/weather-map/"><?= e(garden_words('Oman Meteorology · official warnings','الأرصاد العمانية · التحذيرات الرسمية')) ?></a>
 </section>
@@ -105,13 +111,13 @@ function garden_forecast_view(int $uid): void
 <p><?= e(garden_words('For custom watering tasks on rainy days, review a move to the next fully covered dry day. Moisture checks keep their date.', 'لمهام الري المخصصة في الأيام الممطرة، راجع النقل إلى يوم جاف تغطيه التوقعات بالكامل. تبقى مواعيد فحص الرطوبة كما هي.')) ?></p>
 <?php if (!$changes): ?><p class="muted"><?= e(garden_words('No date changes to review.','لا توجد تغييرات لمراجعتها.')) ?></p><?php endif; ?>
 <?php foreach($changes as [$task,$next,$rain]): ?>
-<form method="post" class="garden-record"><?php garden_hidden('shift',['id'=>$task['id'],'old_day'=>$task['due_date'],'new_day'=>$next,'issued'=>$f['issued_at']]); ?>
+<form method="post" class="garden-record"><?php garden_hidden('shift',['id'=>$task['id'],'old_day'=>$task['due_date'],'new_day'=>$next,'issued'=>$f['issued_at'],'site'=>$f['grid_key']]); ?>
 <strong><?= e(garden_label($task,'title')) ?></strong><p><bdi><?= e($task['due_date'].' · '.round($rain,2).' mm → '.$next) ?></bdi></p>
 <?php garden_button('Approve new date','اعتمد الموعد الجديد'); ?></form>
 <?php endforeach; foreach(all('SELECT * FROM garden_shifts WHERE user_id=? ORDER BY id DESC LIMIT 10',[$uid]) as $s): ?>
 <p class="small"><?= e(garden_words('Approved change','تعديل معتمد')) ?> · <bdi><?= e($s['old_day'].' → '.$s['new_day'].' · '.$s['rain_mm'].' mm') ?></bdi></p>
 <?php endforeach; ?></section>
-<?php }
+<?php endif; }
 
 function garden_lab_view(int $uid): void
 {

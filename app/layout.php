@@ -85,6 +85,12 @@ function page(string $title, string $html, array $o = []): void
 <?php if ($adminSite || $path==='/admin' || $path==='/protocols' || $path==='/research'): ?>
 <link rel="stylesheet" href="<?= e(asset('admin.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/admin.css') ?>">
 <?php endif; ?>
+<?php if ($home || in_array($path,['/signup','/account','/care'],true) || str_starts_with($path,'/garden')): ?>
+<link rel="stylesheet" href="<?= e(asset('weather.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/weather.css') ?>">
+<?php endif; ?>
+<?php if (in_array($path,['/signup','/account','/garden/forecast','/garden/profile'],true)): ?>
+<script src="<?= e(asset('locations.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/locations.js') ?>" defer></script>
+<?php endif; ?>
 <?php if ($path === '/garden/layout'): ?>
 <link rel="stylesheet" href="<?= e(asset('garden.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.css') ?>">
 <link rel="stylesheet" href="<?= e(asset('scene-tools.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/scene-tools.css') ?>">
