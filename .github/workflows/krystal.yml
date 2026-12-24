@@ -1,0 +1,9 @@
+name: Krystal
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Checking deployment prerequisites'
