@@ -45,7 +45,9 @@ function garden_device(): void
         http_response_code(400); echo '{"error":"https_json_post_required"}'; return;
     }
     try {
-        $data=json_decode(file_get_contents('php://input',false,null,0,2049),true,6);
+        $raw=file_get_contents('php://input',false,null,0,2049);
+        garden_require(is_string($raw) && strlen($raw)<=2048);
+        $data=json_decode($raw,true,6);
         garden_require(is_array($data));
         echo garden_json(garden_gateway($_SERVER['HTTP_X_BIDAR_DEVICE']??'',$data));
     } catch (Throwable $e) {

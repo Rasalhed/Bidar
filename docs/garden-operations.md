@@ -64,6 +64,22 @@ Create one zone per valve. Select **Pair** and copy the one-time token to that z
 
 The integration requires a gateway that implements this protocol. Bench test the actual controller with outputs disconnected before any supervised field run.
 
+### Python gateway client
+
+The [reference client](../ops/garden_bridge.py) runs on a local gateway with Python 3.9+ and the standard library. It never opens a valve. Use the device's secret store to supply `BIDAR_DEVICE_TOKEN`. The optional `BIDAR_DIRECTORY_AUTH` holds the separate cPanel Directory Privacy credentials in `username:password` format while that protection is active. The default HTTPS origin is thebidar.com. For a pilot, set `BIDAR_SITE` to the trusted HTTPS staging origin and use only its test credentials.
+
+A sensor adapter writes one JSON record containing the four measurement fields above, without the action field. The adapter must preserve the original observation time. Replace 41 with the ID from the reviewed response.
+
+```sh
+python3 ops/garden_bridge.py reading < observation.json
+python3 ops/garden_bridge.py schedule
+python3 ops/garden_bridge.py report 41 skipped
+```
+
+Use `completed` only after independently confirming actual delivery. A null schedule or a nonzero exit means hold irrigation. The client checks response type, duration and expiry, verifies the server certificate, and rejects redirects. It makes one request per invocation.
+
+Run `python3 -B tests/garden_bridge_https.py` with PHP, SQLite and OpenSSL available to exercise the client over loopback TLS against a disposable Bidar server. This test does not contact the development website or an irrigation device.
+
 ## Release checks
 
 The additive schema migration targets version 5. Back up the production database and rehearse on a private restored copy before merging. Check account, inventory, task and observation counts, multilingual values and repeated startup. A code rollback alone cannot restore database contents. See [Krystal release operations](krystal-releases.md).

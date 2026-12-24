@@ -42,6 +42,8 @@ jobs:
         run: |
           php tests/garden_contract.php
           php tests/garden_contract.php mysql
+      - name: Test the sensor and controller client over local HTTPS
+        run: python3 -B tests/garden_bridge_https.py
       - name: Exercise release guards and rollback
         run: bash tests/krystal-release.sh
       - name: Smoke test (sqlite)
