@@ -49,6 +49,22 @@ function garden_data_view(int $uid): void
 garden_confirm('approve','I checked the selected records and approve these changes.','راجعت السجلات المحددة وأوافق على التغييرات.');
 garden_button('Save selected records','حفظ السجلات المحددة'); ?></form>
 <?php return; endif; ?>
+<?php $type=qs('type'); $fields=gd_fields(); ?>
+<details class="card" <?= isset($fields[$type])?'open':'' ?>><summary><?= e(L('إدخال سجل يدوياً','Enter a record manually')) ?></summary>
+<form method="get" class="form"><label><?= e(L('نوع السجل','Record type')) ?><select name="type">
+<?php foreach($fields as $k=>$unused): ?><option value="<?= e($k) ?>" <?= $type===$k?'selected':'' ?>><?= e($k) ?></option><?php endforeach; ?></select></label>
+<?php garden_button('Show fields','عرض الحقول'); ?></form>
+<?php if(isset($fields[$type])): ?>
+<form class="form" method="post"><?php garden_hidden('single',['fields[kind]'=>$type]); ?>
+<label><?= e(L('المصدر','Source')) ?><input name="source_label" required maxlength="160"></label>
+<label><?= e(L('الرمز الثابت','Stable reference')) ?><input name="fields[ref]" required maxlength="60"></label>
+<div class="garden-fields">
+<?php foreach(explode(' ',$fields[$type].' notes evidence') as $field):
+$isDate=in_array($field,explode(' ','measured tested planted harvested start end effective published age_as_of calibrated expires follow_up'),true); ?>
+<label><?= e(str_replace('_',' ',$field)) ?><input type="<?= $isDate?'date':'text' ?>" name="fields[<?= e($field) ?>]" dir="auto"></label>
+<?php endforeach; ?></div>
+<label><?= e(L('مصدر المعلومة','Evidence type')) ?><select name="fields[basis_state]"><?php foreach(['reported','measured','assumed','published','calculated'] as $state): ?><option><?= e($state) ?></option><?php endforeach; ?></select></label>
+<?php garden_button('Preview record','معاينة السجل'); ?></form><?php endif; ?></details>
 <section class="card"><h2><?= e(L('إضافة بيانات أو تحديثها','Add or update garden records')) ?></h2>
 <p><?= e(L('استخدم رمزاً ثابتاً لكل سجل. عاين التغييرات قبل الحفظ. لا تتحكم هذه البيانات بالأجهزة.','Use a stable reference for each record. Preview changes before saving. Imported data cannot operate equipment.')) ?></p>
 <form class="form" method="post" enctype="multipart/form-data"><?php garden_hidden('preview'); ?>
@@ -71,6 +87,7 @@ outlet,T1,,B1,,</pre>
 <?php $records=gd_inventory($uid); $counts=array_count_values(array_column($records,'kind')); ?>
 <section class="card"><h2><?= e(L('السجل الخاص','Private register')) ?> (<?= count($records) ?>)</h2>
 <a class="link" href="<?= e(url('/garden/export')) ?>"><?= e(L('تنزيل السجلات بصيغة JSON','Download register as JSON')) ?></a>
+<a class="link" href="<?= e(url('/garden/export?format=csv')) ?>"><?= e(L('تنزيل CSV','Download CSV')) ?></a>
 <?php foreach($counts as $kind=>$count): ?><details><summary><?= e($kind) ?> (<?= $count ?>)</summary>
 <?php foreach($records as $r): if($r['kind']!==$kind) continue; ?><p dir="auto"><strong><?= e($r['ref']) ?></strong> <?= e(gd_summary($r)) ?></p><?php endforeach; ?></details><?php endforeach; ?></section>
 <details class="card"><summary><?= e(L('آخر ٥٠ تغييراً معتمداً','Last 50 approved import changes')) ?></summary>

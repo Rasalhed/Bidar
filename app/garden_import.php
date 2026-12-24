@@ -158,6 +158,13 @@ function gd_apply(int $uid,int $id,array $selected,array $edits): void
 
 function garden_data_write(int $uid): void
 {
+    if(post('act')==='single'){
+        garden_require(is_array($_POST['fields']??null));
+        $_POST['records']=garden_json([array_filter($_POST['fields'],fn($v)=>$v!=='')]);
+        $_POST['mode']='json';
+        gd_preview($uid);
+        return;
+    }
     if(post('act')==='preview'){ gd_preview($uid); return; }
     $id=garden_integer('id');
     if(post('act')==='discard'){
@@ -172,6 +179,28 @@ function garden_data_export(): void
 {
     $uid=(int)require_login()['id'];
     header('Cache-Control: private, no-store');
+    if(qs('format')==='csv'){
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="bidar-records.csv"');
+        $rows=gd_inventory($uid);
+        $keys=['kind'=>true,'ref'=>true];
+        foreach($rows as $row) $keys+=array_fill_keys(array_keys($row),true);
+        unset($keys['_id'],$keys['_ambiguous']);
+        $fp=fopen('php://output','w');
+        fwrite($fp,"\xEF\xBB\xBF");
+        fputcsv($fp,array_keys($keys),',','"','');
+        foreach($rows as $row){
+            $line=[];
+            foreach($keys as $k=>$_){
+                $v=$row[$k]??'';
+                if(is_string($v) && preg_match('/^[\s\p{C}]*[=+@-]/u',$v)) $v="'".$v;
+                $line[]=$v;
+            }
+            fputcsv($fp,$line,',','"','');
+        }
+        fclose($fp);
+        return;
+    }
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="bidar-records.json"');
     $rows=array_values(gd_inventory($uid));
