@@ -1,4 +1,8 @@
 <?php /** Result of a photo check: possible cause, how sure, what to do, who can confirm. */
+if ($lib && !empty($r['source'])) {
+    $referenceIndex = knowledge_reference_index(knowledge_records());
+    if (!isset($referenceIndex[$r['source']])) $lib = null;
+}
 $id = (int)$d['id']; $name = ($r['diagnosis'] ?? '') !== '' ? $r['diagnosis'] : ''; $done = in_array($d['status'], ['confirmed', 'corrected'], true); $low = $d['confidence'] === 'low' || !$lib; $level = ['low' => 1, 'medium' => 2, 'high' => 3][$d['confidence']] ?? 0;
 $ask = function (bool $strong) use ($own, $d) { if (!$own || $d['status'] !== 'ai') return; ?><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="request"><button class="btn block<?= $strong ? '' : ' ghost' ?>" type="submit"><?= icon('shield') ?><?= e(L('اطلب تأكيد خبير', 'Ask an expert to confirm')) ?></button></form><?php }; ?>
 <div class="solo stack">
@@ -23,9 +27,14 @@ $ask = function (bool $strong) use ($own, $d) { if (!$own || $d['status'] !== 'a
 <?php if (($r['explanation'] ?? '') !== '' || $lib): ?><section><h2><?= e(L('قارن بنبتتك', 'Compare with your plant')) ?></h2>
 <?php if (($r['explanation'] ?? '') !== ''): ?><div class="prose" dir="auto"><?= nl2p($r['explanation']) ?></div><?php endif; ?>
 <?php if ($lib): ?><p><strong><?= e(L('العلامات المعتادة:', 'Usual signs:')) ?></strong> <?= e(pick($lib, 'symptoms')) ?></p><a class="link" href="<?= e(url('/library/' . $lib['slug'])) ?>"><?= e(sprintf(L('كل ما يخص %s', 'Everything about %s'), L($lib['name_ar'], $lib['name_en']))) ?></a><?php endif; ?></section><?php endif; ?>
+<?php if ($lib && !empty($r['source']) && $referenceIndex[$r['source']]['url']!=='/library/'.$lib['slug']) {
+    echo knowledge_links([$r['source']],$referenceIndex,L('مرجع للمقارنة','Reference for comparison'));
+} ?>
 <?php if ($low) $ask(true); ?>
 <section class="advice" aria-label="<?= e(L('الخطوة التالية', 'Next step')) ?>">
-<div><h2><?= icon('check') ?><?= e(L('افعل الآن', 'Do now')) ?></h2><?php if ($lib): ?><p><?= e(pick($lib, 'treatment')) ?></p><p class="small"><strong><?= e(L('ولمنع انتشارها:', 'To stop it spreading:')) ?></strong> <?= e(pick($lib, 'prevention')) ?></p><?= trust((int)$lib['reviewed_by'] > 0 ? 'expert' : 'draft') ?>
+<div><h2><?= icon('check') ?><?= e(L('افعل الآن', 'Do now')) ?></h2><?php if ($lib && pick($lib,'treatment')!==''): ?><p><?= e(pick($lib, 'treatment')) ?></p>
+<?php if (pick($lib,'prevention')!==''): ?><p class="small"><strong><?= e(L('ولمنع انتشارها:', 'To stop it spreading:')) ?></strong> <?= e(pick($lib, 'prevention')) ?></p><?php endif; ?>
+<?= trust((int)$lib['reviewed_by'] > 0 ? 'expert' : 'draft') ?>
 <?php elseif (!$done && !empty($r['next_step'])): ?><p dir="auto"><?= e($r['next_step']) ?></p>
 <?php else: ?><p><?= e(L('ليس لدينا دليل لهذه المشكلة، لذلك لن نخمّن. اعرض الصورة على خبير، وراقب إن كانت العلامات تنتشر.', 'We have no guide for this problem, so we will not guess. Show the photo to an expert, and watch whether the signs spread.')) ?></p><?php endif; ?></div>
 <div class="avoid"><h2><?= icon('warn') ?><?= e(L('تجنّب', 'Avoid')) ?></h2><ul><li><?= e(L('رش أي مبيد قبل تأكد السبب.', 'Spraying anything before the cause is confirmed.')) ?></li><li><?= e(L('نقل نباتات أو فسائل أو أدوات غير نظيفة إلى مكان آخر.', 'Moving plants, offshoots or uncleaned tools elsewhere.')) ?></li><li><?= e(L('أي جرعة لا يذكرها ملصق المنتج. بيدار لا يعطي جرعات.', 'Any dose that is not on the product label. Bidar gives no doses.')) ?></li></ul></div>

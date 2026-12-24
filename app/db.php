@@ -94,6 +94,13 @@ function schema_sql2(): array
     $t[] = "CREATE TABLE IF NOT EXISTS my_crops ( user_id INT NOT NULL, crop VARCHAR(30) NOT NULL, PRIMARY KEY (user_id, crop) )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS follows ( user_id INT NOT NULL, target_type VARCHAR(2) NOT NULL, target_id INT NOT NULL, PRIMARY KEY (user_id, target_type, target_id) )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS helpful ( answer_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (answer_id, user_id) )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS knowledge_items (
+      entry_type VARCHAR(12) NOT NULL, ref VARCHAR(80) NOT NULL, crop VARCHAR(30) NOT NULL DEFAULT '',
+      title_ar VARCHAR(160) NOT NULL DEFAULT '', title_en VARCHAR(160) NOT NULL DEFAULT '',
+      body_ar TEXT, body_en TEXT, source_url TEXT, state VARCHAR(12) NOT NULL,
+      ai_ok INT NOT NULL DEFAULT 0, editor_id INT NOT NULL DEFAULT 0, updated_at INT NOT NULL,
+      revision INT NOT NULL DEFAULT 1, PRIMARY KEY (entry_type, ref)
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS crop_sections (
       id $pk, crop VARCHAR(30) NOT NULL, section VARCHAR(20) NOT NULL, body_ar TEXT, body_en TEXT, reviewed_by INT NOT NULL DEFAULT 0, updated_at INT NOT NULL
     )$tail";
@@ -325,10 +332,10 @@ function schema_current(): bool
 {
     try {
         // Bypass the per-request settings cache, especially after waiting for another visitor.
-        $flags = array_column(all("SELECT k, v FROM settings WHERE k IN ('schema_v', 'plants_joined')"), 'v', 'k');
+        $flags = array_column(all("SELECT k, v FROM settings WHERE k IN ('schema_v', 'plants_joined', 'knowledge_v')"), 'v', 'k');
         $version = (int)($flags['schema_v'] ?? 0);
         if ($version > SCHEMA_VERSION) return true;
-        if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1') return false;
+        if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1' || (int)($flags['knowledge_v']??0)<KNOWLEDGE_VERSION) return false;
         verify_schema6();
         return true;
     } catch (PDOException $e) {
@@ -368,6 +375,10 @@ function install_schema(): void
             if ($mysql) db()->beginTransaction();
             // v5 already installed the same starter content. Preserve any subsequent edits.
             if ((int)setting_now('schema_v') < 5) seed_content();
+            if ((int)setting_now('knowledge_v') < KNOWLEDGE_VERSION) {
+                seed_knowledge();
+                set_setting('knowledge_v',(string)KNOWLEDGE_VERSION);
+            }
             join_plant_lists();
             set_setting('schema_v', (string)SCHEMA_VERSION);
         }

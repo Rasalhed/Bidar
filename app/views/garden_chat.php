@@ -22,7 +22,7 @@ $chatUrl=url('/garden/chat'.($thread?'?thread='.$thread:''));
 <?php if(!$rows): ?>
 <section class="chat-intro">
 <h2><?= e($map?L('لنرسم خريطة حديقتك','Let’s map your garden'):L('بماذا نبدأ اليوم؟','What’s growing in your garden?')) ?></h2>
-<p><?= e($map?L('أرفق رسماً يدوياً أو مخططاً واضحاً. راجع كل موقع قبل إضافته إلى الخريطة.','Attach a clear drawing or a farm plan. Review each position before adding it to your map.'):L('اسأل عن العناية بمحاصيلك، أو ابدأ برسم لمزرعتك.','Talk through a problem with your crops or start with a sketch of your farm.')) ?></p>
+<p><?= e($map?L('أرفق رسماً يدوياً أو مخططاً واضحاً. راجع كل موقع قبل إضافته إلى الخريطة.','Attach a clear drawing or a farm plan. Review each position before adding it to your map.'):L('اذكر النبات وما لاحظته. عندما يستند المساعد إلى مرجع من مكتبة بيدار، سيظهر رابطه أسفل الإجابة.','Name the plant and describe what you see. When Bidar uses a library reference, you’ll find a link below the answer.')) ?></p>
 <div class="chat-prompts" hidden>
 <button type="button" data-prompt="<?= e(L('ما الذي أحتاج إلى فحصه في حديقتي هذا الأسبوع؟','What should I check in my garden this week?')) ?>"><?= icon('calendar') ?><?= e(L('خطّط لأسبوعي','Plan my week')) ?></button>
 <button type="button" data-prompt="<?= e(L('أوراق نباتي تصفرّ. ما الذي أفحصه أولاً؟','My plant’s leaves are turning yellow. What should I check first?')) ?>"><?= icon('leaf') ?><?= e(L('اصفرار الأوراق','Yellow leaves')) ?></button>
@@ -35,6 +35,10 @@ $chatUrl=url('/garden/chat'.($thread?'?thread='.$thread:''));
 <p class="chat-question" dir="auto"><?= e($row['question']) ?></p>
 <article class="chat-answer"><?= trust('ai') ?>
 <p dir="auto"><?= e($row['answer']) ?></p>
+<?php if (!empty($row['sources'])):
+    $referenceIndex ??= knowledge_reference_index(knowledge_records());
+    echo knowledge_links($row['sources'],$referenceIndex,L('مراجع الإجابة','Sources for this answer'));
+endif; ?>
 <?php if($row['applied']): ?><a class="link" href="<?= e(url('/garden/layout')) ?>"><?= icon('check') ?><?= e(L('عُرضت على خريطتك','View on your map')) ?></a>
 <?php elseif($row['draft']!=='' && $row['id']===($pending['id']??null)): ?><a class="link" href="#map-review"><?= e(L('راجع المخطط','Review the draft map')) ?></a>
 <?php elseif(isset($tools[$row['tool']])): [$path,$label]=$tools[$row['tool']]; ?><a class="link" href="<?= e(url($path)) ?>"><?= e($label) ?><?= icon('forward') ?></a><?php endif; ?>

@@ -5,6 +5,12 @@ declare(strict_types=1);
 
 function admin_extra_tabs(): array
 {
+    return ['knowledge'=>L('المكتبة والبروتوكولات','Knowledge & protocols'),
+        'security'=>L('كلمة المرور','Password')] + admin_other_tabs();
+}
+
+function admin_other_tabs(): array
+{
     return ['dashboard' => L('اللوحة', 'Dashboard'), 'verify' => L('التوثيق', 'Verification'), 'groups' => L('المجموعات', 'Groups'), 'alerts' => L('التنبيهات', 'Alerts'), 'events' => L('الفعاليات', 'Events'), 'review' => L('مراجعة المحتوى', 'Content review'), 'switches' => L('الإعدادات', 'Settings')];
 }
 
@@ -23,11 +29,14 @@ function admin_work(): array
 
 function admin_nav(string $tab): string
 {
-    $all = ['reports' => t('adm_reports'), 'listings' => t('adm_listings')] + ['verify' => L('التوثيق', 'Verification')] + ['users' => t('adm_users'), 'guides' => t('adm_guides'), 'content' => t('adm_content')] + admin_extra_tabs();
+    $tabs = admin_extra_tabs();
+    $all = ['dashboard'=>$tabs['dashboard'],'users'=>L('حسابات الأعضاء','Members'),'knowledge'=>$tabs['knowledge'],
+        'guides'=>t('adm_guides'),'review'=>$tabs['review'],'reports'=>t('adm_reports'),
+        'listings'=>t('adm_listings'),'content'=>t('adm_content')] + $tabs;
     $work = admin_work();
     $h = '<h1>' . e(t('admin')) . '</h1><div class="queue">';
     foreach ($work as $k => [$label, $n, $href]) $h .= '<a class="' . ($n ? 'due' : '') . '" href="' . e(url($href)) . '"><b>' . $n . '</b><span>' . e($label) . '</span></a>';
-    $h .= '</div><nav class="pills" aria-label="' . e(t('admin')) . '">';
+    $h .= '</div><nav class="admin-sections" aria-label="' . e(t('admin')) . '">';
     foreach ($all as $k => $n) $h .= '<a class="' . ($tab === $k ? 'on' : '') . '"' . ($tab === $k ? ' aria-current="page"' : '') . ' href="' . e(url('/admin?tab=' . $k)) . '">' . e($n) . '</a>';
     return '<div class="stack">' . $h . '</nav></div>';
 }
@@ -43,6 +52,8 @@ function csv_out(string $name, array $rows): void
 
 function admin_extra(string $tab, array $me): void
 {
+    if ($tab==='knowledge') { admin_knowledge($me); return; }
+    if ($tab==='security') { admin_security($me); return; }
     if ($tab === 'dashboard' && ($x = qs('csv')) !== '') {
         $map = ['users' => 'SELECT id,name,email,wilayat,kind,expert_level,seller_verified,banned,created_at FROM users', 'questions' => 'SELECT id,user_id,crop,tag,wilayat,answers_count,status,created_at FROM questions', 'listings' => 'SELECT id,user_id,category,title,price,wilayat,status,created_at FROM listings', 'orders' => 'SELECT id,listing_id,buyer_id,seller_id,status,created_at FROM orders'];
         if (isset($map[$x])) { csv_out('bidar-' . $x, all($map[$x] . ' ORDER BY id DESC LIMIT 20000')); return; }
@@ -51,12 +62,12 @@ function admin_extra(string $tab, array $me): void
         csrf_check(); $act = post('act'); $id = (int)post('id');
         switch ($act) {
             case 'verif_ok': case 'verif_no':
-                $v = one("SELECT * FROM verif_requests WHERE id = ? AND status = 'open'", [$id]);
+                $v = one("SELECT * FROM verif_requests WHERE id = ? AND status = 'open' AND user_id IN (SELECT id FROM users WHERE is_admin=0)", [$id]);
                 if ($v) {
                     q('UPDATE verif_requests SET status = ?, decided_by = ? WHERE id = ?', [$act === 'verif_ok' ? 'approved' : 'rejected', $me['id'], $id]);
                     if ($act === 'verif_ok') {
-                        if ($v['kind'] === 'seller') q('UPDATE users SET seller_verified = 1 WHERE id = ?', [$v['user_id']]);
-                        else q('UPDATE users SET expert_level = ? WHERE id = ?', [isset(expert_levels()[$v['level']]) ? $v['level'] : array_key_first(expert_levels()), $v['user_id']]);
+                        if ($v['kind'] === 'seller') q('UPDATE users SET seller_verified = 1 WHERE id = ? AND is_admin=0', [$v['user_id']]);
+                        else q('UPDATE users SET expert_level = ? WHERE id = ? AND is_admin=0', [isset(expert_levels()[$v['level']]) ? $v['level'] : array_key_first(expert_levels()), $v['user_id']]);
                     }
                     notify((int)$v['user_id'], 'replies', $act === 'verif_ok' ? L('تم قبول طلب التوثيق', 'Your verification was approved') : L('لم يُقبل طلب التوثيق', 'Your verification request was not approved'), '', '/account');
                 }
@@ -78,9 +89,14 @@ function admin_extra(string $tab, array $me): void
                 if ($ts && (post('title_ar') !== '' || post('title_en') !== '')) ins('INSERT INTO events (title_ar,title_en,body_ar,body_en,starts_at,place,link,created_at) VALUES (?,?,?,?,?,?,?,?)', [clip(post('title_ar'), 200) ?: clip(post('title_en'), 200), clip(post('title_en'), 200) ?: clip(post('title_ar'), 200), clip(post('body_ar'), 1500), clip(post('body_en'), 1500), $ts, clip(post('place'), 160), clip(post('link'), 255), now()]);
                 break;
             case 'event_del': q('DELETE FROM events WHERE id = ?', [$id]); break;
-            case 'rev_sec': q('UPDATE crop_sections SET reviewed_by = ? WHERE id = ?', [$me['id'], $id]); break;
-            case 'rev_lib': q('UPDATE library SET reviewed_by = ? WHERE id = ?', [$me['id'], $id]); break;
-            case 'rev_all': q('UPDATE crop_sections SET reviewed_by = ? WHERE reviewed_by = 0', [$me['id']]); q('UPDATE library SET reviewed_by = ? WHERE reviewed_by = 0', [$me['id']]); break;
+            case 'rev_sec': case 'rev_lib': case 'rev_all':
+                if ($act!=='rev_lib') foreach (knowledge_entries('crop') as $r) {
+                    if (!$r['reviewed_by'] && knowledge_visible($r) && ($act==='rev_all' || (int)$r['id']===$id)) {
+                        q('UPDATE crop_sections SET reviewed_by=? WHERE id=? AND updated_at=?',[$me['id'],$r['id'],$r['updated_at']]);
+                    }
+                }
+                if ($act!=='rev_sec') q("UPDATE library SET reviewed_by=? WHERE published=1 AND reviewed_by=0 AND (id=? OR ?='rev_all')",[$me['id'],$id,$act]);
+                break;
             case 'switches':
                 foreach (['ministry_on', 'voice_on', 'messaging_on'] as $f) set_setting('f_' . $f, post($f) === '1' ? '1' : '0');
                 set_setting('ai_limit_visitor', (string)max(0, (int)post('ai_limit_visitor'))); set_setting('ai_limit_member', (string)max(0, (int)post('ai_limit_member')));
@@ -136,7 +152,8 @@ function admin_extra(string $tab, array $me): void
 <label>التفاصيل<textarea name="body_ar" rows="2"></textarea></label><label>Details<textarea name="body_en" rows="2" dir="ltr"></textarea></label><label>Link<input name="link" dir="ltr" placeholder="https://"></label><button class="btn"><?= e(t('save')) ?></button></form></div>
 <ul class="rows card"><?php foreach (all('SELECT * FROM events ORDER BY starts_at DESC LIMIT 30') as $x): ?><li><?= e(fmt_date((int)$x['starts_at'])) ?> · <?= e(pick($x, 'title')) ?> <?= $del('event_del', (int)$x['id']) ?></li><?php endforeach; ?></ul>
 <?php } elseif ($tab === 'review') {
-        $secs = all('SELECT id, crop, section FROM crop_sections WHERE reviewed_by = 0 ORDER BY crop, id'); $libs = all('SELECT id, name_ar, name_en FROM library WHERE reviewed_by = 0 ORDER BY id');
+        $secs = array_filter(knowledge_entries('crop'),fn($r)=>!$r['reviewed_by'] && knowledge_visible($r));
+        $libs = all('SELECT id, name_ar, name_en FROM library WHERE reviewed_by = 0 AND published = 1 ORDER BY id');
         echo '<div class="notice">' . e(L('المحتوى الأولي مسوّدة. اضغط «تمت المراجعة» بعد أن يراجعه خبير، فتختفي ملاحظة «مسودة بانتظار مراجعة خبير» عنه.', 'Starter content is a draft. Press "Reviewed" once an expert has checked it; the "draft awaiting expert review" note then disappears.')) . '</div>';
         if ($secs || $libs) echo '<form method="post">' . csrf_field() . '<button class="btn small" name="act" value="rev_all" data-confirm="' . e(L('هل راجع خبير كل المسودات فعلاً؟ ستختفي علامة «مسودة» عنها جميعاً.', 'Has an expert really checked every draft? The “draft” label disappears from all of them.')) . '">' . e(L('تعليم كل المسودات كمراجَعة', 'Mark all drafts reviewed')) . '</button></form>';
         echo '<ul class="rows card">';

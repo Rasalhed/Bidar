@@ -23,6 +23,10 @@ foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'ui', 'data', 'menu'
 if (cfg('debug')) { ini_set('display_errors', '1'); error_reporting(E_ALL); }
 else { ini_set('display_errors', '0'); }
 
+foreach (['admin_access','oman_catalog','knowledge','admin_knowledge','knowledge_context'] as $module) {
+    require_once APP_DIR . "/$module.php";
+}
+
 function bidar_run(): void
 {
     if (cfg('setup_only')) {
@@ -32,7 +36,11 @@ function bidar_run(): void
         return;
     }
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-    session_name('bidar');
+    if (bidar_admin_host() && !$https) {
+        header('Location: https://admin.thebidar.com/', true, 303);
+        return;
+    }
+    session_name(bidar_admin_host() ? '__Host-bidar-admin' : 'bidar');
     session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
     session_start();
     header('X-Content-Type-Options: nosniff');

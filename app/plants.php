@@ -155,6 +155,7 @@ function care_reason(string $crop, string $type): string
 {
     $sec = ['water' => 'watering', 'prune' => 'pruning', 'feed' => 'feeding'][$type] ?? '';
     $r = $sec !== '' ? one('SELECT * FROM crop_sections WHERE crop = ? AND section = ?', [$crop, $sec]) : null;
+    if ($r && !knowledge_visible(knowledge_meta('crop',$crop.'-'.$sec))) $r = null;
     if ($r) return pick($r, 'body');
     return $type === 'protect' ? L('الفحص المبكر يتيح لك التصرف قبل انتشار المشكلة. صوّر أي علامة غريبة واستخدم «شخّص».', 'Checking early lets you act before a problem spreads. Photograph anything unusual and use Diagnose.') : '';
 }

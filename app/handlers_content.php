@@ -10,7 +10,7 @@ function botanical(string $key): string {
     }
     $keys = ['date','lemon','mango','grape','pomegranate','banana','fig','guava','papaya','sidr','bee','people','produce'];
     $i = array_search($key,$keys,true);
-    if ($i === false) return '';
+    if ($i === false) return isset(page_crops()[$key]) ? icon('leaf') : '';
     $n = $i < 9 ? 3 : 2;
     if ($n === 2) $i -= 9;
     $x = ($i % $n) * 100 / ($n-1);

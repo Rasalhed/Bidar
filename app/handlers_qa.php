@@ -6,6 +6,7 @@ function delete_question(int $id): void
     foreach (all('SELECT id FROM answers WHERE question_id = ?', [$id]) as $a) delete_photos('a', (int)$a['id']);
     q('DELETE FROM answers WHERE question_id = ?', [$id]);
     delete_photos('q', $id);
+    delete_photos('QF', $id);
     q('DELETE FROM questions WHERE id = ?', [$id]);
 }
 
@@ -89,7 +90,17 @@ function h_ask(): void
                 [$u['id'], $v['crop'], $v['title'], $v['body'], $v['wilayat'], $v['tag'], $grp ? (int)$grp['id'] : 0, $plant ? (int)$plant['id'] : 0, $plant && post('share_plant') === '1' ? implode(' · ', array_map(fn($k, $x) => $k . ': ' . $x, array_keys(plant_facts($plant)), plant_facts($plant))) : '', now(), now()]);
             q('INSERT INTO follows (user_id,target_type,target_id) VALUES (?,?,?)', [$u['id'], 'q', $id]);
             attach_photos('q', $id, $photos);
-            if (!empty($_FILES['lab']['name'])) { $lerr = []; $doc = save_document('lab', $lerr); if ($doc && !$lerr) { if (str_ends_with($doc, '.pdf')) q('UPDATE questions SET body = ? WHERE id = ?', [$v['body'] . "\n\n[PDF: " . url('/uploads/' . $doc) . ']', $id]); else attach_photos('q', $id, [$doc]); } }
+            if (!empty($_FILES['lab']['name'])) {
+                $lerr = [];
+                $doc = save_document('lab', $lerr);
+                if ($doc && !$lerr) {
+                    // Keep ownership of the uploaded report separate from images and user-entered links.
+                    if (str_ends_with($doc,'.pdf')) {
+                        attach_photos('QF',$id,[$doc]);
+                        q('UPDATE questions SET body=? WHERE id=?',[$v['body']."\n\n[PDF: ".url('/uploads/'.$doc).']',$id]);
+                    } else attach_photos('q',$id,[$doc]);
+                }
+            }
             flash('ok', t('q_posted'));
             redirect('/questions/' . $id);
         }

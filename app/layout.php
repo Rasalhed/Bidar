@@ -61,6 +61,7 @@ function page(string $title, string $html, array $o = []): void
     $u = current_user();
     $path = current_path();
     $home = $path === '/';
+    $adminSite = bidar_admin_host();
     $back = $home ? false : ($o['back'] ?? parent_path($path));
     $other = lang() === 'ar' ? 'en' : 'ar';
     $css = (int)filemtime(PUBLIC_DIR . '/assets/app.css');
@@ -81,6 +82,9 @@ function page(string $title, string $html, array $o = []): void
 <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">
 <link rel="preload" href="<?= e(asset('fonts/almarai-regular.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>?v=<?= $css ?>">
+<?php if ($adminSite || $path==='/admin' || $path==='/protocols'): ?>
+<link rel="stylesheet" href="<?= e(asset('admin.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/admin.css') ?>">
+<?php endif; ?>
 <?php if ($path === '/garden/layout'): ?>
 <link rel="stylesheet" href="<?= e(asset('garden.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.css') ?>">
 <link rel="stylesheet" href="<?= e(asset('garden-orientation.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-orientation.css') ?>">
@@ -94,6 +98,12 @@ function page(string $title, string $html, array $o = []): void
 <header class="top"><div class="wrap bar">
 <?php if ($back !== false): ?><a class="iconbtn back" href="<?= e(url($back)) ?>" aria-label="<?= e(L('رجوع', 'Back')) ?>"><span class="flip"><?= icon('back') ?></span></a><?php endif; ?>
 <a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>" width="132" height="34"></a>
+<?php if ($adminSite): ?>
+<span class="gap"></span>
+<?php if ($u): ?><a class="link" href="<?= e(url('/admin?tab=dashboard')) ?>"><?= e(t('admin')) ?></a><?php endif; ?>
+<a class="iconbtn" href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>"><?= $other === 'en' ? 'EN' : 'ع' ?></a>
+<?php if ($u): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
+<?php else: ?>
 <?= top_nav($path) ?>
 <span class="gap"></span>
 <form class="sbox topsearch" role="search" action="<?= e(url('/search')) ?>"><?= icon('search') ?><input type="search" name="s" minlength="2" maxlength="80" required placeholder="<?= e(t('search')) ?>" aria-label="<?= e($prompt) ?>"></form>
@@ -105,8 +115,9 @@ function page(string $title, string $html, array $o = []): void
 <a class="iconbtn" href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>" aria-label="<?= $other === 'en' ? 'English' : 'العربية' ?>"><?= $other === 'en' ? 'EN' : 'ع' ?></a>
 <a class="iconbtn" href="<?= e(url('/login')) ?>" aria-label="<?= e(t('login')) ?>"><?= icon('user') ?></a>
 <?php endif; ?>
+<?php endif; ?>
 </div></header>
-<?= $home ? '' : alerts_strip($u) ?>
+<?= $home || $adminSite ? '' : alerts_strip($u) ?>
 <main class="wrap" id="content">
 <?php foreach (flashes() as [$ty, $m]): ?><div class="flash <?= e($ty) ?>" role="status"><?= e($m) ?></div><?php endforeach; ?>
 <?= $html ?>
@@ -118,12 +129,16 @@ function page(string $title, string $html, array $o = []): void
 <?php endif; ?>
 </main>
 <footer class="foot"><div class="wrap">
+<?php if ($adminSite): ?>
+<a class="link" href="https://thebidar.com/"><?= e(L('العودة إلى بيدار','Back to Bidar')) ?></a>
+<?php else: ?>
 <nav aria-label="<?= e(L('روابط إضافية', 'More links')) ?>"><a href="<?= e(url('/menu')) ?>"><?= e(L('كل الصفحات', 'All pages')) ?></a><a href="<?= e(url('/saved')) ?>"><?= e(L('المحفوظات', 'Saved pages')) ?></a><a href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>"><?= $other === 'en' ? 'English' : 'العربية' ?></a><a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a><a href="<?= e(url('/privacy')) ?>"><?= e(t('privacy')) ?></a><a href="<?= e(url('/about')) ?>"><?= e(t('about')) ?></a></nav>
 <?php if ($u && $path !== '/account'): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
 <p><?= e(t('sandbox_notice')) ?></p>
+<?php endif; ?>
 <p><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? (cfg('owner_name_ar') ?: 'غذاء المستقبل') : (cfg('owner_name_en') ?: 'Future Foods LLC')) ?><?= e(L('، سلطنة عُمان', ', Sultanate of Oman')) ?></p>
 </div></footer>
-<?= tab_nav($path) ?>
+<?= $adminSite ? '' : tab_nav($path) ?>
 <?php if ($path === '/garden/chat'): ?><script src="<?= e(asset('chat.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/chat.js') ?>" defer></script><?php endif; ?>
 <?php if ($path === '/garden/layout'): ?>
 <script src="<?= e(asset('garden-orientation.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-orientation.js') ?>" defer></script>

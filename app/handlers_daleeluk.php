@@ -9,9 +9,11 @@ function month_name(int $m): string
     $en = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     return (lang() === 'ar' ? $ar : $en)[max(1, min(12, $m))];
 }
-function sec_names(): array
+function sec_names(?string $locale=null): array
 {
-    return ['planting' => L('الزراعة', 'Planting'), 'watering' => L('الري', 'Watering'), 'pruning' => L('التقليم والتلقيح', 'Pruning & pollination'), 'feeding' => L('التسميد', 'Feeding')];
+    return ($locale??lang())==='ar'
+        ? ['profile'=>'نبذة عن النبات','planting'=>'الزراعة','watering'=>'الري','pruning'=>'التقليم والتلقيح','feeding'=>'التسميد']
+        : ['profile'=>'Species profile','planting'=>'Planting','watering'=>'Watering','pruning'=>'Pruning & pollination','feeding'=>'Feeding'];
 }
 function pick(array $row, string $base): string
 {
@@ -36,10 +38,16 @@ function h_crop(string $slug): void
 {
     if (!isset(page_crops()[$slug])) { not_found(); return; }
     $u = current_user(); $wil = (string)($u['wilayat'] ?? '');
-    $secs = []; foreach (all('SELECT s.*, u.name AS rname FROM crop_sections s LEFT JOIN users u ON u.id = s.reviewed_by WHERE s.crop = ?', [$slug]) as $r) $secs[$r['section']] = $r;
+    $secs = [];
+    $sources = array_column(all("SELECT * FROM knowledge_items WHERE entry_type='crop' AND crop=?",[$slug]),null,'ref');
+    foreach (all('SELECT s.*, u.name AS rname FROM crop_sections s LEFT JOIN users u ON u.id = s.reviewed_by WHERE s.crop = ?', [$slug]) as $r) {
+        $meta = $sources[$slug.'-'.$r['section']] ?? [];
+        if (knowledge_visible($meta)) $secs[$r['section']] = $r + ['meta'=>$meta];
+    }
     $mine = $u && in_array($slug, user_crops((int)$u['id']), true);
     page(crop_name($slug), view('crop', ['slug' => $slug, 'name' => crop_name($slug), 'secs' => $secs, 'mine' => $mine,
         'reviewed' => $secs && min(array_map(fn($r) => (int)$r['reviewed_by'], $secs)) > 0, 'reviewers' => array_filter(array_column($secs, 'rname')),
+        'hasCalendar'=>isset(care_rules()[$slug]),
         'work' => $mine ? work_for((int)$u['id'], ['crop' => $slug, 'plant_ref' => '']) : ['due' => [], 'done' => []], 'tasks' => care_items($slug, (int)date('n')),
         'lib' => all("SELECT id,slug,name_ar,name_en,kind,symptoms_ar,symptoms_en FROM library WHERE published = 1 AND (crop = ? OR crop = '') ORDER BY (crop = ''), id LIMIT 6", [$slug]),
         'qs' => all("SELECT * FROM questions WHERE crop = ? AND group_id = 0 AND status = 'visible' ORDER BY last_activity DESC LIMIT 3", [$slug]),

@@ -64,6 +64,14 @@ function chat_history(int $uid,string $thread): array
     garden_require((bool)preg_match('/^[a-f0-9]{24}$/D',$thread));
     $rows=all('SELECT * FROM garden_chat_turns WHERE user_id=? AND thread=? ORDER BY seq',[$uid,$thread]);
     garden_require((bool)$rows,L('المحادثة غير متاحة.','Conversation unavailable.'));
+    // Earlier turns are plain text. New cited answers keep only their text and source fingerprints.
+    foreach ($rows as &$row) {
+        $answer = json_decode($row['answer'],true);
+        if (!is_string($answer['bidar_text']??null) || !is_array($answer['sources']??null)) continue;
+        $row['answer'] = $answer['bidar_text'];
+        $row['sources'] = array_filter($answer['sources'],'is_string');
+    }
+    unset($row);
     return $rows;
 }
 
@@ -89,16 +97,28 @@ function chat_safe_text(mixed $text,int $max): string
     return $text;
 }
 
-function chat_reply(array $data,bool $map): array
+function chat_reply(array $data,bool $map,array $references=[]): array
 {
     $text=chat_safe_text($data['answer']??null,2200);
+    garden_require(!preg_match('~https?://|www\.~i',$text));
     $tool=$data['tool']??null;
     garden_require(is_string($tool) && ($tool==='none'||isset(chat_tools()[$tool])));
     $draft=$map ? chat_validate_draft($data['items']??null) : [];
+    $sources = [];
+    if ($references || isset($data['sources'])) {
+        garden_require(is_array($data['sources']??null) && array_is_list($data['sources']));
+        foreach ($data['sources'] as $i) {
+            garden_require(is_int($i) && isset($references[$i-1]));
+            $sources[$i] = knowledge_fingerprint($references[$i-1]);
+        }
+    }
+    if ($sources || str_starts_with($text,'{')) {
+        $text = garden_json(['bidar_text'=>$text,'sources'=>array_slice(array_values($sources),0,3)]);
+    }
     return ['answer'=>$text,'tool'=>$tool,'draft'=>$draft?garden_json($draft):''];
 }
 
-function chat_protocol(bool $map,bool $revise=false): array
+function chat_protocol(bool $map,bool $revise=false,array $references=[]): array
 {
     $fields=['answer'=>['type'=>'string'],'tool'=>['type'=>'string','enum'=>['none',...array_keys(chat_tools())]]];
     $instructions=ai_system_prompt('garden').' Use the language of the latest message, defaulting to the interface language. '
@@ -108,6 +128,14 @@ function chat_protocol(bool $map,bool $revise=false): array
     if ($map) {
         $fields['items']=chat_map_schema();
         $instructions.=chat_map_instructions($revise);
+    } elseif ($references) {
+        $fields['sources']=['type'=>'array','items'=>['type'=>'integer','enum'=>range(1,count($references))]];
+        $instructions.=knowledge_instructions()
+            .'Use the supplied references for relevant Oman-specific details. Return at most three supporting reference IDs '
+            .'in sources. Return [] if none support the answer. If evidence is insufficient, say so and ask for the missing observation.';
+    } else {
+        $instructions.='No matching approved reference was found. Do not cite a source or claim official guidance. '
+            .'Ask for a crop, symptoms or other missing details when needed.';
     }
     return [$instructions,schema($fields)];
 }
@@ -141,11 +169,15 @@ function chat_send(int $uid,string $thread,array $rows): string
         }
     }
     if ($pending && !$file) $inputs['latest_proposed_map']=json_decode($pending['draft'],true);
-    [$instructions,$format]=chat_protocol($map,$revise);
+    $references = $map ? [] : knowledge_select(knowledge_records(),$question,
+        array_column($inputs['garden']['crops']??[],'crop'),'chat',array_column($inputs['conversation'],'user'));
+    if ($references) $inputs['references'] = knowledge_facts($references);
+    [$instructions,$format]=chat_protocol($map,$revise,$references);
     $part=$file?chat_attachment():null;
     $result=ask($map?'farm_map':'garden_chat',$instructions,$format,$inputs,
-        fn($data)=>chat_reply($data,$map),
+        fn($data)=>chat_reply($data,$map,$references),
         fn()=>['answer'=>L('رد تجريبي لفحص الواجهة.','Demo response for interface testing.'),'tool'=>$map?'map':'tasks',
+            'sources'=>$references?[1]:[],
             'items'=>[['kind'=>'plant','label'=>'Palms','crop'=>'date','qty'=>4,'x'=>3,'y'=>2,'uncertain'=>false],
                 ['kind'=>'water','label'=>'Well','crop'=>'','qty'=>0,'x'=>7,'y'=>5,'uncertain'=>true]]],$part);
     if (!$thread) $thread=bin2hex(random_bytes(12));

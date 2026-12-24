@@ -1,5 +1,6 @@
 <?php /** Daleeluk: the knowledge section. */ ?>
 <div class="stack">
+<a class="link" href="<?= e(url('/protocols')) ?>"><?= icon('book') ?> <?= e(L('بروتوكولات الحديقة','Garden protocols')) ?></a>
 <div class="pagehead"><h1><?= e(L('دليلك', 'Daleeluk')) ?></h1><p><?= e(L('اختر محصولك لترى ما عليك فعله هذا الشهر وما تنتبه له.', 'Choose your crop to see what to do this month and what to watch for.')) ?></p></div>
 <div class="croppick"><?php foreach (array_keys(page_crops()) as $k): ?><a class="tilelink" href="<?= e(url('/crops/' . $k)) ?>"><span class="tile"><?= botanical($k) ?><?= e(crop_name($k)) ?></span></a><?php endforeach; ?></div>
 <div class="lc"><?php foreach ([['/library', 'leaf', L('مكتبة الأمراض والآفات', 'Disease & pest library'), L('تعرّف على المشكلة من علاماتها', 'Recognise a problem by its signs')], ['/care', 'calendar', L('تقويم العناية', 'Care calendar'), L('ما يحتاجه كل محصول شهراً بشهر', 'What each crop needs, month by month')], ['/soil', 'flask', L('اشرح لي تحليل التربة', 'Explain my soil test'), L('ملوحة وحموضة بكلمات بسيطة', 'Salinity and pH in plain words')], ['/guides', 'book', L('مقالات إرشادية', 'Guide articles'), L('كتبها خبراء موثّقون', 'Written by verified experts')], ['/alerts', 'megaphone', L('التنبيهات', 'Alerts'), L('الطقس والتنبيهات الرسمية', 'Weather and official alerts')]] as [$href, $ic, $a, $b]): ?>

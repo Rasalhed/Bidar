@@ -1,0 +1,22 @@
+.admin-access { max-width:30rem; margin:clamp(1.5rem,7vh,6rem) auto }
+.admin-access .eyebrow,.kb-title { display:flex; align-items:center; gap:.65rem }
+.admin-access .pagehead h1 { font-size:clamp(1.7rem,4vw,2.4rem); line-height:1.22 }
+.admin-access .card { padding:clamp(1.1rem,3vw,2rem) }
+.admin-access .link { text-align:center }
+.knowledge { margin-top:1.8rem }
+.knowledge .cta,.kb-title { flex-wrap:wrap }
+.kb-title { justify-content:space-between }
+.knowledge .filters input { flex:1 1 18rem; min-width:0 }
+.knowledge .lc .grow { min-width:0; overflow-wrap:anywhere }
+.knowledge .lc .badge { flex-shrink:0 }
+.knowledge .form textarea { resize:vertical }
+.admin-sections { display:flex; flex-wrap:wrap; gap:.45rem; border-block-end:1px solid var(--line); padding-bottom:1rem }
+.admin-sections a { padding:.38rem .75rem; border-radius:2rem; color:#365342; font-weight:700; font-size:.94rem }
+.admin-sections .on { background:#1e5b3a; color:#fff }
+.admin-sections a:hover:not(.on) { background:#e1ebdf }
+@media (max-width:600px) {
+  .admin-sections { gap:.2rem }
+  .admin-sections a { font-size:.87rem; padding:.35rem .55rem }
+  .knowledge .lc a { flex-wrap:wrap }
+  .knowledge .lc .grow { flex:1 0 100% }
+}

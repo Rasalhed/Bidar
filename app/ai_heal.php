@@ -8,7 +8,7 @@ function heal_ai_available(): bool
     return cfg('ai_mock') || (function_exists('curl_init') && key() !== '');
 }
 
-function heal_format(): array
+function heal_format(?array $slugs=null): array
 {
     $text = ['type'=>'string'];
     return schema([
@@ -16,17 +16,19 @@ function heal_format(): array
         'diagnosis'=>$text,
         'second'=>$text,
         'confidence'=>$text + ['enum'=>['low','medium','high']],
-        'library_hint'=>$text + ['enum'=>['', ...array_keys(library_seed_data())]],
+        // Default for older stored examples. Live requests always pass their approved short list.
+        'library_hint'=>$text + ['enum'=>['', ...($slugs??array_keys(library_seed_data()))]],
         'explanation'=>$text,
         'next_step'=>$text,
     ]);
 }
 
-function heal_validate(array $reply): array
+function heal_validate(array $reply, ?array $slugs=null): array
 {
-    $rules = heal_format()['properties'];
+    $rules = heal_format($slugs)['properties'];
     foreach ($rules as $name => $rule) {
         garden_require(is_string($reply[$name] ?? null)
+            && !preg_match('~https?://|www\.~i',$reply[$name])
             && (!isset($rule['enum']) || in_array($reply[$name], $rule['enum'], true)));
     }
     $possible = $reply['outcome'] === 'possible';
@@ -55,18 +57,30 @@ function heal_assess(string $crop, string $note): array
         garden_require($bytes && str_starts_with($bytes, "\xff\xd8"));
         $parts[] = ['type'=>'input_image','image_url'=>'data:image/jpeg;base64,'.base64_encode($bytes),'detail'=>'high'];
     }
-    $instruction = ai_system_prompt('garden')
+    $references = knowledge_select(knowledge_records(),$note,[$crop],'heal');
+    $facts = knowledge_facts($references);
+    $problems = [];
+    foreach ($references as $i=>$entry) {
+        if ($entry['type']!=='problem') continue;
+        $facts[$i]['library_slug'] = $entry['ref'];
+        $problems[$entry['ref']] = knowledge_fingerprint($entry);
+    }
+    $slugs = cfg('ai_mock') ? ['dubas-bug'] : array_map('strval',array_keys($problems));
+    $instruction = ai_system_prompt('garden').knowledge_instructions()
         . ' Assess only visible evidence in these views of one plant. Use the crop and note as context, never as proof.'
+        . ' Compare visible signs against relevant reference excerpts. Use a library_slug only if its signs match.'
         . ' Consider normal growth, watering and heat as well as pests or disease. Avoid personal details and all treatment advice.'
         . ' Use retake for unsuitable images, unclear for insufficient evidence, no_visible_issue if no problem is visible,'
         . ' or possible for a tentative cause. Only for possible give a short diagnosis, optional alternative in second,'
         . ' and a matching library_hint if known. Otherwise leave these three fields empty.'
         . ' Explain what is visible and the limits in two short sentences. Give one safe observation or photo to take next.';
-    return ask('heal', $instruction, heal_format(), ['crop'=>crop_name($crop),'note'=>$note],
-        'heal_validate', static fn()=>[
+    $result = ask('heal', $instruction, heal_format($slugs), ['crop'=>crop_name($crop),'note'=>$note,'references'=>$facts],
+        static fn($reply)=>heal_validate($reply,$slugs), static fn()=>[
             'outcome'=>'possible','diagnosis'=>'Possible Dubas bug','second'=>'Date mite',
             'confidence'=>'medium','library_hint'=>'dubas-bug',
             'explanation'=>'Sticky honeydew and dark spots are visible.',
             'next_step'=>'Look at the undersides of the leaves.',
         ], $parts);
+    if (isset($problems[$result['library_hint']])) $result['source'] = $problems[$result['library_hint']];
+    return $result;
 }

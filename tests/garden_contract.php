@@ -199,3 +199,6 @@ require __DIR__.'/pdf_layout.php';
 require __DIR__.'/standalone_layout.php';
 require __DIR__.'/irrigation_advice.php';
 require __DIR__.'/garden_delete.php';
+require __DIR__.'/admin_members.php';
+require __DIR__.'/knowledge_context.php';
+require __DIR__.'/admin_knowledge.php';

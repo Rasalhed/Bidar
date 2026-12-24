@@ -66,14 +66,17 @@ function h_login(): void
         $key = 'login:' . client_ip() . ':' . strtolower($id);
         if (throttle_count($key, 900) >= 8) { $err[] = t('err_toomany'); }
         else {
+            $sql = "SELECT u.id,u.banned,u.pass_hash,COALESCE(p.v,'') AS login_version
+                FROM users u LEFT JOIN user_prefs p ON p.user_id=u.id AND p.k='auth_version' WHERE ";
             $u = str_contains($id, '@')
-                ? one('SELECT * FROM users WHERE email = ?', [strtolower($id)])
-                : one("SELECT * FROM users WHERE phone <> '' AND phone = ?", [normalize_phone($id)]);
+                ? one($sql.'u.email = ?', [strtolower($id)])
+                : one($sql."u.phone <> '' AND u.phone = ?", [normalize_phone($id)]);
             if ($u && !$u['banned'] && is_string($pass) && password_verify($pass, $u['pass_hash'])) {
-                if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) q('UPDATE users SET pass_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
+                if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) q('UPDATE users SET pass_hash=? WHERE id=? AND pass_hash=? AND banned=0',
+                    [password_hash($pass, PASSWORD_DEFAULT), $u['id'], $u['pass_hash']]);
                 $next = safe_next($_SESSION['next'] ?? '/');
                 unset($_SESSION['pending_signup'], $_SESSION['signup_code']);
-                login_user((int)$u['id']);
+                login_user((int)$u['id'],$u['login_version']);
                 redirect($next);
             }
             throttle_hit($key);
@@ -122,6 +125,20 @@ function h_forgot(): void
 <?php page(t('forgot'), ob_get_clean());
 }
 
+function consume_reset(int $id, string $tokenHash, string $newHash): bool
+{
+    $changed = false;
+    garden_tx(function () use ($id,$tokenHash,$newHash,&$changed) {
+        $lock = db_driver()==='mysql' ? ' FOR UPDATE' : '';
+        if (!val("SELECT 1 FROM users WHERE id=? AND banned=0$lock",[$id])) return;
+        if (q('DELETE FROM resets WHERE user_id=? AND token_hash=? AND expires>?',[$id,$tokenHash,now()])->rowCount()!==1) return;
+        q('UPDATE users SET pass_hash=? WHERE id=?',[$newHash,$id]);
+        revoke_user_sessions($id);
+        $changed = true;
+    });
+    return $changed;
+}
+
 function h_reset(): void
 {
     $tok = qs('t', post('t'));
@@ -131,12 +148,10 @@ function h_reset(): void
         csrf_check();
         $pass = $_POST['password'] ?? '';
         if (!valid_member_password($pass)) $err['password'] = t('err_pass');
-        else {
-            q('UPDATE users SET pass_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $r['user_id']]);
-            q('DELETE FROM resets WHERE user_id = ?', [$r['user_id']]);
+        elseif (consume_reset((int)$r['user_id'],$r['token_hash'],password_hash($pass,PASSWORD_DEFAULT))) {
             flash('ok', t('reset_done'));
             redirect('/login');
-        }
+        } else $r = null;
     }
     ob_start(); ?>
 <div class="card narrow"><h1><?= e(t('reset_title')) ?></h1>
@@ -172,22 +187,8 @@ function h_account(): void
         } elseif ($act === 'delete_q') {
             $qid = (int)post('id');
             if (one('SELECT id FROM questions WHERE id=? AND user_id=?', [$qid, $u['id']])) { delete_question($qid); flash('ok', t('deleted')); }
-        } elseif ($act === 'delete_account' && post('confirm') === 'DELETE') {
-            water_forget_user((int)$u['id']);
-            foreach (all('SELECT id FROM questions WHERE user_id = ?', [$u['id']]) as $r) delete_question((int)$r['id']);
-            foreach (all('SELECT id FROM listings WHERE user_id = ?', [$u['id']]) as $r) { delete_photos('l', (int)$r['id']); }
-            q('DELETE FROM listings WHERE user_id = ?', [$u['id']]);
-            q('DELETE FROM answers WHERE user_id = ?', [$u['id']]);
-            foreach (all('SELECT id FROM diagnoses WHERE user_id = ?', [$u['id']]) as $r) delete_photos('DG', (int)$r['id']);
-            foreach (['diagnoses', 'care_trees', 'my_crops', 'garden_log', 'garden_care', 'garden_runs', 'garden_samples', 'garden_map', 'garden_zones', 'garden_calcs', 'garden_lab',
-                      'garden_shifts', 'garden_sites', 'garden_plans', 'garden_tasks', 'garden_plants', 'garden_observations', 'garden_profiles'] as $table) {
-                q("DELETE FROM $table WHERE user_id = ?", [$u['id']]);
-            }
-            foreach (['garden_map_options','garden_farm_layouts','garden_landmarks','garden_chat_turns'] as $table) {
-                try { q("DELETE FROM $table WHERE user_id=?", [$u['id']]); }
-                catch (PDOException $e) { if (!chat_missing_table($e)) throw $e; }
-            }
-            q('DELETE FROM users WHERE id = ?', [$u['id']]);
+        } elseif ($act === 'delete_account' && !$u['is_admin'] && post('confirm') === 'DELETE') {
+            erase_member_account((int)$u['id']);
             logout_user(); flash('ok', t('account_deleted')); redirect('/');
         }
         redirect('/account');

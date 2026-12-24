@@ -1,5 +1,6 @@
 <?php /** One pest, disease or disorder. */ $reviewed = (int)$r['reviewed_by'] > 0; ?>
 <div class="stack solo">
+<?= knowledge_source(knowledge_meta('problem',$r['slug'])) ?>
 <div class="group"><p class="eyebrow"><?= e(kind_label($r['kind'])) ?><?= $r['crop'] !== '' ? ' · ' . e(crop_name($r['crop'])) : '' ?></p><h1><?= e(L($r['name_ar'], $r['name_en'])) ?></h1><?php if (lang() === 'ar' && $r['name_en'] !== ''): ?><p class="muted" dir="ltr" lang="en"><?= e($r['name_en']) ?></p><?php endif; ?>
 <?= trust($reviewed ? 'expert' : 'draft', $reviewed && $rev ? $rev['name'] : L('لم يراجعه خبير بعد', 'not yet reviewed')) ?></div>
 <?= $photos !== '' ? $photos : '<p class="notice info">' . e(L('لا توجد صورة لهذه المشكلة بعد. قارن بالوصف أدناه، أو صوّر نبتتك لفحصها.', 'There is no photo of this problem yet. Compare with the description below, or photograph your plant to check it.')) . '</p>' ?>

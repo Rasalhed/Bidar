@@ -18,6 +18,12 @@ function wilayat_name(string $slug): string { $w = wilayats()[$slug] ?? null; re
 
 function crops(): array
 {
+    static $catalogue = null;
+    $catalogue ??= base_crops() + oman_crops();
+    return array_replace($catalogue,knowledge_species());
+}
+function base_crops(): array
+{
     return [
         'date' => ['نخيل التمر', 'Date palm'], 'lemon' => ['ليمون', 'Lemon and lime'], 'mango' => ['مانجو', 'Mango'],
         'grape' => ['عنب', 'Grape'], 'sidr' => ['سدر', 'Sidr'], 'banana' => ['موز', 'Banana'], 'papaya' => ['باباي', 'Papaya'],

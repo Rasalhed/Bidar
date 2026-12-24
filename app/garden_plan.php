@@ -66,11 +66,23 @@ function garden_plan_validate(array $data,array $inputs): array
     return $out;
 }
 
-function garden_make_plan(array $inputs,bool $ai): array
+function garden_plan_references(array $inputs): array
 {
+    $species = $inputs['species'];
+    $crop = isset(page_crops()[$species]) ? [$species] : [];
+    $topics = $species.' soil test pests';
+    return knowledge_select(knowledge_records(),$topics,$crop,'plan');
+}
+
+function garden_make_plan(array $inputs,bool $ai,?array &$sources=null): array
+{
+    $sources=[];
     $validate=fn($data)=>garden_plan_validate($data,$inputs);
     $rules=fn()=>garden_plan_rules($inputs);
     if (!$ai) return $validate($rules());
+    $references = garden_plan_references($inputs);
+    $sources = array_map('knowledge_fingerprint',$references);
+    if ($references) $inputs['references'] = knowledge_facts($references);
     $shape=schema(['schedule'=>['type'=>'array','items'=>schema([
         'month'=>['type'=>'string','enum'=>array_keys($inputs['months'])],
         'checks'=>['type'=>'array','items'=>['type'=>'string','enum'=>array_keys(garden_templates())]],
@@ -78,7 +90,8 @@ function garden_make_plan(array $inputs,bool $ai): array
     return ask('garden_plan',
         'Plan monthly garden checks in Oman. Return each listed year-month exactly once in order. For each select one to four distinct checks in priority order. '
         .'Use species, age, elevation, season, dated observations, laboratory data and monthly crop guide tags. Prioritise review_nutrition if a test is missing. '
-        .'inspect_water means verify soil moisture, not irrigate. review_prune is an assessment only. inspect_pests is a visual check. Do not assume future conditions.',
+        .'inspect_water means verify soil moisture, not irrigate. review_prune is an assessment only. inspect_pests is a visual check. Do not assume future conditions. '
+        .knowledge_instructions().'Use relevant crop and protocol excerpts to prioritise checks. Never schedule treatment.',
         $shape,$inputs,$validate,$rules);
 }
 
@@ -92,7 +105,8 @@ function garden_plan_write(int $uid): void
         garden_require(in_array($months,[3,12],true) && garden_date_ok($start) && $start>=date('Y-m-d') && $start<=date('Y-m-d',strtotime('+1 year')));
         $ai=post('method')==='ai';
         $input=garden_plan_inputs($uid,$plant,$start,$months);
-        $items=garden_make_plan($input,$ai);
+        $items=garden_make_plan($input,$ai,$sources);
+        if ($sources) $input['sources']=$sources;
         $source=$ai ? (cfg('ai_mock')?'simulation':'OpenAI') : 'Daleeluk';
         q('INSERT INTO garden_plans (user_id,plant_id,first_day,source,evidence,items,created_at) VALUES (?,?,?,?,?,?,?)',
           [$uid,$plant['id'],$start,$source,garden_json($input),garden_json($items),now()]);
@@ -109,7 +123,10 @@ function garden_plan_write(int $uid): void
         $plant=garden_record($uid,'plants',(int)$plan['plant_id']);
         $evidence=json_decode($plan['evidence'],true);
         $fresh=garden_plan_inputs($uid,$plant,$plan['first_day'],count($evidence['months']));
-        garden_require($evidence==$fresh && !$plan['approved_at'],garden_words('Garden data changed or plan already approved. Create a new draft.','تغيّرت البيانات أو سبق اعتماد البرنامج. أنشئ مسودة جديدة.'));
+        if (isset($evidence['sources'])) {
+            $fresh['sources']=array_map('knowledge_fingerprint',garden_plan_references($fresh));
+        }
+        garden_require($evidence==$fresh && !$plan['approved_at'],garden_words('Garden data or references changed, or the plan was already approved. Create a new draft.','تغيّرت بيانات الحديقة أو المراجع أو سبق اعتماد البرنامج. أنشئ مسودة جديدة.'));
         garden_require(q('UPDATE garden_plans SET approved_at=? WHERE user_id=? AND id=? AND approved_at=0',[now(),$uid,$id])->rowCount()===1);
         $tasks=(int)val('SELECT COUNT(*) FROM garden_tasks WHERE user_id=?',[$uid]);
         $items=json_decode($plan['items'],true);

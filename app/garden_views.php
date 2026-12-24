@@ -62,6 +62,10 @@ function garden_plan_view(int $uid): void
 <p class="small"><?= e(garden_words('Based on','استناداً إلى').' '.implode(' · ',array_filter([$input['species'],$input['age'],$input['town'],$input['elevation_m']!==null && $input['elevation_m']!==''?$input['elevation_m'].' m':'',
      garden_words('Last field check','آخر فحص').' '.($input['latest_observation']['observed_date']??'—'),garden_words('Latest lab','آخر تحليل').' '.($input['latest_lab']['date']??'—')]))) ?></p>
 <?php if($plan['crop']): ?><a href="<?= e(url('/care?crop='.$plan['crop'])) ?>"><?= e(garden_words('See monthly crop guide','راجع دليل المحصول الشهري')) ?></a><?php endif; ?>
+<?php if (!empty($input['sources'])):
+    $referenceIndex ??= knowledge_reference_index(knowledge_records());
+    echo knowledge_links($input['sources'],$referenceIndex,L('مراجع أُرسلت لإعداد البرنامج','References supplied for this plan'));
+endif; ?>
 <form class="form" method="post"><?php garden_hidden('approve_plan',['id'=>$plan['id']]); ?>
 <?php foreach($checks as $i=>$c): ?>
 <label class="garden-consent garden-check"><?php if($draft): ?><input type="checkbox" name="include[]" value="<?= $i ?>" <?= $c['day']>=date('Y-m-d')?'checked':'disabled' ?>><?php endif; ?>
