@@ -2,28 +2,42 @@
 declare(strict_types=1);
 
 // Interactive hosting console only. Never put credentials in argv, configuration or a URL.
-if (PHP_SAPI!=='cli' || !stream_isatty(STDIN)) exit(1);
+if (PHP_SAPI!=='cli' || !stream_isatty(STDOUT)) exit(1);
+// On shared hosts PHP may not manage terminal echo. Bash can prompt silently and
+// supply the two password lines via a private pipe. Confirm the account on the TTY.
+$pipe = ($argv[1]??'')==='--password-stdin';
+if ($pipe===stream_isatty(STDIN)) exit("Invalid console input.\n");
+if (!$pipe && !function_exists('exec')) {
+    exit(<<<'HELP'
+Use the hosting console's Bash password prompt instead.
+(set +x; stty -echo || exit; trap 'stty echo' EXIT; read -rsp "Password (hidden): " a && echo && read -rsp "Repeat password (hidden): " b && echo && stty echo && printf '%s\n' "$a" "$b" | php ~/bidar_app/bin/bidar-admin.php --password-stdin)
+
+HELP);
+}
+$tty = $pipe ? fopen('/dev/tty','r') : STDIN;
+if (!$tty || !stream_isatty($tty)) exit("An interactive terminal is required.\n");
 require is_file(__DIR__.'/../app/bootstrap.php') ? __DIR__.'/../app/bootstrap.php' : __DIR__.'/../bootstrap.php';
 if (!cfg('db_driver') && !cfg('db_name') && !cfg('sqlite_path')) exit("Missing database configuration.\n");
 ensure_schema();
 fwrite(STDOUT,"Administrator email: ");
-$email = strtolower(trim((string)fgets(STDIN)));
+$email = strtolower(trim((string)fgets($tty)));
 if (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>190) exit("Invalid email.\n");
 $found = one('SELECT id,is_admin,banned FROM users WHERE email=?',[$email]);
 if ($found && $found['banned']) exit("This account is suspended. Resolve the suspension first.\n");
 $action = !$found ? 'Create administrator' : ($found['is_admin'] ? 'Reset administrator password' : 'Promote existing member and reset password');
 fwrite(STDOUT,"$action for $email? Type YES to continue: ");
-if (trim((string)fgets(STDIN))!=='YES') exit("Cancelled.\n");
-if (!function_exists('exec')) exit("No terminal echo control. Cancelled.\n");
-exec('stty -echo',$unused,$code);
-if ($code!==0) exit("Cannot disable echo. Cancelled.\n");
+if (trim((string)fgets($tty))!=='YES') exit("Cancelled.\n");
+if (!$pipe) {
+    exec('stty -echo',$unused,$code);
+    if ($code!==0) exit("Cannot disable echo. Cancelled.\n");
+}
 try {
-    fwrite(STDOUT,"Password (hidden): ");
+    if (!$pipe) fwrite(STDOUT,"Password (hidden): ");
     $pwd = rtrim((string)fgets(STDIN),"\r\n");
-    fwrite(STDOUT,"\nRepeat password (hidden): ");
+    if (!$pipe) fwrite(STDOUT,"\nRepeat password (hidden): ");
     $again = rtrim((string)fgets(STDIN),"\r\n");
 } finally {
-    exec('stty echo');
+    if (!$pipe) exec('stty echo');
     fwrite(STDOUT,"\n");
 }
 if (!valid_member_password($pwd) || strlen($pwd)>72 || $pwd!==$again) exit("Passwords must match and contain at least 8 characters.\n");
