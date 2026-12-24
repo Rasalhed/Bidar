@@ -12,7 +12,7 @@ $problem = $type==='problem';
 </div>
 <nav class="pills"><?php foreach ($types as $key=>$label): ?><a class="<?= $key===$type?'on':'' ?>" href="<?= e(url('/admin?tab=knowledge&type='.$key)) ?>"><?= e($label) ?></a><?php endforeach; ?></nav>
 <?php if (!$editing): ?>
-<p class="small"><a class="link" href="<?= e(url('/admin?tab=knowledge&type=papers')) ?>"><?= e(sprintf(L('تصفح فهرس الأبحاث · %d ورقة','Browse the research index · %d papers'),count(paper_index()))) ?></a></p>
+<p class="small"><a class="link" href="<?= e(url('/admin?tab=knowledge&type=papers&crop=date')) ?>"><?= e(L('أبحاث النخيل والتمور','Date palm papers')) ?></a> · <a class="link" href="<?= e(url('/admin?tab=knowledge&type=papers')) ?>"><?= e(sprintf(L('تصفح فهرس الأبحاث · %d ورقة','Browse the research index · %d papers'),count(paper_index()))) ?></a></p>
 <?php endif; ?>
 <?php if ($editing): ?>
 <?php if ($error): ?><div class="flash err" role="alert"><?= e($error) ?></div><?php endif; ?>

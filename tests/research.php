@@ -50,6 +50,40 @@ declare(strict_types=1);
     $faos=array_column(array_filter($papers,fn($p)=>paper_collection($p)==='fao'),4);
     verify($found[1] && !array_diff(array_map('html_entity_decode',$found[1]),$faos),
         'further reading honours an explicit affiliation filter');
+    $datePapers=array_filter($papers,'date_paper');
+    $regional=[];
+    foreach ($notes as $note) {
+        if (!str_starts_with($note['ref'],'palm-')) continue;
+        $country=PALM_COLLECTIONS[strtoupper(explode('-',$note['ref'])[1])];
+        if ($note['crop']!=='date' || !in_research_scope(source_collection($note['source_url']),$country)
+            || !$note['body_ar'] || !$note['body_en'] || !study_citation($note)
+            || study_citation(['source_url'=>'https://example.org/new-edition']+$note)) {
+            throw new RuntimeException('Invalid date palm source or scope '.$note['ref']);
+        }
+        $regional[$country]=($regional[$country]??0)+1;
+    }
+    verify(count($datePapers)>=590 && array_sum($regional)>=72 && min($regional)>=4
+        && !array_diff(PALM_COLLECTIONS,array_keys($regional))
+        && !array_diff(PALM_COLLECTIONS,array_map('paper_collection',$datePapers)),
+        'palm field evidence and separate paper records cover six GCC countries and Iraq');
+    verify(research_matches('Barhee dates and fruit set',research_terms('البرحي'))
+        && research_matches('نخيل الخنيزي',research_terms('Khinaizi'))
+        && !requested_collections('ما قطر الأنبوب في شبكة الري؟'), 'cultivar spellings and Arabic pipe diameter');
+    foreach ([
+        'Barhee pollination in Iraq'=>'palm-iq-barhi-pollination',
+        'ما أفضل موعد لتلقيح البرحي في البصرة؟'=>'palm-iq-barhi-pollination',
+        'ري نخيل السكري في السعودية'=>'palm-sa-sukkari-well',
+        'دراسة التنقيط للخضراوي في قطر'=>'palm-qa-khadrawi-drip',
+        'Kuwait Siwi water use'=>'palm-kw-variety-water',
+        'Oman Mabsali dates for Tabsil'=>'palm-om-mabsali',
+    ] as $question=>$expected) {
+        $set=knowledge_select($all,$question,['grape'],'chat');
+        verify(($set[0]['ref']??'')===$expected,'regional palm references match cultivar and task '.$expected);
+    }
+    $comparison=knowledge_select($all,'Khalas irrigation studies in Saudi Arabia and Bahrain',[],'chat');
+    verify(count($comparison)<=6 && !array_diff(['saudi','bahrain'],array_column(array_slice($comparison,0,2),'collection'))
+        && !array_diff(array_column($comparison,'collection'),['saudi','bahrain']),
+        'cross-country queries surface evidence from each named date region');
     $terms=research_terms('ملوحة النخيل');
     verify(research_matches('Salinity in date palms',$terms) && !research_matches('Salinity of wheat',$terms)
         && research_matches('Tomato quality in Oman',research_terms('طماطم')),'Arabic crop and salinity search in paper metadata');

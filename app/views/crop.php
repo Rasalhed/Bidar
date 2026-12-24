@@ -20,8 +20,9 @@
 </div>
 <aside class="stack">
 <nav class="card stack"><h2><?= e(L('الأبحاث والبروتوكولات','Research & protocols')) ?></h2>
-<a class="link" href="<?= e(url('/research?s='.rawurlencode($name))) ?>"><?= e(L('ملخصات الدراسات','Study notes')) ?></a>
-<a class="link" href="<?= e(url('/research?view=papers&s='.rawurlencode($name))) ?>"><?= e(L('الأوراق البحثية','Research papers')) ?></a>
+<?php $filter=$slug==='date'?'crop=date':'s='.rawurlencode($name); ?>
+<a class="link" href="<?= e(url('/research?'.$filter)) ?>"><?= e(L('ملخصات الدراسات','Study notes')) ?></a>
+<a class="link" href="<?= e(url('/research?view=papers&'.$filter)) ?>"><?= e(L('الأوراق البحثية','Research papers')) ?></a>
 <a class="link" href="<?= e(url('/protocols?crop='.$slug)) ?>"><?= e(L('بروتوكولات العناية','Care protocols')) ?></a></nav>
 <section><?= sh(L('أسئلة عنه', 'Questions about it'), '/questions?crop=' . $slug) ?><div><?php foreach ($qs as $r) echo q_row($r); ?></div><a class="btn ghost" href="<?= e(url('/ask?crop=' . $slug)) ?>"><?= icon('chat') ?><?= e(L('اسأل سؤالاً', 'Ask a question')) ?></a></section>
 <?php if ($ex): ?><section><h2><?= e(L('خبراء يمكنهم المساعدة', 'Experts who can help')) ?></h2><div class="lc"><?php foreach ($ex as $x) echo expert_row($x); ?></div></section><?php endif; ?>

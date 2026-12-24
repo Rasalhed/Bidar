@@ -39,9 +39,29 @@ PARTNERS = {'icba':'I4210160132','adafsa':'I4405271868','uaeu':'I201726411',
             'ku':'I176601375','sharjah':'I29891158','aus':'I199440890','fao':'I1320745970'}
 
 
-def collect(path, institution='I47818738'):
+# Read smaller collections first so a co-authored record never crowds out a
+# country's entire bibliography. Membership is affiliation, not trial location.
+PALM_COUNTRIES = ('BH', 'KW', 'QA', 'IQ', 'OM', 'AE', 'SA')
+PALM_FILTER = ('institutions.country_code:{},primary_topic.subfield.id:1110|1111|1102|1109|1107|1106,'
+               'title.search:date palm|phoenix dactylifera|date fruit|نخيل التمر,type:article,has_doi:true,is_retracted:false')
+PALM_TITLE = re.compile(r'\b(?:date[ -]?(?:palms?|fruits?)|phoenix\s+dactylifera)\b|نخيل التمر', re.I)
+PALM_EXCLUDE = re.compile(r'\b(?:red dates?|jujube|chinese dates?|fibers?|fibres?|concrete|wastewater|nanoparticles?|'
+                          r'composites?|activated carbon|adsorption|rabbits?|animals?|milk|feeding|broilers?|'
+                          r'beverage|yog[h]?urt|syrup|coffee|intake|juice|fermentation|cookies|bread|'
+                          r'butter|flour|therapeutic|edible films?|functional food|biscuits?|drug|extracts?|'
+                          r'antioxidants?|wastes?|residues?|by-products?|pits?|oil|dietary|inhibition|'
+                          r'immune|toxicity|tissue culture|embryogenesis|micropropagation|palm pollen extract)\b'
+                          r'|mycobi|genetic|microb|fungicid|biopesticide|pesticid|nematicid|insecticid|palm seed extract|'
+                          r'callus|in silico|in-silico|hydrogel|polysaccharide|metabolomi|fingerprinting|marker-assisted|'
+                          r'black scorch|bioactive|extraction|polyphenol|biochar production|anti-|phenolic|'
+                          r'anticancer|oxidative|mice|rat model|therap|pharmac|toxicol|proteomi|transcriptom|'
+                          r'حيوانات|المختبري|مستخلص|الدواجن|الفئران|بكتير|فطر|النانوي|الانسجة|الأنسجة', re.I)
+
+
+def collect(path, institution='I47818738', *, palm=False):
     for p in range(1, 101):
-        params = dict(filter=FILTER.replace('I47818738', institution), per_page=200, sort='publication_date:desc', select=SELECT, page=p)
+        filters = PALM_FILTER.format(institution) if palm else FILTER.replace('I47818738', institution)
+        params = dict(filter=filters, per_page=200, sort='publication_date:desc', select=SELECT, page=p)
         url = 'https://api.openalex.org/works?' + urllib.parse.urlencode(params)
         with urllib.request.urlopen(url, timeout=40) as response:
             payload = json.load(response)
@@ -78,6 +98,10 @@ def records(path, year, seen, group=''):
                 or not 15 <= len(title) <= 300 or EXCLUDE.search(title) or not re.fullmatch('https://openalex.org/W[0-9]+', id_)):
             continue
         subject = next((s for s, pattern in SUBJECTS.items() if re.search(r'\b(?:'+pattern+r')',title,re.I)), None)
+        if group in PALM_COUNTRIES:
+            if not PALM_TITLE.search(title) or PALM_EXCLUDE.search(title):
+                continue
+            subject = 'palm'
         journal = clean(((row.get('primary_location') or {}).get('source') or {}).get('display_name'))
         key = re.sub(r'\W+', '', title.casefold())
         if not subject or not journal or key in seen or doi in seen:
@@ -106,7 +130,10 @@ if __name__ == '__main__':
     parser.add_argument('--year', type=int, required=True)
     parser.add_argument('--fetch', action='store_true')
     parser.add_argument('--partners', type=Path, help='FAO and UAE institution page directories')
+    parser.add_argument('--palms', type=Path, help='Date palm records by author affiliation in the GCC and Iraq')
     args = parser.parse_args()
+    if args.palms and not args.partners:
+        parser.error('--palms requires --partners for deduplication')
     if args.fetch:
         args.directory.mkdir(parents=True, exist_ok=True)
         collect(args.directory)
@@ -121,3 +148,13 @@ if __name__ == '__main__':
                 collect(path, institution)
             partner_entries.extend(records(path, args.year, seen, group))
         save(partner_entries, 'partner_index.php', 'FAO and UAE')
+
+    if args.palms:
+        palm_entries = []
+        for country in PALM_COUNTRIES:
+            path = args.palms / country
+            if args.fetch:
+                path.mkdir(parents=True, exist_ok=True)
+                collect(path, country, palm=True)
+            palm_entries.extend(records(path, args.year, seen, country))
+        save(palm_entries, 'palm_index.php', 'GCC and Iraq date palm')

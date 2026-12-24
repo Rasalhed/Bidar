@@ -136,7 +136,7 @@ function admin_knowledge(array $me): void
     $collections=array_intersect_key(research_collections(),array_flip(array_map('source_collection',array_column($entries,'source_url'))));
     $scope=isset($collections[qs('scope')])?qs('scope'):'';
     $matches = array_filter($entries,static function($r) use($q,$filter,$scope) {
-        if ($scope && source_collection($r['source_url'])!==$scope) return false;
+        if (!in_research_scope(source_collection($r['source_url']),$scope)) return false;
         $reviewed=!empty($r['reviewer']) || !empty($r['reviewed_by']);
         if (!match ($filter) {
             'ai'=>knowledge_visible($r) && $r['ai_ok'], 'reviewed'=>$reviewed, 'pending'=>!$reviewed && $r['state']==='published',

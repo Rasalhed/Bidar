@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const KNOWLEDGE_VERSION = 3;
+const KNOWLEDGE_VERSION = 4;
 
 require_once __DIR__.'/research.php';
 
@@ -16,12 +16,17 @@ function study_notes(): array
     foreach ($notes as $ref=>$row) $notes[$ref][5] = $crops[explode('-',$ref)[1]] ?? '';
     require_once __DIR__.'/knowledge_emirates_water.php';
     require_once __DIR__.'/knowledge_emirates_crops.php';
-    return $notes + harvest_research() + emirates_water_research() + emirates_crop_research();
+    return $notes + harvest_research() + emirates_water_research() + emirates_crop_research() + palm_material()['research'];
 }
 
 function study_citation(array $meta): array
 {
     $ref=$meta['ref'];
+    if (str_starts_with($ref,'palm-')) {
+        $data=palm_material();
+        $row=$data[$meta['entry_type']==='protocol'?'protocols':'research'][$ref]??null;
+        return $row && $row[4]===$meta['source_url'] ? $data['citations'][$ref] : [];
+    }
     if ($meta['entry_type']==='research') {
         static $notes;
         if (!isset($notes)) {
@@ -123,7 +128,7 @@ function seed_knowledge(): void
     require_once __DIR__.'/knowledge_fao_field.php';
     require_once __DIR__.'/knowledge_emirates_guides.php';
     $protocols = knowledge_protocols()+field_protocols()+orchard_protocols()+irrigation_protocols()
-        +fao_water_protocols()+fao_field_protocols()+emirates_protocols();
+        +fao_water_protocols()+fao_field_protocols()+emirates_protocols()+palm_material()['protocols'];
     foreach (['protocol'=>$protocols,'research'=>study_notes()] as $type=>$items) {
         $existing = array_flip(array_column(all('SELECT ref FROM knowledge_items WHERE entry_type=?',[$type]),'ref'));
         foreach ($items as $ref=>$item) {
@@ -182,7 +187,11 @@ function knowledge_source(array $meta): string
         $status = '<p class="small muted">'.e(L('ملخّص بيدار · بانتظار مراجعة مختص','Bidar summary · Awaiting specialist review')).'</p>';
     }
     $collection=source_collection($url);
-    if ($collection==='uae') {
+    if (in_array($collection,['saudi','iraq','kuwait','qatar','bahrain'],true)) {
+        $status.='<p class="small muted">'.e(research_collections()[$collection]).' · '.e(L(
+            'قارن الصنف ومرحلة الإثمار والمناخ والملوحة بظروف مزرعتك في عُمان.',
+            'Compare cultivar, fruit stage, climate and salinity with your orchard in Oman.')).'</p>';
+    } elseif ($collection==='uae') {
         $status.='<p class="small muted">'.e(L('مرجع إماراتي · قارن المناخ والارتفاع وملوحة الماء وطريقة الزراعة بظروف موقعك في عُمان.',
             'UAE reference · Compare climate, elevation, water salinity and growing system with your site in Oman.')).'</p>';
     } elseif ($collection==='fao') {
@@ -253,7 +262,7 @@ function h_protocols(): void
     $s=mb_substr(qs('s'),0,100);
     $terms=research_terms($s);
     $scope=isset(research_collections()[qs('scope')])?qs('scope'):'';
-    $items=array_filter($items,static fn($r)=>(!$scope || source_collection($r['source_url'])===$scope) && (!$crop || !$r['crop'] || $r['crop']===$crop)
+    $items=array_filter($items,static fn($r)=>in_research_scope(source_collection($r['source_url']),$scope) && (!$crop || !$r['crop'] || $r['crop']===$crop)
         && research_note_matches($r,$terms));
     if ($crop) uasort($items,static fn($a,$b)=>($b['crop']===$crop)<=>($a['crop']===$crop));
     page(L('بروتوكولات الحديقة','Garden protocols'),view('protocols',compact('items','crop','s','scope')));
