@@ -242,11 +242,32 @@ function schema_sql2(): array
 
 function add_column(string $table, string $col, string $def): void
 {
-    try { db()->exec("ALTER TABLE $table ADD COLUMN $col $def"); } catch (Throwable $e) { /* already there */ }
+    // A pre-provisioned installation may deliberately have no ALTER grant.
+    try {
+        if (column_exists($table, $col)) return;
+        db()->exec("ALTER TABLE $table ADD COLUMN $col $def");
+    } catch (PDOException $e) {
+        $code = (int)($e->errorInfo[1] ?? 0);
+        $duplicate = db_driver() === 'mysql' ? $code === 1060
+            : ($code === 1 && strcasecmp($e->errorInfo[2] ?? '', "duplicate column name: $col") === 0);
+        if ($duplicate && column_exists($table, $col)) return;
+        // The raw driver message can contain account or row details.
+        $message = "Cannot add $table.$col (SQLSTATE {$e->getCode()}, driver $code)";
+        error_log("Bidar migration: $message");
+        throw new RuntimeException($message, 0, $e);
+    }
+}
+
+function column_exists(string $table, string $col): bool
+{
+    if (db_driver() === 'mysql') {
+        return (bool)val('SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$table, $col]);
+    }
+    return in_array($col, array_column(all("PRAGMA table_info($table)"), 'name'), true);
 }
 
 /** Columns added to Release 1 tables. */
-function migrate_columns(): void
+function migrate_legacy_columns(): void
 {
     add_column('users', 'phone_ok', 'INT NOT NULL DEFAULT 0');
     add_column('users', 'student', 'INT NOT NULL DEFAULT 0');
@@ -263,31 +284,102 @@ function migrate_columns(): void
     add_column('answers', 'helpful_n', 'INT NOT NULL DEFAULT 0');
     add_column('answers', 'audio', "VARCHAR(190) NOT NULL DEFAULT ''");
     add_column('listings', 'sold_at', 'INT NOT NULL DEFAULT 0');
-    // Version 6: one plant record. garden_plants is the only plant list; care_trees and my_crops are kept as history.
-    add_column('garden_plants', 'age_band', "VARCHAR(12) NOT NULL DEFAULT ''");
-    add_column('garden_plants', 'irrigation', "VARCHAR(12) NOT NULL DEFAULT ''");
-    add_column('garden_plants', 'water', "VARCHAR(12) NOT NULL DEFAULT ''");
-    add_column('garden_plants', 'place', "VARCHAR(120) NOT NULL DEFAULT ''");
-    add_column('care_trees', 'plant_id', 'INT NOT NULL DEFAULT 0');
-    add_column('diagnoses', 'plant_id', 'INT NOT NULL DEFAULT 0');
-    add_column('questions', 'plant_id', 'INT NOT NULL DEFAULT 0');
-    add_column('questions', 'plant_note', 'TEXT');
 }
 
-const SCHEMA_VERSION = 6; // One plant record joins My crops, the Care calendar and the garden inventory
+/** Additions to existing tables. A database administrator can stage these before release. */
+function schema6_columns(): array
+{
+    return [
+        'garden_plants' => [
+            'age_band' => "VARCHAR(12) NOT NULL DEFAULT ''",
+            'irrigation' => "VARCHAR(12) NOT NULL DEFAULT ''",
+            'water' => "VARCHAR(12) NOT NULL DEFAULT ''",
+            'place' => "VARCHAR(120) NOT NULL DEFAULT ''",
+        ],
+        'care_trees' => ['plant_id' => 'INT NOT NULL DEFAULT 0'],
+        'diagnoses' => ['plant_id' => 'INT NOT NULL DEFAULT 0'],
+        'questions' => ['plant_id' => 'INT NOT NULL DEFAULT 0', 'plant_note' => 'TEXT'],
+    ];
+}
+
+function migrate_columns(): void
+{
+    migrate_legacy_columns();
+    foreach (schema6_columns() as $table => $columns) {
+        foreach ($columns as $col => $def) add_column($table, $col, $def);
+    }
+}
+
+const SCHEMA_VERSION = 6;
+
+// Resolve every required name without reading any rows, even on a database already marked v6.
+function verify_schema6(): void
+{
+    db()->query('SELECT p.age_band, p.irrigation, p.water, p.place, t.plant_id, d.plant_id, q.plant_id, q.plant_note,
+        l.id, l.user_id, l.plant_id, l.kind, l.day, l.note, l.created_at,
+        c.user_id, c.crop, c.ym, c.task_key, c.state, c.until_day, c.updated_at
+        FROM garden_plants p, care_trees t, diagnoses d, questions q, garden_log l, garden_care c WHERE 1=0');
+}
+
+function schema_current(): bool
+{
+    try {
+        // Bypass the per-request settings cache, especially after waiting for another visitor.
+        $flags = array_column(all("SELECT k, v FROM settings WHERE k IN ('schema_v', 'plants_joined')"), 'v', 'k');
+        $version = (int)($flags['schema_v'] ?? 0);
+        if ($version > SCHEMA_VERSION) return true;
+        if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1') return false;
+        verify_schema6();
+        return true;
+    } catch (PDOException $e) {
+        // Fresh install or a partially applied version. Never treat other errors as a missing schema.
+        if (in_array($e->getCode(), ['42S02', '42S22'], true)) return false;
+        if (db_driver() === 'sqlite' && preg_match('/^no such (table|column): /', $e->errorInfo[2] ?? '')) return false;
+        throw $e;
+    }
+}
 
 function install_schema(): void
 {
-    foreach ([schema_sql(), schema_sql2()] as $s) {
-        foreach ($s['tables'] as $sql) db()->exec($sql);
-        foreach ($s['indexes'] as $sql) {
-            try { db()->exec($sql); } catch (Throwable $e) { /* index exists */ }
-        }
+    $mysql = db_driver() === 'mysql';
+    if ($mysql) {
+        // MySQL DDL commits implicitly. A connection lock spans DDL and the final transaction.
+        $lock = 'bidar-schema-' . substr(hash('sha256', (string)val('SELECT DATABASE()')), 0, 40);
+        if ((int)val('SELECT GET_LOCK(?, 30)', [$lock]) !== 1) throw new RuntimeException('Schema lock unavailable');
+    } else {
+        db()->exec('PRAGMA busy_timeout=30000');
+        db()->exec('BEGIN IMMEDIATE');
     }
-    migrate_columns();
-    join_plant_lists();
-    seed_content();
-    set_setting('schema_v', (string)SCHEMA_VERSION);
+    try {
+        if (!schema_current()) {
+            foreach ([schema_sql(), schema_sql2()] as $s) {
+                foreach ($s['tables'] as $sql) db()->exec($sql);
+                foreach ($s['indexes'] as $sql) {
+                    try { db()->exec($sql); }
+                    catch (PDOException $e) {
+                        $exists = $mysql ? (int)($e->errorInfo[1] ?? 0) === 1061
+                            : preg_match('/^index \w+ already exists$/i', $e->errorInfo[2] ?? '');
+                        if (!$exists) throw $e;
+                    }
+                }
+            }
+            migrate_columns();
+            verify_schema6();
+            if ($mysql) db()->beginTransaction();
+            // v5 already installed the same starter content. Preserve any subsequent edits.
+            if ((int)setting_now('schema_v') < 5) seed_content();
+            join_plant_lists();
+            set_setting('schema_v', (string)SCHEMA_VERSION);
+        }
+        if (!$mysql) db()->exec('COMMIT');
+        elseif (db()->inTransaction()) db()->commit();
+    } catch (Throwable $e) {
+        if (!$mysql) db()->exec('ROLLBACK');
+        elseif (db()->inTransaction()) db()->rollBack();
+        throw $e;
+    } finally {
+        if ($mysql) val('SELECT RELEASE_LOCK(?)', [$lock]);
+    }
 }
 
 function setting(string $k, string $d = ''): string
@@ -304,8 +396,8 @@ function set_setting(string $k, string $v): void
 /** Feature switch: on when the admin setting (or the config file) says so. */
 function feature(string $k): bool { return setting('f_' . $k, (string)cfg('f_' . $k, '0')) === '1'; }
 
-/** Apply schema updates automatically after a deploy: cheap version check on every request. */
+/** Only enter the migration lock when a repair or upgrade is needed. */
 function ensure_schema(): void
 {
-    if ((int)setting('schema_v', '0') < SCHEMA_VERSION) install_schema();
+    if (!schema_current()) install_schema();
 }

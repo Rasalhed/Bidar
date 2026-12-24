@@ -26,7 +26,7 @@ foreach([schema_sql(),schema_sql2()] as $group) {
         if (!str_contains($ddl,'EXISTS garden_')) db()->exec($ddl);
     }
 }
-migrate_columns();
+migrate_legacy_columns(); // The v3 fixture predates garden_plants and the v6 links.
 set_setting('schema_v','3');
 $uid=ins('INSERT INTO users (name,email,pass_hash,created_at) VALUES (?,?,?,?)',['Test owner','test@example.com','fixture',now()]);
 foreach(schema_sql2()['tables'] as $ddl) {
@@ -38,8 +38,24 @@ $plant=ins('INSERT INTO garden_plants (user_id,plant_ref,name_en,name_bn,crop,cr
 // Entries in the two older lists, before the plant lists are joined (version 6).
 foreach([['date',12],['lemon',3]] as [$c,$n]) q('INSERT INTO care_trees (user_id,crop,qty,age,irrigation,water,wilayat,created_at) VALUES (?,?,?,?,?,?,?,?)',[$uid,$c,$n,'mid','drip','well','barka',now()]);
 foreach(['date','mango'] as $c) q('INSERT INTO my_crops (user_id,crop) VALUES (?,?)',[$uid,$c]);
+if (db_driver()==='sqlite') {
+    // Interrupt the join after its inserts and links, just before the completion marker.
+    db()->exec("CREATE TRIGGER fail_join BEFORE INSERT ON settings WHEN NEW.k='plants_joined'
+        BEGIN SELECT RAISE(ABORT, 'interrupted join'); END");
+    try { ensure_schema(); throw new RuntimeException('expected join failure'); }
+    catch (PDOException $e) { verify(str_contains($e->getMessage(),'interrupted join'),'join interrupted at marker'); }
+    verify(setting_now('schema_v')==='4' && setting_now('plants_joined')==='' && (int)val('SELECT COUNT(*) FROM garden_plants')===1,
+        'failed join rolls back records and flags');
+    db()->exec('DROP TRIGGER fail_join');
+}
 ensure_schema();
 install_schema();
+q("UPDATE garden_plants SET place='patio' WHERE id=?",[$plant]);
+db()->exec('ALTER TABLE questions DROP COLUMN plant_note');
+verify(!schema_current(),'missing column detected even with both markers present');
+ensure_schema();
+verify(schema_current() && column_exists('questions','plant_note') && val('SELECT place FROM garden_plants WHERE id=?',[$plant])==='patio',
+    'v6 repair restores the missing column and keeps existing values');
 verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT name FROM garden_profiles')==='بستان'
     && val('SELECT name_bn FROM garden_plants')==='লেবু' && (int)val('SELECT COUNT(*) FROM users')===1,'repeat migration preserves existing multilingual data');
 
