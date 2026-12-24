@@ -31,7 +31,7 @@ jobs:
           esac
           echo "$KEY" | base64 -d > "$tmp/key"
           unset KEY
-          echo '[s106.lon.krystal.io]:722 HOSTKEY' > "$tmp/hosts"
+          echo '[s106.lon.krystal.io]:722 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINfSYZmPILNjMM89A8dc2jyP0sslk5fs+EDmW3HImvNJ' > "$tmp/hosts"
           echo "### thebidar.com — $command" >> "$GITHUB_STEP_SUMMARY"
           ssh -T -p 722 -i "$tmp/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=25 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/hosts" \

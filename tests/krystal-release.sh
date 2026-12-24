@@ -47,3 +47,10 @@ for item in public_html/uploads/photo bidar-config.php bidar-db.php public_html/
 echo local > bidar_app/new.php
 if release deploy "$second"; then exit 1; fi
 grep -qx local bidar_app/new.php
+# Force an error after a real write and exercise the recovery trap.
+rm bidar_app/new.php
+sed '/^apply "\$next" ||/a exit 1' "$runner" > fault
+if SSH_ORIGINAL_COMMAND="deploy $second" bash fault; then exit 1; fi
+grep -q 'echo 1' public_html/index.php
+[[ ! -e bidar_app/new.php && ! -e bidar-ops/pending && $(cat bidar-deployed.txt) == "$first" ]]
+grep -q 'original files restored' bidar-ops/history
