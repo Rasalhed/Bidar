@@ -69,6 +69,9 @@ function garden_sample_save(array $zone,array $data,string $origin): void
     $rain=garden_number($data['rain_mm']??null,0,1000);
     $owner=[$zone['user_id'],$zone['id']];
     garden_tx(function() use($owner,$origin,$vwc,$rain,$when,$data) {
+        // A reading can be in flight when its owner removes a zone or the whole garden.
+        chat_lock_map((int)$owner[0]);
+        garden_record((int)$owner[0],'zones',(int)$owner[1]);
         $last=val('SELECT MAX(measured_at) FROM garden_samples WHERE user_id=? AND zone_id=?',$owner);
         garden_require($when>$last,garden_words('A newer reading already exists.', 'توجد قراءة أحدث بالفعل.'));
         q('INSERT INTO garden_samples (user_id,zone_id,measured_at,vwc,rain_mm,standing,origin) VALUES (?,?,?,?,?,?,?)',
@@ -172,6 +175,8 @@ function garden_zone_write(int $uid): void
     $start=strtotime(post('start'));
     garden_require($start!==false && date('Y-m-d\TH:i',$start)===post('start') && $start>=now() && $start<=now()+3600,garden_words('Select a start within the next hour.', 'اختر موعداً خلال الساعة القادمة.'));
     garden_tx(function() use($uid,$id,$start,$z){
+        chat_lock_map($uid);
+        garden_record($uid,'zones',$id);
         $c=garden_runtime($z,$start);
         garden_require($c['seconds']===garden_integer('seconds') && $c['sample_id']===garden_integer('sample_id'));
         garden_require(!val("SELECT 1 FROM garden_runs WHERE user_id=? AND zone_id=? AND status IN ('approved','completed') AND start_at+seconds>?",

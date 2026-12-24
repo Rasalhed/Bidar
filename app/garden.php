@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-foreach (['garden_ai', 'garden_chat', 'farm_import', 'garden_plan', 'garden_weather', 'garden_lab', 'garden_zones', 'garden_device', 'garden_views', 'grid_plants', 'water_plan', 'grid_planner', 'physical_helpers', 'garden_orientation', 'irrigation_advice'] as $module) {
+foreach (['garden_ai', 'garden_chat', 'farm_import', 'garden_plan', 'garden_weather', 'garden_lab', 'garden_zones', 'garden_device', 'garden_views', 'grid_plants', 'water_plan', 'grid_planner', 'physical_helpers', 'garden_orientation', 'irrigation_advice', 'garden_delete'] as $module) {
     require_once __DIR__ . "/$module.php";
 }
 

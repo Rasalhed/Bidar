@@ -81,3 +81,16 @@ def run_chat_checks(user, other, db):
     _,html,_ = req(user,path+'?review=1')
     check('deduplicated preview and no write',html.count('PL-1')==1 and '1 year' in html and counts()==base)
     check('another member cannot read this draft','PL-1' not in req(other,path+'?review=1')[1])
+
+    # This member has a map and an outstanding import preview in the disposable site.
+    delete = '/garden/delete'
+    check('delete garden requires sign-in',req(client(),delete)[0]==302)
+    check('delete is available from the map and import',all('href="'+delete+'"' in req(user,p)[1] for p in ('/garden/layout',path)))
+    s,html,hd = req(user,delete)
+    check('review is private and read-only',s==200 and 'no-store' in hd.get('Cache-Control','') and counts()==base)
+    form = dict(act='delete_garden',confirm='1',token=re.search(r'name="token" value="([a-f0-9]+)"',html)[1])
+    check('missing CSRF rejected',req(user,delete,form)[0]==400 and counts()==base)
+    s,_,hd = req(user,delete,dict(form,csrf=csrf(html)))
+    check('confirmed deletion opens fresh import',s==302 and hd.get('Location')==path and counts()==[0,0,0,0])
+    check('cleared garden has no pending upload','PL-1' not in req(user,path+'?review=1')[1])
+    check('fresh upload allowed',req(user,path,dict(csrf=token,act='preview'),docs)[0]==302 and 'PL-1' in req(user,path+'?review=1')[1])

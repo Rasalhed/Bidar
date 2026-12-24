@@ -51,6 +51,7 @@ function dispatch(): void
         case '/care': h_care(); break;
         case '/garden/chat': h_garden_chat(); break;
         case '/garden/import': h_farm_import(); break;
+        case '/garden/delete': h_garden_delete(); break;
         case '/garden/plan': h_garden('plan'); break;
         case '/garden/forecast': h_garden('forecast'); break;
         case '/garden/lab': h_garden('lab'); break;

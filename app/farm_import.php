@@ -277,5 +277,5 @@ function h_farm_import(): void
         $error = L('تغيّرت الخريطة. أعد المعاينة.', 'Your map changed. Preview the files again.');
     }
     page(L('استيراد مخطط المزرعة','Import a farm plan'),
-        view('farm_import',compact('draft','records','review','error')), ['noindex'=>true, 'back'=>'/garden/layout']);
+        view('farm_import',compact('uid','draft','records','review','error')), ['noindex'=>true, 'back'=>'/garden/layout']);
 }

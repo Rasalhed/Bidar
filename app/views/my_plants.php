@@ -31,4 +31,5 @@
 <li><a class="link" href="<?= e(url('/garden/' . $k)) ?>"><?= e($label) ?></a><?php if ($k === 'forecast' && $changes): ?><span class="badge warn"><?= e(sprintf(L('%d تغيير للمراجعة', '%d change to review'), $changes)) ?></span><?php endif; ?></li><?php endforeach; ?></ul></details>
 </div>
 <p class="muted small"><?= e(garden_words('Private to you. Bidar never opens a valve or approves a treatment by itself.', 'سجلاتك خاصة بك. لا يفتح بيدار أي صمام ولا يعتمد أي علاج من تلقاء نفسه.')) ?></p>
+<?php if ($plants || $profile || $open || $merges) echo garden_delete_link(); ?>
 </div>

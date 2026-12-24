@@ -122,7 +122,7 @@ function chat_apply(int $uid,array $rows): void
     garden_tx(function() use($uid,$selected,$pending) {
         chat_lock_map($uid);
         // A conditional write makes a repeated submit harmless, including concurrent requests.
-        garden_require(q('UPDATE garden_chat_turns SET applied=1 WHERE user_id=? AND id=? AND applied=0',
+        garden_require(q("UPDATE garden_chat_turns SET applied=1 WHERE user_id=? AND id=? AND applied=0 AND draft<>''",
             [$uid,$pending['id']])->rowCount()===1,L('تم حفظ هذا المخطط مسبقاً.','This plan was already saved.'));
         $total=(int)val('SELECT COUNT(*) FROM garden_plants WHERE user_id=?',[$uid]);
         $occupied=[];

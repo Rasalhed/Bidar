@@ -306,7 +306,9 @@ function h_garden(string $tab='home'): void
     $names=['tasks'=>garden_words('Tasks','المهام'),'profile'=>garden_words('Garden profile','بيانات الحديقة')]+array_map('garden_text',garden_categories())+garden_tools();
     ob_start(); ?>
 <div class="stack solo garden-page<?= $tab === 'layout' ? ' planner-page' : '' ?>">
-<?php if(isset($names[$tab])): ?><h1><?= e($names[$tab]) ?></h1><?php endif; ?>
+<?php if ($tab==='layout'): ?>
+<header class="pagehead"><h1><?= e($names[$tab]) ?></h1><?= garden_delete_link() ?></header>
+<?php elseif(isset($names[$tab])): ?><h1><?= e($names[$tab]) ?></h1><?php endif; ?>
 <?php if($tab==='profile'): garden_profile_form($profile);
 elseif($tab==='plants'): garden_plant_view($uid);
 elseif(isset(garden_tools()[$tab])): garden_tool_view($uid,$tab);
@@ -316,6 +318,7 @@ else:
     if(isset(garden_categories()[$tab])) garden_services($tab);
     if($tab==='tasks') garden_sheet_links();
 endif;
+if ($tab==='profile') echo garden_delete_link();
 garden_nav($tab); ?>
 <p class="muted small"><?= e(garden_words('Private planning records. Bidar does not change your irrigation controller, approve treatments or invent missing test results. Review weather, site conditions and expert advice before execution.','سجلات تخطيط خاصة. لا يغير بيدار جهاز التحكم بالري ولا يعتمد العلاجات ولا يخترع نتائج تحاليل مفقودة. راجع الطقس وظروف الموقع ورأي الخبراء قبل التنفيذ.')) ?></p>
 </div>

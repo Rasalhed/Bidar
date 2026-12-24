@@ -59,4 +59,10 @@ if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></
 <a href="<?= e(url('/garden/layout')) ?>"><?= e(L('عرض خريطة الحديقة','View garden map')) ?></a>
 </div></section>
 <?php endif; ?>
+<?php if (val('SELECT 1 FROM garden_plants WHERE user_id=? LIMIT 1',[$uid]) || val('SELECT 1 FROM garden_profiles WHERE user_id=?',[$uid])): ?>
+<section class="card stack"><h2><?= e(L('البدء من جديد','Start over')) ?></h2>
+<p><?= e(L('لإضافة النباتات الناقصة، ارفع الملف مجدداً واحتفظ بحديقتك. احذف الحديقة فقط إذا أردت البدء بحديقة فارغة.',
+    'To fill gaps, upload your file again and keep your garden. Delete the garden only if you want to start with an empty one.')) ?></p>
+<?= garden_delete_link() ?></section>
+<?php endif; ?>
 </div>
