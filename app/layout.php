@@ -66,9 +66,9 @@ function page(string $title, string $html, array $o = []): void
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('style.css')) ?>?v=orchard1">
-<link rel="stylesheet" href="<?= e(asset('ui.css')) ?>?v=proto1">
+<link rel="stylesheet" href="<?= e(asset('ui.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR . '/assets/ui.css') ?>">
 </head>
-<body class="<?= $path === '/' ? 'landing' : 'inside' ?><?= empty($o['head']) ? ' plainhead' : '' ?>">
+<body class="<?= $path === '/' ? ($u ? 'landing' : 'landing visiting') : 'inside' ?><?= empty($o['head']) ? ' plainhead' : '' ?>">
 <a class="skip" href="#content"><?= e(L('تخطّ إلى المحتوى','Skip to content')) ?></a>
 <header class="top">
 <?= app_head($path, $title, $o) ?>

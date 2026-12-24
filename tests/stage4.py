@@ -24,8 +24,11 @@ gid = re.search(r'name="id" value="(\d+)"', h).group(1); req(adm, '/admin?tab=gr
 s, h, _ = req(u, '/groups'); check('approved group listed', 'Barka lime growers' in h)
 
 # alerts + events from admin
+s, h, _ = req(client(), '/')
+check('Arabic welcome and browsing without signup', s == 200 and 'ازرع بثقة.' in h and 'href="#free"' in h and 'href="/signup"' in h)
 s, h, _ = req(adm, '/admin?tab=alerts'); req(adm, '/admin?tab=alerts', {'csrf': csrf(h), 'act': 'alert_new', 'kind': 'weather', 'wilayat': '', 'title_ar': 'موجة حر', 'title_en': 'Heat wave warning', 'days': '3'})
 s, h, _ = req(u, '/'); check('weather alert on home', 'Heat wave' in h or 'موجة حر' in h)
+check('members keep their dashboard', 'class="mycrops"' in h and 'id="welcome-title"' not in h)
 s, h, _ = req(adm, '/admin?tab=events'); req(adm, '/admin?tab=events', {'csrf': csrf(h), 'act': 'event_new', 'title_ar': 'مهرجان التمور', 'title_en': 'Date festival', 'date': '2099-10-01', 'place': 'Nizwa'})
 s, h, _ = req(u, '/events'); check('event listed', 'Date festival' in h or 'مهرجان التمور' in h)
 
@@ -59,4 +62,10 @@ for path, fragment in [('/', 'dir="rtl"'), ('/', 'id="free"'),
 req(guest,'/lang/en')
 s,h,_ = req(guest,'/')
 check('English home', s == 200 and 'dir="ltr"' in h and 'Heal your plant' in h and 'Free to read, no sign-in needed' in h)
+paths = h.partition('aria-label="Explore Bidar"')[2].partition('</nav>')[0]
+check('all four visitor destinations', all('href="/' + p + '"' in paths for p in ['questions', 'heal', 'crops', 'market']))
+reading = h.partition('id="free"')[2].partition('</section>')[0]
+check('seasonal advice and fixes start collapsed', reading.count('<details>') == 2 and 'This season' in reading and 'Quick fixes' in reading)
+news = reading.partition('<details open>')[2].partition('</details>')[0]
+check('active alerts visible without expanding news', 'Heat wave warning' in news and 'Water early' in news)
 done()

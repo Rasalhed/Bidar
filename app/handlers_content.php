@@ -62,7 +62,7 @@ foreach ($tasks as [$type,$task]): ?>
 
 /**
  * Public opening page for visitors (wording approved by Dr. Ali, 24 Dec 2026, in Arabic and English).
- * Short introduction, then "Free to read, no sign-in needed": this season, news, quick fixes.
+ * Keep the four destinations visible. Readers can expand the guides, with active alerts open by default.
  */
 function home_visitor(array $alerts, string $tip, int $month): void
 {
@@ -77,60 +77,100 @@ function home_visitor(array $alerts, string $tip, int $month): void
     $fixes = all("SELECT slug,name_ar,name_en,kind,crop FROM library WHERE published = 1 ORDER BY (kind = 'disorder') DESC, id LIMIT 3");
     $guides = (int)val("SELECT COUNT(*) FROM guides WHERE published = 1") > 0;
     $points = [
-        ['q', L('اسأل المجتمع والخبراء', 'Ask the community and experts'), L('اطرح سؤالك مع صورة، واحصل على إجابات من المزارعين والخبراء الموثّقين.', 'post a question with a photo and get answers from growers and verified experts.'), '/questions'],
-        ['cam', L('عالج نبتتك', 'Heal your plant'), L('صوّر الورقة المصابة، واعرف ما بها وكيف تعالجها.', 'photograph a sick leaf and find out what it is and how to treat it.'), '/heal'],
-        ['book', L('دليلك', 'Daleeluk'), L('دليل لكل محصول، مكتوب لبيئة عُمان.', 'a guide for every crop, written for Oman.'), '/crops'],
-        ['market', L('السوق', 'Marketplace'), L('بِع واشترِ النباتات والتمور والعسل والمستلزمات بالقرب منك، مجاناً.', 'buy and sell plants, dates, honey and supplies near you, free.'), '/market'],
+        ['people', L('اسأل المجتمع والخبراء', 'Ask the community and experts'), L('اطرح سؤالك مع صورة، واحصل على إجابات من المزارعين والخبراء الموثّقين.', 'post a question with a photo and get answers from growers and verified experts.'), '/questions'],
+        ['sidr', L('عالج نبتتك', 'Heal your plant'), L('صوّر الورقة المصابة، واعرف ما بها وكيف تعالجها.', 'photograph a sick leaf and find out what it is and how to treat it.'), '/heal'],
+        ['lemon', L('دليلك', 'Daleeluk'), L('دليل لكل محصول، مكتوب لبيئة عُمان.', 'a guide for every crop, written for Oman.'), '/crops'],
+        ['produce', L('السوق', 'Marketplace'), L('بِع واشترِ النباتات والتمور والعسل والمستلزمات بالقرب منك، مجاناً.', 'buy and sell plants, dates, honey and supplies near you, free.'), '/market'],
     ];
     ob_start(); ?>
-<div class="stack">
-<section class="hero-v">
-<h1><?= e(L('ازرع بثقة.', 'Grow with confidence.')) ?></h1>
-<p class="tag"><?= e(setting('tagline_' . lang(), '') ?: L('منصة المزارعين ومحبي الزراعة في عُمان.', 'The platform for Oman’s farmers and gardening lovers.')) ?></p>
-<div class="cta2"><a class="btn" href="<?= e(url('/signup')) ?>"><?= e(L('انضم مجاناً', 'Join for free')) ?></a><a class="btn ghost" href="#free"><?= e(L('تصفّح أولاً', 'Look around first')) ?></a></div>
-<ul class="points"><?php foreach ($points as [$ic, $title, $text, $href]): ?><li><a href="<?= e(url($href)) ?>"><span class="ico"><?= icon($ic) ?></span><span><b><?= e($title) ?>:</b> <?= e($text) ?></span></a></li><?php endforeach; ?></ul>
-<p class="fine"><?= e(L('الانضمام مجاني · أنت من يقرر مشاركة معلوماتك.', 'Free to join · Nothing about you is shared unless you choose to share it.')) ?></p>
+<section class="welcome-hero" aria-labelledby="welcome-title">
+    <img class="welcome-scene" src="<?= e(asset('img/art.webp')) ?>" alt="" width="1704" height="568" fetchpriority="high">
+    <div class="welcome-copy">
+        <p class="welcome-kicker">
+            <svg viewBox="0 0 36 24" width="36" height="24" fill="currentColor" aria-hidden="true"><path d="M17 20C13 10 6 11 1 11c2 7 7 11 16 9Zm2 0c2-9 8-15 16-15-1 8-6 13-16 15Z"/><path d="M17 15C11 9 13 4 15 1c4 4 5 9 2 14Z" fill="#d5962f"/></svg>
+            <?= e(L('أهلاً بك في بيدار', 'Welcome to Bidar')) ?>
+        </p>
+        <h1 id="welcome-title"><?= e(L('ازرع بثقة.', 'Grow with confidence.')) ?></h1>
+        <p class="welcome-tag"><?= e(setting('tagline_' . lang(), '') ?: L('منصة المزارعين ومحبي الزراعة في عُمان.', 'The platform for Oman’s farmers and gardening lovers.')) ?></p>
+        <div class="welcome-actions">
+            <a class="btn" href="<?= e(url('/signup')) ?>"><?= e(L('انضم مجاناً', 'Join for free')) ?><?= icon('forward') ?></a>
+            <a class="btn ghost" href="#free"><?= e(L('تصفّح أولاً', 'Look around first')) ?><?= icon('chev') ?></a>
+        </div>
+        <p class="welcome-note"><?= icon('shield') ?><span><?= e(L('الانضمام مجاني · أنت من يقرر مشاركة معلوماتك.', 'Free to join · Nothing about you is shared unless you choose to share it.')) ?></span></p>
+    </div>
 </section>
-<section id="free" class="freeread">
-<h2><?= e(L('اقرأ مجاناً دون تسجيل', 'Free to read, no sign-in needed')) ?></h2>
-<div class="fr"><span class="ico"><?= icon('palm') ?></span><div><b><?= e(L('هذا الموسم', 'This season')) ?></b><span class="d"><?= e(L('ما تفعله الآن لنخيلك وحمضياتك وحديقة منزلك.', 'What to do now for date palms, citrus and your home garden.')) ?></span>
-<?php if ($season): ?><ul><?php foreach ($season as [$c, $tx]): ?><li><a href="<?= e(url('/crops/' . $c)) ?>"><b><?= e(crop_name($c)) ?>:</b> <?= e($tx) ?></a></li><?php endforeach; ?></ul><?php endif; ?></div></div>
-<div class="fr"><span class="ico b"><?= icon('megaphone') ?></span><div><b><?= e(L('الأخبار', 'News')) ?></b><span class="d"><?= e(L('أهم الأخبار الزراعية، وتنبيهات الطقس، والتنبيهات الرسمية عن الآفات.', 'Important farming news, weather warnings and official pest alerts.')) ?></span>
-<ul><?php if ($tip !== ''): ?><li><?= e($tip) ?></li><?php endif; ?><?php foreach (array_slice($alerts, 0, 2) as $a): ?><li><a href="<?= e(url('/alerts')) ?>"><b><?= e($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) ?>:</b> <?= e(pick($a, 'title')) ?></a></li><?php endforeach; ?>
-<?php if ($tip === '' && !$alerts): ?><li><a href="<?= e(url('/alerts')) ?>"><?= e(L('لا تنبيهات جديدة الآن', 'No new alerts right now')) ?></a></li><?php endif; ?></ul></div></div>
-<div class="fr"><span class="ico t"><?= icon('leaf') ?></span><div><b><?= e(L('حلول سريعة', 'Quick fixes')) ?></b><span class="d"><?= e(L('أدلة مبسّطة للمشكلات الشائعة، مثل اصفرار الأوراق، أو تساقطها، أو الحشرات البيضاء تحت الأوراق.', 'Simple guides for common problems, such as yellow leaves, leaf drop or white insects under the leaves.')) ?></span>
-<?php if ($fixes): ?><ul><?php foreach ($fixes as $f): ?><li><a href="<?= e(url('/library/' . $f['slug'])) ?>"><?= e(L($f['name_ar'], $f['name_en'])) ?></a></li><?php endforeach; ?></ul><?php endif; ?></div></div>
-<a class="btn ghost block" href="<?= e(url($guides ? '/guides' : '/library')) ?>"><?= e(L('اطّلع على كل الأدلة', 'See all guides')) ?></a>
+<nav class="welcome-paths" aria-label="<?= e(L('استكشف بيدار', 'Explore Bidar')) ?>">
+    <?php foreach ($points as [$art, $title, $text, $href]): ?>
+    <a href="<?= e(url($href)) ?>" title="<?= e($text) ?>">
+        <?= botanical($art) ?>
+        <span class="welcome-link"><?= e($title) ?><?= icon('forward') ?></span>
+        <span class="welcome-description"><?= e($text) ?></span>
+    </a>
+    <?php endforeach; ?>
+</nav>
+<section class="welcome-reading" id="free" aria-labelledby="reading-title">
+    <div class="reading-intro">
+        <h2 id="reading-title"><?= e(L('اقرأ مجاناً دون تسجيل', 'Free to read, no sign-in needed')) ?></h2>
+        <a class="welcome-link" href="<?= e(url($guides ? '/guides' : '/library')) ?>"><?= e(L('اطّلع على كل الأدلة', 'See all guides')) ?><?= icon('forward') ?></a>
+    </div>
+    <div class="reading-list">
+        <details>
+            <summary><?= icon('palm') ?><?= e(L('هذا الموسم', 'This season')) ?></summary>
+            <div>
+                <p><?= e(L('ما تفعله الآن لنخيلك وحمضياتك وحديقة منزلك.', 'What to do now for date palms, citrus and your home garden.')) ?></p>
+                <?php foreach ($season as [$c, $tx]): ?>
+                <a href="<?= e(url('/crops/' . $c)) ?>"><strong><?= e(crop_name($c)) ?></strong> · <?= e($tx) ?></a>
+                <?php endforeach; ?>
+            </div>
+        </details>
+        <details<?= $alerts ? ' open' : '' ?>>
+            <summary><?= icon('megaphone') ?><?= e(L('الأخبار', 'News')) ?></summary>
+            <div>
+                <p><?= e(L('أهم الأخبار الزراعية، وتنبيهات الطقس، والتنبيهات الرسمية عن الآفات.', 'Important farming news, weather warnings and official pest alerts.')) ?></p>
+                <?php if ($tip !== ''): ?><p><?= e($tip) ?></p><?php endif; ?>
+                <?php foreach (array_slice($alerts, 0, 2) as $a): ?>
+                <a href="<?= e(url('/alerts')) ?>"><strong><?= e($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) ?></strong> · <?= e(pick($a, 'title')) ?></a>
+                <?php endforeach; ?>
+                <?php if (!$alerts): ?><a href="<?= e(url('/alerts')) ?>"><?= e(L('لا تنبيهات جديدة الآن', 'No new alerts right now')) ?></a><?php endif; ?>
+            </div>
+        </details>
+        <details>
+            <summary><?= icon('leaf') ?><?= e(L('حلول سريعة', 'Quick fixes')) ?></summary>
+            <div>
+                <p><?= e(L('أدلة مبسّطة للمشكلات الشائعة، مثل اصفرار الأوراق، أو تساقطها، أو الحشرات البيضاء تحت الأوراق.', 'Simple guides for common problems, such as yellow leaves, leaf drop or white insects under the leaves.')) ?></p>
+                <?php foreach ($fixes as $fix): ?>
+                <a href="<?= e(url('/library/' . $fix['slug'])) ?>"><?= e(L($fix['name_ar'], $fix['name_en'])) ?></a>
+                <?php endforeach; ?>
+            </div>
+        </details>
+    </div>
 </section>
-<p class="center small"><?= e(L('لديك حساب؟', 'Already a member?')) ?> <a href="<?= e(url('/login')) ?>"><?= e(L('سجّل الدخول', 'Log in')) ?></a></p>
-</div>
+<p class="welcome-login"><?= e(L('لديك حساب؟', 'Already a member?')) ?> <a href="<?= e(url('/login')) ?>"><?= e(L('سجّل الدخول', 'Log in')) ?></a></p>
 <?php page(t('site_name'), ob_get_clean(), ['head' => ['home' => true]]);
 }
 
 function h_home(): void {
     $user = current_user();
-    $mine = $user ? array_column(all('SELECT crop FROM my_crops WHERE user_id = ?', [$user['id']]), 'crop') : [];
-    $mine = array_values(array_intersect($mine, array_keys(page_crops())));
-    $featured = $mine ?: ['date', 'lemon', 'mango', 'grape', 'sidr', 'bee'];
-    $wil = (string)($user['wilayat'] ?? '');
-    $alerts = alerts_for($wil, 3);
-    if ($user) $alerts = array_values(array_filter($alerts, fn($a) => pref((int)$user['id'], 'mute_all') !== '1' && pref((int)$user['id'], 'n_' . $a['kind'], '1') !== '0'));
-    $answers = all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 AND answers_count > 0 ORDER BY last_activity DESC LIMIT 3");
-    if (!$answers) $answers = all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 ORDER BY last_activity DESC LIMIT 3");
     $tip = setting('tip_' . lang(), '');
     $month = (int)date('n');
+    $alerts = alerts_for((string)($user['wilayat'] ?? ''), 3);
+    if (!$user) {
+        home_visitor($alerts, $tip, $month);
+        return;
+    }
+    $mine = array_column(all('SELECT crop FROM my_crops WHERE user_id = ?', [$user['id']]), 'crop');
+    $mine = array_values(array_intersect($mine, array_keys(page_crops())));
+    $featured = $mine ?: ['date', 'lemon', 'mango', 'grape', 'sidr', 'bee'];
+    $alerts = array_values(array_filter($alerts, fn($a) => pref((int)$user['id'], 'mute_all') !== '1' && pref((int)$user['id'], 'n_' . $a['kind'], '1') !== '0'));
+    $answers = all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 AND answers_count > 0 ORDER BY last_activity DESC LIMIT 3");
+    if (!$answers) $answers = all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 ORDER BY last_activity DESC LIMIT 3");
     $tipCrop = $featured[0];
     $task = tasks_for($tipCrop, $month)[0] ?? null;
     $hour = (int)date('G');
     $prompt = L('ابحث عن محصول أو آفة أو سؤال…', 'Search crops, pests or questions…');
-    if (!$user) { home_visitor($alerts, $tip, $month); return; }
     ob_start(); ?>
 <div class="stack">
-<?php if ($user): ?>
 <div><h1 class="greet"><?= e(sprintf($hour < 12 ? L('صباح الخير، %s', 'Good morning, %s') : L('مساء الخير، %s', 'Good evening, %s'), first_name((string)$user['name']))) ?></h1></div>
-<?php else: ?>
-<div><h1 class="greet"><?= e(L('أهلاً بك في بيدار', 'Welcome to Bidar')) ?></h1><p><?= e(setting('tagline_' . lang(), '') ?: L('منصة المزارعين ومحبي الزراعة في عُمان', 'The platform for Oman’s farmers and gardening lovers')) ?></p></div>
-<?php endif; ?>
 <?php foreach (array_slice($alerts, 0, 1) as $a): ?>
 <a class="alertcard" href="<?= e(url('/alerts')) ?>"><span class="k"><?= icon('megaphone') ?><?= e(($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) . ($a['wilayat'] !== '' ? ' · ' . wilayat_name($a['wilayat']) : '')) ?></span><strong><?= e(pick($a, 'title')) ?></strong><?php if (pick($a, 'body') !== ''): ?><span class="b"><?= e(clip(pick($a, 'body'), 160)) ?></span><?php endif; ?></a>
 <?php endforeach; ?>
@@ -138,7 +178,7 @@ function h_home(): void {
 <?= $mine ? sh(L('محاصيلي', 'My crops'), '/my-crops', L('تعديل', 'Edit')) : sh(L('محاصيل شائعة', 'Popular crops'), '/crops', L('كل المحاصيل', 'All crops')) ?>
 <div class="mycrops">
 <?php foreach (array_slice($featured, 0, 6) as $slug): ?><a href="<?= e(url('/crops/' . $slug)) ?>"><span><?= botanical($slug) ?></span><?= e(crop_name($slug)) ?></a><?php endforeach; ?>
-<a class="add" href="<?= e(url($user ? '/my-crops' : '/crops')) ?>" aria-label="<?= e(L('إضافة محصول', 'Add a crop')) ?>"><span><?= icon('plus') ?></span><?= e(L('إضافة', 'Add')) ?></a>
+<a class="add" href="<?= e(url('/my-crops')) ?>" aria-label="<?= e(L('إضافة محصول', 'Add a crop')) ?>"><span><?= icon('plus') ?></span><?= e(L('إضافة', 'Add')) ?></a>
 </div></section>
 <a class="healcard" href="<?= e(url('/heal')) ?>"><div class="row"><div><strong><?= e(L('عالج نبتتك', 'Heal your plant')) ?></strong><small><?= e(L('صوّر الورقة أو الثمرة المصابة واحصل على التشخيص وطرق العلاج', 'Photograph the affected leaf or fruit and get a diagnosis and treatment options')) ?></small></div><span class="cam"><?= icon('cam') ?></span></div>
 <div class="steps"><span><?= e(L('١ صوّر', '1 Snap')) ?></span><?= icon('chev') ?><span><?= e(L('٢ شخّص', '2 Diagnose')) ?></span><?= icon('chev') ?><span><?= e(L('٣ عالج', '3 Treat')) ?></span></div></a>
@@ -152,10 +192,6 @@ function h_home(): void {
 <?php if ($tip !== ''): ?><p class="notice"><?= e($tip) ?></p><?php endif; ?>
 <form class="sbox" method="get" role="search" action="<?= e(url('/search')) ?>"><?= icon('search') ?><input type="search" name="s" minlength="2" maxlength="80" required placeholder="<?= e($prompt) ?>" aria-label="<?= e($prompt) ?>"><button type="submit"><?= e(t('search')) ?></button></form>
 <?php if ($answers): ?><section><?= sh(L('أحدث الإجابات', 'Latest answers'), '/questions') ?><?php foreach ($answers as $r) echo q_row($r); ?></section><?php endif; ?>
-<?php if (!$user): ?>
-<div class="joincard"><h2><?= e(L('انضم مجاناً', 'Join for free')) ?></h2><p><?= e(L('اسأل الخبراء، تابع محاصيلك، وانشر إعلاناتك مجاناً. أنت من يقرر مشاركة معلوماتك.', 'Ask experts, follow your crops and post free listings. Nothing about you is shared unless you choose to share it.')) ?></p>
-<a class="btn block" href="<?= e(url('/signup')) ?>"><?= e(L('إنشاء حساب', 'Create an account')) ?></a><a class="small" href="<?= e(url('/login')) ?>"><?= e(L('لديك حساب؟ سجّل الدخول', 'Already a member? Log in')) ?></a></div>
-<?php endif; ?>
 </div>
 <?php page(t('site_name'), ob_get_clean(), ['head' => ['home' => true]]);
 }
