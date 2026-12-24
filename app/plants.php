@@ -294,6 +294,7 @@ function drop_crop(int $uid, string $crop): bool
 }
 function delete_plant(int $uid, int $id): void
 {
+    q('DELETE FROM garden_records WHERE user_id=? AND plant_id=?',[$uid,$id]);
     foreach (['garden_map', 'garden_plans', 'garden_log'] as $t) q("DELETE FROM $t WHERE user_id = ? AND plant_id = ?", [$uid, $id]);
     q('UPDATE diagnoses SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$uid, $id]);
     q('UPDATE questions SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$uid, $id]);

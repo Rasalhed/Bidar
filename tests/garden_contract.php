@@ -40,7 +40,7 @@ foreach([['date',12],['lemon',3]] as [$c,$n]) q('INSERT INTO care_trees (user_id
 foreach(['date','mango'] as $c) q('INSERT INTO my_crops (user_id,crop) VALUES (?,?)',[$uid,$c]);
 ensure_schema();
 install_schema();
-verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT name FROM garden_profiles')==='بستان'
+verify(val("SELECT v FROM settings WHERE k='schema_v'")==='7' && val('SELECT name FROM garden_profiles')==='بستان'
     && val('SELECT name_bn FROM garden_plants')==='লেবু' && (int)val('SELECT COUNT(*) FROM users')===1,'repeat migration preserves existing multilingual data');
 
 $date=one("SELECT * FROM garden_plants WHERE crop='date'");
@@ -109,3 +109,14 @@ verify(garden_gateway($secret,$poll)['schedule']===null,'new standing water bloc
 verify(garden_gateway($secret,['action'=>'report','status'=>'skipped','id'=>$run])['recorded'],'controller feedback');
 q('UPDATE garden_zones SET secret_hash=NULL');
 rejected(fn()=>garden_gateway($secret,$poll),'revoked device denied');
+
+$impPlant=['kind'=>'plant','ref'=>'Q7','name_en'=>'Quince','qty'=>3];
+garden_tx(fn()=>gd_store($uid,$impPlant));
+$read=gd_inventory($uid)['plant/q7'];
+verify($read['qty']===3 && $read['_id']>0,'imported plant attached to native inventory');
+gd_store($uid,['qty'=>4]+$read);
+verify(gd_inventory($uid)['plant/q7']['qty']===4,'quantity revision updates canonical plant');
+rejected(fn()=>gd_clean(['kind'=>'plant','ref'=>'Z','qty'=>'1.2']),'fractional plant count refused');
+rejected(fn()=>gd_clean(['kind'=>'plant','ref'=>'Z','user_id'=>1]),'ownership fields rejected');
+rejected(fn()=>gd_validate(['kind'=>'result','ref'=>'R','sample'=>'S','analyte'=>'EC','value'=>1,'unit'=>'kg'],['sample/s'=>[]],$uid),'EC units enforced');
+verify(gd_clean(['kind'=>'plant','ref'=>'Z','qty'=>'٣'])['qty']===3,'localized quantity normalized');

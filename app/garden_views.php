@@ -158,6 +158,7 @@ garden_numeric('ceiling_g',garden_words('Maximum product for this area (g)','Ø§Ù
 
 function garden_layout_view(int $uid): void
 {
+    garden_positions_view($uid);
     $rows=all('SELECT m.*,p.plant_ref,p.name_en,p.name_ar,p.name_bn,p.crop,p.irrigation_group,z.name AS valve FROM garden_map m JOIN garden_plants p ON p.user_id=m.user_id AND p.id=m.plant_id LEFT JOIN garden_zones z ON z.id=m.zone_id AND z.user_id=m.user_id WHERE m.user_id=? ORDER BY m.y,m.x',[$uid]);
     $cells=[];
     foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r; ?>

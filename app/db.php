@@ -214,6 +214,21 @@ function schema_sql2(): array
       start_at INT NOT NULL, seconds INT NOT NULL, litres DOUBLE NOT NULL, status VARCHAR(16) NOT NULL,
       created_at INT NOT NULL, updated_at INT NOT NULL
     )$tail";
+    $long = $my ? 'MEDIUMTEXT' : 'TEXT';
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_imports (
+      id $pk, user_id INT NOT NULL, origin VARCHAR(20) NOT NULL, digest VARCHAR(64) NOT NULL,
+      source_label VARCHAR(160) NOT NULL, preview $long NOT NULL, state VARCHAR(12) NOT NULL,
+      created_at INT NOT NULL, decided_at INT NOT NULL DEFAULT 0
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_records (
+      id $pk, user_id INT NOT NULL, kind VARCHAR(24) NOT NULL, ref VARCHAR(60) NOT NULL,
+      plant_id INT NULL, payload TEXT NOT NULL, revision INT NOT NULL, updated_at INT NOT NULL,
+      UNIQUE(user_id,kind,ref), UNIQUE(user_id,plant_id)
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_revisions (
+      id $pk, user_id INT NOT NULL, import_id INT NOT NULL, kind VARCHAR(24) NOT NULL, ref VARCHAR(60) NOT NULL,
+      prior_data TEXT NOT NULL, accepted_data TEXT NOT NULL, approved_at INT NOT NULL
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS garden_log (
       id $pk, user_id INT NOT NULL, plant_id INT NOT NULL, kind VARCHAR(12) NOT NULL, day VARCHAR(10) NOT NULL, note TEXT, created_at INT NOT NULL
     )$tail";
@@ -222,6 +237,8 @@ function schema_sql2(): array
       state VARCHAR(6) NOT NULL, until_day VARCHAR(10) NOT NULL DEFAULT '', updated_at INT NOT NULL, PRIMARY KEY (user_id, crop, ym, task_key)
     )$tail";
     $idx = [
+        'CREATE INDEX idx_import_owner ON garden_imports (user_id,state,id)',
+        'CREATE INDEX idx_revision_owner ON garden_revisions (user_id,id)',
         'CREATE INDEX idx_glog_owner ON garden_log (user_id, plant_id)',
         'CREATE INDEX idx_gplan_owner ON garden_plans (user_id, id)',
         'CREATE INDEX idx_grun_owner ON garden_runs (user_id, zone_id, start_at)',
@@ -274,7 +291,7 @@ function migrate_columns(): void
     add_column('questions', 'plant_note', 'TEXT');
 }
 
-const SCHEMA_VERSION = 6; // One plant record joins My crops, the Care calendar and the garden inventory
+const SCHEMA_VERSION = 7; // Reviewable garden dataset imports and revisions
 
 function install_schema(): void
 {
