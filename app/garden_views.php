@@ -162,10 +162,20 @@ function garden_layout_view(int $uid): void
     $cells=[]; $marks=[];
     foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r;
     foreach(garden_landmarks($uid) as $mark) $marks[$mark['x'].'-'.$mark['y']]=$mark; ?>
-<a class="chat-link" href="<?= e(url('/garden/chat?map=1')) ?>"><span class="chat-symbol"><?= icon('image') ?></span>
-<span class="grow"><b><?= e(L('استيراد مخطط المزرعة','Import a farm plan')) ?></b><span><?= e(L('حوّل صورة رسم أو ملف PDF إلى مواقع قابلة للتعديل.','Turn a sketch or PDF into editable positions.')) ?></span></span><?= icon('forward') ?></a>
+<?= view('farm_link') ?>
+<?php if ($records = farm_saved_layout($uid, $savedAt)): ?>
+<section class="card">
+<?= view('farm_physical',['records'=>$records,'plants'=>plants_of($uid),'preview'=>false]) ?>
+<details class="more">
+<summary><?= e(L('إدارة المخطط المستورد','Manage imported layout')) ?></summary>
+<form action="<?= e(url('/garden/import')) ?>" method="post" class="form">
+<?php garden_hidden('forget',['saved'=>$savedAt]); ?>
+<label class="check"><input type="checkbox" name="confirm" value="1" required><span><?= e(L('احذف المخطط الميداني فقط واحتفظ بنباتاتي وخاناتها وملف الحديقة.', 'Remove only the imported physical layout. Keep my plants, grid and garden profile.')) ?></span></label>
+<button type="submit" class="btn ghost danger small"><?= e(L('حذف المخطط الميداني','Remove physical layout')) ?></button>
+</form></details></section>
+<?php endif; ?>
 <section class="card"><h2><?= e(garden_words('Plant positions','مواقع النباتات')) ?></h2>
-<p><?= e(garden_words('Each cell holds one plant or inventory group. Select an empty square to set its position, or a numbered square to move a planting.', 'تتسع كل خانة لنبات أو مجموعة. اختر خانة فارغة لتحديد الموقع أو رقماً لنقل نبات.')) ?></p>
+<p><?= e(garden_words('Each planted cell shows its map code and plant ID. Select a cell to edit its position or assign a plant.', 'تظهر في الخانة المزروعة إحداثياتها ورمز النبتة. اختر خانة لتعديل الموقع أو إضافة نبتة.')) ?></p>
 <div class="gridscroll" dir="ltr"><div class="garden-grid" dir="ltr">
 <?php for($y=1;$y<=8;$y++): for($x=1;$x<=12;$x++):
     $r=$cells[$x.'-'.$y]??null;
@@ -174,7 +184,8 @@ function garden_layout_view(int $uid): void
 <button type="button" class="map-feature" disabled title="<?= e($mark['label']) ?>" aria-label="<?= e($label.' '.$mark['label']) ?>"><?= e($label) ?></button>
 <?php continue; endif; ?>
 <button type="button" data-x="<?= $x ?>" data-y="<?= $y ?>" data-plant="<?= (int)($r['plant_id']??0) ?>" data-zone="<?= (int)($r['zone_id']??0) ?>"
- class="<?= $r?'planted':'' ?>" aria-label="<?= e($label.' '.($r['plant_ref']??'')) ?>"><?= e($r ? $r['plant_id'] : $label) ?></button>
+ class="<?= $r?'planted':'' ?>" title="<?= e($r ? $r['plant_ref'].' · '.garden_label($r,'name') : $label) ?>"
+ aria-label="<?= e($r ? $label.' '.$r['plant_ref'].' '.garden_label($r,'name') : $label) ?>"><?= e($label) ?><?php if ($r): ?><small><?= e($r['plant_ref']) ?></small><?php endif; ?></button>
 <?php endfor; endfor; ?></div></div>
 <?php foreach($marks as $mark): ?><article class="garden-record">
 <strong><bdi><?= e(chat_cell((int)$mark['x'],(int)$mark['y'])) ?></bdi> · <?= e($mark['label']) ?></strong>
@@ -189,7 +200,7 @@ function garden_layout_view(int $uid): void
 <?php garden_button('Save position','حفظ الموقع'); ?></form>
 <a href="<?= e(url('/garden/zones')) ?>"><?= e(garden_words('Manage valves and sensors','إدارة الصمامات والحساسات')) ?></a>
 <?php foreach($rows as $r): ?><article class="garden-record">
-<bdi><?= e(chr(64+$r['x']).$r['y'].' · #'.$r['plant_id']) ?></bdi> · <strong><?= e($r['plant_ref'].' · '.garden_label($r,'name')) ?></strong>
+<bdi><?= e(chat_cell((int)$r['x'],(int)$r['y'])) ?></bdi> · <a href="<?= e(url('/garden/plant/'.(int)$r['plant_id'])) ?>"><strong><?= e($r['plant_ref'].' · '.garden_label($r,'name')) ?></strong></a>
 <p><?= e(garden_words('Needs group','مجموعة الاحتياج').' · '.($r['irrigation_group']?:'—').' / '.garden_words('Valve','الصمام').' · '.($r['valve']?:'—')) ?></p>
 <form method="post"><?php garden_hidden('unmap',['plant_id'=>$r['plant_id']]); ?><button class="link"><?= e(garden_words('Remove from map','إزالة من الخريطة')) ?></button></form></article><?php endforeach; ?>
 </section>

@@ -50,6 +50,7 @@ function dispatch(): void
         case '/library': h_library(); break;
         case '/care': h_care(); break;
         case '/garden/chat': h_garden_chat(); break;
+        case '/garden/import': h_farm_import(); break;
         case '/garden/plan': h_garden('plan'); break;
         case '/garden/forecast': h_garden('forecast'); break;
         case '/garden/lab': h_garden('lab'); break;

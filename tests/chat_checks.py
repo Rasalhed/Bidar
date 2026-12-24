@@ -62,3 +62,22 @@ def run_chat_checks(user, other, db):
     check('PDF attachment path',s==302)
     s,_,_=req(user,thread,dict(csrf=token,act='delete'))
     check('delete conversation preserves garden',s==302 and 'A private garden question' not in req(user,path)[1] and counts()[1]==before[1]+1)
+
+    # A synthetic map section, supplied twice, produces one private preview without an AI call.
+    import base64, zlib, io, zipfile
+    path = '/garden/import'
+    check('farm files require sign-in', req(client(), path)[0]==302)
+    text = ['DEMO / BIDAR PLANT MAP PART 01 OF 01','Trial','1 individual plant','A1','PL-1','CELL',
+            'PLANT LABEL / ID, NAME, RECORDED AGE','QTY','A1','PL-1   Orange   1y','1']
+    stream = base64.a85encode(zlib.compress(' '.join(f'({t}) Tj' for t in text).encode()))+b'~>'
+    pdf = (b'%%PDF-1.7\n1 0 obj\n<</Filter[/ASCII85Decode/FlateDecode]/Length %d>>\nstream\n'%len(stream)
+           +stream+b'\nendstream\nendobj\n%%EOF')
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z: z.writestr('section.pdf',pdf)
+    docs = [('files[]',('plan.pdf','application/pdf',pdf)),('files[]',('maps.zip','application/zip',archive.getvalue()))]
+    base = counts()
+    s,_,hd = req(user,path,dict(csrf=token,act='preview'),docs)
+    check('PDF and ZIP share a preview',s==302 and hd.get('Location')==path+'?review=1')
+    _,html,_ = req(user,path+'?review=1')
+    check('deduplicated preview and no write',html.count('PL-1')==1 and '1 year' in html and counts()==base)
+    check('another member cannot read this draft','PL-1' not in req(other,path+'?review=1')[1])

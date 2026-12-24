@@ -170,3 +170,24 @@ foreach (['next_step'=>'Mix two tablespoons','explanation'=>'استخدم ٥ ك�
           'confidence'=>'certain','library_hint'=>'unknown','outcome'=>'confirmed','diagnosis'=>''] as $field=>$value) {
     rejected(fn()=>heal_validate([$field=>$value]+$result),'unsafe or invalid photo field withheld: '.$field);
 }
+
+// Structured imports can share a physical position, never a map cell or a member's data.
+$source = [
+    ['kind'=>'site','ref'=>'X','name'=>'Example farm'],
+    ['kind'=>'area','ref'=>'East','site'=>'X','name'=>'East'],
+    ['kind'=>'row','ref'=>'R','area'=>'East','name'=>'Row'],
+    ['kind'=>'position','ref'=>'R5','row'=>'R','state'=>'shared','name'=>'Shared'],
+    ['kind'=>'plant','ref'=>'R5-A','position'=>'R5','name_en'=>'Mango','age'=>'6 years'],
+    ['kind'=>'plant','ref'=>'R5-B','position'=>'R5','name_en'=>'Lime','name_ar'=>'ليمون'],
+];
+$import = farm_json_records(garden_json($source));
+verify(array_column($import,'cell') === ['A1','B1'], 'shared position preserves two plant IDs and grid cells');
+rejected(fn()=>farm_json_records(garden_json([...$source,$source[4]])), 'duplicate plant ref refused');
+$owner = ins('INSERT INTO users (name,email,pass_hash,created_at) VALUES (?,?,?,?)',['Test farm','farm@example.com','fixture',now()]);
+farm_apply($owner,$import);
+verify(farm_saved_layout($owner)===$import && !farm_saved_layout($uid) && count(plants_of($owner))===2
+    && (int)val('SELECT COUNT(*) FROM garden_map WHERE user_id=? AND zone_id=0',[$owner])===2, 'private imported garden and unassigned grid');
+verify(!farm_review($owner,$import)['actions'], 'identical farm upload is a no-op');
+$collision = [['cell'=>'C1','ref'=>'R9']+$import[4],['cell'=>'B1','ref'=>'R8']+$import[5]];
+rejected(fn()=>farm_apply($owner,$collision), 'occupied cell prevents the whole import');
+verify(count(plants_of($owner))===2,'no partial import');

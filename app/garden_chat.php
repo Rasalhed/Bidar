@@ -179,6 +179,12 @@ function h_garden_chat(): void
                     flash('ok',L('حُفظت المواقع التي راجعتها.','Your reviewed positions have been saved.'));
                     redirect('/garden/layout');
                 case 'send':
+                    $plan = $_FILES['plan'] ?? [];
+                    if (($plan['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && is_string($plan['name'] ?? null)
+                        && in_array(strtolower(pathinfo($plan['name'],PATHINFO_EXTENSION)), ['pdf','json','zip'],true)) {
+                        $records = farm_files($plan, true);
+                        if ($records) farm_preview($uid, $records);
+                    }
                     $thread=chat_send($uid,$thread,$rows);
                     redirect('/garden/chat?thread='.$thread.'#reply');
                 default: garden_require(false);

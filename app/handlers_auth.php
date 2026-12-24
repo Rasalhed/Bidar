@@ -182,6 +182,10 @@ function h_account(): void
                       'garden_shifts', 'garden_sites', 'garden_plans', 'garden_tasks', 'garden_plants', 'garden_observations', 'garden_profiles'] as $table) {
                 q("DELETE FROM $table WHERE user_id = ?", [$u['id']]);
             }
+            foreach (['garden_farm_layouts','garden_landmarks','garden_chat_turns'] as $table) {
+                try { q("DELETE FROM $table WHERE user_id=?", [$u['id']]); }
+                catch (PDOException $e) { if (!chat_missing_table($e)) throw $e; }
+            }
             q('DELETE FROM users WHERE id = ?', [$u['id']]);
             logout_user(); flash('ok', t('account_deleted')); redirect('/');
         }

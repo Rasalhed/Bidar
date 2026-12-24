@@ -1,0 +1,3 @@
+# Bidar
+
+@AGENTS.md

@@ -18,6 +18,7 @@ $chatUrl=url('/garden/chat'.($thread?'?thread='.$thread:''));
 </details>
 <?php endif; ?>
 <?php if($error!==''): ?><p class="flash err" role="alert"><?= e($error) ?></p><?php endif; ?>
+<?php if ($map): ?><?= view('farm_upload') ?><?php elseif (!$rows): ?><?= view('farm_link') ?><?php endif; ?>
 <?php if(!$rows): ?>
 <section class="chat-intro">
 <h2><?= e($map?L('لنرسم خريطة حديقتك','Let’s map your garden'):L('بماذا نبدأ اليوم؟','What’s growing in your garden?')) ?></h2>
@@ -25,7 +26,7 @@ $chatUrl=url('/garden/chat'.($thread?'?thread='.$thread:''));
 <div class="chat-prompts" hidden>
 <button type="button" data-prompt="<?= e(L('ما الذي أحتاج إلى فحصه في حديقتي هذا الأسبوع؟','What should I check in my garden this week?')) ?>"><?= icon('calendar') ?><?= e(L('خطّط لأسبوعي','Plan my week')) ?></button>
 <button type="button" data-prompt="<?= e(L('أوراق نباتي تصفرّ. ما الذي أفحصه أولاً؟','My plant’s leaves are turning yellow. What should I check first?')) ?>"><?= icon('leaf') ?><?= e(L('اصفرار الأوراق','Yellow leaves')) ?></button>
-<button type="button" data-attach><?= icon('image') ?><?= e(L('استيراد مخطط','Import a plan')) ?></button>
+<button type="button" data-attach><?= icon('image') ?><?= e(L('إرفاق رسم','Attach a sketch')) ?></button>
 </div></section>
 <?php else: ?>
 <section class="chat-log" aria-label="<?= e(L('الرسائل','Messages')) ?>">
@@ -51,6 +52,7 @@ $chatUrl=url('/garden/chat'.($thread?'?thread='.$thread:''));
 <button type="submit" class="btn small"><?= icon('send') ?><?= e(L('أرسل','Send')) ?></button>
 </div>
 <div class="plan-input">
+<a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('استيراد ملف JSON أو ZIP أو عدة ملفات PDF','Import JSON, ZIP or several PDFs')) ?></a>
 <label for="chat-plan"><?= e(L('رسم أو مخطط مزرعة','Drawing or farm plan')) ?></label>
 <input id="chat-plan" type="file" name="plan" accept="image/jpeg,image/png,image/webp,application/pdf">
 <p class="muted small"><?= e(L('PDF، JPG، PNG أو WebP حتى 5 ميغابايت. أخفِ الأسماء والعناوين أولاً.','PDF, JPG, PNG or WebP up to 5 MB. Remove names and addresses first.')) ?></p>

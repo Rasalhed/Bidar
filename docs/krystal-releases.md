@@ -1,5 +1,7 @@
 # thebidar.com releases
 
+For routine releases, Codex and Claude work through GitHub. Follow [the shared workflow](../AGENTS.md). The result of **CI → production / release** is the release status. Use the hosting diagnostics below only for owner-requested investigation.
+
 The public website has no cPanel Directory Privacy prompt. Keep directory listings disabled, the front controller rewrite in place and the `Require all denied` rule inside the private-file `FilesMatch` block. The release checks for that deny directive and verifies that the live `.htaccess` stays byte-for-byte unchanged. The temporary key setup page must stay inaccessible to visitors.
 
 The private `~/bidar-config.php` sets `base_url` to `https://thebidar.com` and both `mail_from` and `contact_email` to `notifications@thebidar.com`. Bidar uses PHP mail through Krystal. In cPanel, open **Email Accounts**, find the notifications address and choose **Check Email** for replies or bounces. **Track Delivery** shows server delivery results. Keep local mail routing and check **Email Deliverability** after DNS changes. The mailbox password stays out of the application and the repository.

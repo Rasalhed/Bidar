@@ -81,6 +81,9 @@ function page(string $title, string $html, array $o = []): void
 <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">
 <link rel="preload" href="<?= e(asset('fonts/almarai-regular.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>?v=<?= $css ?>">
+<?php if (in_array($path, ['/garden/import','/garden/layout','/garden/chat'], true)): ?>
+<link rel="stylesheet" href="<?= e(asset('farm-physical.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/farm-physical.css') ?>">
+<?php endif; ?>
 </head>
 <body class="<?= $home ? ($u ? 'today' : 'visiting') : 'inside' ?>">
 <a class="skip" href="#content"><?= e(L('تخطّ إلى المحتوى', 'Skip to content')) ?></a>

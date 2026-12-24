@@ -3,6 +3,7 @@
 <div class="pagehead"><h1><?= e(L('نباتاتي', 'My plants')) ?></h1><a class="btn" href="<?= e(url('/garden/plants?add=1')) ?>"><?= icon('plus') ?><?= e(L('أضف نبتة', 'Add a plant')) ?></a>
 <?php if ($profile): ?><p dir="auto"><?= e(implode(' · ', array_filter([$profile['name'], $profile['location']]))) ?></p><?php endif; ?></div>
 <?= view('chat_link') ?>
+<?= view('farm_link') ?>
 <?php foreach ($merges as $c): $same = array_values(array_filter($plants, fn($p) => $p['crop'] === $c['crop'])); ?>
 <form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="merge"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
 <fieldset><legend><?= e(sprintf(L('هل «%s» في تقويم العناية هي نفسها المسجّلة هنا؟', 'Is “%s” in your Care calendar the same as the one listed here?'), crop_name($c['crop']))) ?></legend>

@@ -1,0 +1,53 @@
+<div class="stack garden-page farm-import">
+<header class="pagehead">
+<h1><?= e(L('استيراد مخطط المزرعة','Import a farm plan')) ?></h1>
+<p><?= e(L('نظّم نباتاتك ومواقعها في خطوة واحدة. لا يُحفظ شيء قبل موافقتك.','Bring your plant inventory and map together. Nothing is saved until you confirm.')) ?></p>
+</header>
+<?php if ($error !== ''): ?><p class="flash err" role="alert"><?= e($error) ?></p><?php endif; ?>
+<?php if (!$review): ?>
+<?= view('farm_upload') ?>
+<section class="card"><h2><?= e(L('لديك رسم أو صورة؟','Have a sketch or photo?')) ?></h2>
+<p class="muted"><?= e(L('للمخططات الأخرى، يمكن للمساعد اقتراح مواقع قابلة للتعديل بعد موافقتك على مشاركة الملف.',
+    'For drawings and other PDFs, the assistant can suggest editable positions with your permission to share the file.')) ?></p>
+<a class="link" href="<?= e(url('/garden/chat?map=1#chat-compose')) ?>"><?= icon('spark') ?><?= e(L('افتح مساعد بيدار','Open Bidar Assistant')) ?></a></section>
+<?php else:
+$counts = array_count_values(array_column($records, 'kind'));
+$change = $review['actions'] || $review['saveLayout'] || $review['createProfile'];
+?>
+<section class="card">
+<div class="farm-heading"><h2 dir="auto"><?= e($review['site']['name'] ?? L('معاينة المخطط','Plan preview')) ?></h2>
+<span class="badge"><?= e(L('معاينة خاصة','Private preview')) ?></span></div>
+<div class="farm-counts">
+<?php foreach (['plant'=>L('سجلات نباتات','Plant records'),'row'=>L('صفوف','Rows'),'position'=>L('مواقع ميدانية','Physical positions'),'outlet'=>L('مخارج الري','Outlets'),'feature'=>L('معالم','Features')] as $key=>$label):
+if (!empty($counts[$key])): ?><div><b><?= $counts[$key] ?></b><?= e($label) ?></div><?php endif; endforeach; ?>
+</div>
+<p><?= e(sprintf(L('سجلات جديدة %d · استكمال بيانات %d · دون تغيير %d', '%d new · %d with missing details to fill · %d unchanged'),$review['new'],$review['filled'],$review['unchanged'])) ?></p>
+<?php if ($review['createProfile']): ?><p class="muted"><?= e(L('سننشئ ملف الحديقة من بيانات الموقع في الملف.', 'Your garden profile will use the site details in the file.')) ?></p>
+<?php elseif ($review['site']): ?><p class="muted"><?= e(L('سيبقى ملف حديقتك الحالي كما هو.', 'Your existing garden profile will stay as it is.')) ?></p>
+<?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('يتضمّن هذا الملف شبكة النباتات فقط. أضف ملف JSON لعرض الصفوف والمعالم أيضاً.', 'This file covers the plant grid. Include the JSON inventory to see physical rows and features too.')) ?></p><?php endif; ?>
+<?php if ($review['conflicts']): ?>
+<div role="alert" class="flash err"><strong><?= e(L('تعذّر الحفظ. راجع هذه المعرّفات أو الخانات أولاً.', 'Resolve these ID or cell conflicts before saving.')) ?></strong>
+<p dir="auto"><?= e(implode(' · ', $review['conflicts'])) ?></p></div>
+<?php elseif (!$change): ?><p class="flash ok"><?= e(L('هذا المخطط محفوظ بالفعل.', 'This plan is already saved.')) ?></p><?php endif; ?>
+</section>
+<?php if ($review['physical']): ?><section class="card"><?= view('farm_physical',['records'=>$records,'plants'=>[],'preview'=>true]) ?></section><?php endif; ?>
+<details class="card"<?= $review['physical']?'':' open' ?>><summary><?= e(L('النباتات وخانات الخريطة', 'Plants and map cells')) ?></summary>
+<div class="farm-list">
+<?php foreach ($records as $r): if ($r['kind'] !== 'plant') continue; ?>
+<div><bdi class="badge"><?= e($r['cell']) ?></bdi><span><bdi><?= e($r['ref']) ?></bdi> · <bdi><?= e(garden_label($r,'name')) ?></bdi>
+<?php if (!empty($r['age'])): ?><small class="muted"><bdi><?= e($r['age']) ?></bdi></small><?php endif; ?></span><bdi>×<?= (int)$r['qty'] ?></bdi></div>
+<?php endforeach; ?></div></details>
+<section class="card">
+<?php if (!$review['conflicts'] && $change): ?>
+<form action="<?= e(url('/garden/import')) ?>" method="post" class="form">
+<?php garden_hidden('apply', ['token'=>$draft['token']]); ?>
+<label class="check"><input type="checkbox" name="reviewed" value="1" required><span><?= e(L('راجعت النباتات ومواقعها. لن تتغير مواقع محفوظة أو إعدادات الري.', 'I’ve reviewed the plants and positions. Existing locations and irrigation settings will stay unchanged.')) ?></span></label>
+<button type="submit" class="btn block"><?= icon('check') ?><?= e(L('حفظ المخطط والنباتات','Save map and plants')) ?></button>
+</form>
+<?php endif; ?>
+<div class="cta">
+<form action="<?= e(url('/garden/import')) ?>" method="post"><?php garden_hidden('cancel',['token'=>$draft['token']]); ?><button type="submit" class="link"><?= e(L('اختيار ملفات أخرى', 'Choose other files')) ?></button></form>
+<a href="<?= e(url('/garden/layout')) ?>"><?= e(L('عرض خريطة الحديقة','View garden map')) ?></a>
+</div></section>
+<?php endif; ?>
+</div>
