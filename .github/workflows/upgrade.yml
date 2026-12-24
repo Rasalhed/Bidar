@@ -1,0 +1,28 @@
+name: Upgrade check
+on:
+  push:
+    branches: [live-upgrade-check]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {db: 'mariadb:10.6', php: '8.1'}
+          - {db: 'mariadb:10.11', php: '8.2'}
+          - {db: 'mariadb:11.4', php: '8.3'}
+          - {db: 'mysql:8.0', php: '8.2'}
+    services:
+      db:
+        image: ${{ matrix.db }}
+        env: {MYSQL_DATABASE: bidar, MYSQL_USER: bidar, MYSQL_PASSWORD: ephemeral-ci-only, MYSQL_RANDOM_ROOT_PASSWORD: "yes", MARIADB_DATABASE: bidar, MARIADB_USER: bidar, MARIADB_PASSWORD: ephemeral-ci-only, MARIADB_RANDOM_ROOT_PASSWORD: "yes"}
+        ports: ['3306:3306']
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', extensions: 'pdo_mysql, gd, mbstring'}
+      - run: bash tests/upgrade.sh 2f39a530cb35e66af5354786e7b6688c8e3e25e9
