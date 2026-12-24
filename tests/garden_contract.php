@@ -125,3 +125,32 @@ verify(garden_gateway($secret,$poll)['schedule']===null,'new standing water bloc
 verify(garden_gateway($secret,['action'=>'report','status'=>'skipped','id'=>$run])['recorded'],'controller feedback');
 q('UPDATE garden_zones SET secret_hash=NULL');
 rejected(fn()=>garden_gateway($secret,$poll),'revoked device denied');
+
+// Exercise lazy table creation, the Responses structure and a reviewed import on both engines.
+chat_storage();
+chat_storage();
+foreach([false,true] as $map) {
+    [$instructions,$schema]=chat_protocol($map);
+    $request=Bidar\Garden\request_body($map?'farm_map':'garden_chat',$instructions,$schema,
+        ['message'=>'A garden check'], $map?['type'=>'input_file','filename'=>'plan.pdf','file_data'=>'data:application/pdf;base64,JVBERi0=']:null);
+    verify(!$request['store'] && $request['text']['format']['strict'] && isset($schema['properties']['items'])===$map
+        && count($request['input'][0]['content'])===($map?2:1),'private structured chat and plan request');
+}
+foreach(['Apply 8 ml per litre','نصف ملعقة سماد','Mix two tablespoons','استخدم ٥ كجم من السماد','Spray 3% pesticide'] as $bad) {
+    rejected(fn()=>chat_safe_text($bad,2200),'unsafe answer withheld');
+}
+rejected(fn()=>chat_reply(['tool'=>'open_valve','answer'=>'OK'],false),'assistant cannot operate a valve');
+$marker=['kind'=>'plant','label'=>'Lime','crop'=>'lemon','x'=>1,'y'=>8,'qty'=>0,'uncertain'=>false];
+rejected(fn()=>chat_validate_draft([['x'=>13]+$marker]),'outside map grid rejected');
+rejected(fn()=>chat_validate_draft(array_fill(0,25,$marker)),'oversize map rejected');
+$thread=bin2hex(random_bytes(12));
+$tid=ins('INSERT INTO garden_chat_turns (user_id,thread,seq,question,answer,tool,draft,created_at) VALUES (?,?,?,?,?,?,?,?)',
+    [$uid,$thread,1,'Sketch','Review your map','map',garden_json([$marker]),now()]);
+$rows=chat_history($uid,$thread);
+rejected(fn()=>chat_history($uid+1,$thread),'cannot read another garden chat');
+$before=(int)val('SELECT COUNT(*) FROM garden_plants');
+$_POST=['turn'=>(string)$tid,'reviewed'=>'1','items'=>[['use'=>'1','cell'=>'A8','plant'=>$plant]+$marker]];
+chat_apply($uid,$rows);
+verify((int)val('SELECT COUNT(*) FROM garden_plants')===$before && (int)val('SELECT COUNT(*) FROM garden_map WHERE x=1 AND y=8 AND plant_id=? AND zone_id=0',[$plant])===1,
+    'link existing inventory without duplicating or assigning valves');
+rejected(fn()=>chat_apply($uid,$rows),'simultaneous approval cannot reapply');

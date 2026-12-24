@@ -57,6 +57,7 @@ function menu_def(): array
         ]],
         ['garden', 'إدارة حديقتي', 'Manage My Garden', $u ? [
             ['حديقتي', 'My garden', '/garden'],
+            ['مساعد بيدار', 'Bidar Assistant', '/garden/chat'],
             ['بيانات الحديقة', 'Garden profile', '/garden/profile'],
             ['سجل النباتات', 'Plant inventory', '/garden/plants'],
             ['ماذا تزرع؟', 'What do you grow?', '/my-crops'],

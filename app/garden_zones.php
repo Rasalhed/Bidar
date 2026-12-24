@@ -26,6 +26,12 @@ function garden_zone_settings(array $values): array
 
 function garden_layout_write(int $uid): void
 {
+    if(post('act')==='remove_mark') {
+        $id=garden_integer('id');
+        garden_record($uid,'landmarks',$id);
+        q('DELETE FROM garden_landmarks WHERE user_id=? AND id=?',[$uid,$id]);
+        return;
+    }
     $id=garden_integer('plant_id');
     garden_record($uid,'plants',$id);
     if(post('act')==='unmap'){
@@ -38,6 +44,10 @@ function garden_layout_write(int $uid): void
     $zone=garden_integer('zone_id',0);
     if($zone) garden_record($uid,'zones',$zone);
     garden_tx(function() use ($uid,$id,$x,$y,$zone){
+        chat_lock_map($uid);
+        foreach(garden_landmarks($uid) as $mark) {
+            garden_require((int)$mark['x']!==$x || (int)$mark['y']!==$y,L('الخانة مشغولة بمعلم.','A landmark occupies this cell.'));
+        }
         q('DELETE FROM garden_map WHERE plant_id=? AND user_id=?',[$id,$uid]);
         q('INSERT INTO garden_map (user_id,plant_id,x,y,zone_id) VALUES (?,?,?,?,?)',[$uid,$id,$x,$y,$zone]);
     });

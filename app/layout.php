@@ -43,6 +43,7 @@ function icon(string $n): string
         'flask' => '<path d="M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4A1.5 1.5 0 0 0 20 19l-6-10V3"/><path d="M7 15h10"/>',
         'image' => '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
         'spark' => '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+        'mic' => '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/>',
         'send' => '<path d="M4 12l16-8-6 16-2-7z"/>',
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
         'shield' => '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
@@ -116,6 +117,7 @@ function page(string $title, string $html, array $o = []): void
 <p><?= e(t('owned_by')) ?> <?= e(lang() === 'ar' ? (cfg('owner_name_ar') ?: 'غذاء المستقبل') : (cfg('owner_name_en') ?: 'Future Foods LLC')) ?></p>
 </div></footer>
 <?= tab_nav($path) ?>
+<?php if ($path === '/garden/chat'): ?><script src="<?= e(asset('chat.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/chat.js') ?>" defer></script><?php endif; ?>
 <?php if ($path === '/garden/layout'): ?><script src="<?= e(asset('garden.js')) ?>?v=2" defer></script><?php endif; ?>
 <script src="<?= e(asset('app.js')) ?>?v=<?= $js ?>" defer></script>
 </body>

@@ -159,17 +159,27 @@ garden_numeric('ceiling_g',garden_words('Maximum product for this area (g)','ا�
 function garden_layout_view(int $uid): void
 {
     $rows=all('SELECT m.*,p.plant_ref,p.name_en,p.name_ar,p.name_bn,p.crop,p.irrigation_group,z.name AS valve FROM garden_map m JOIN garden_plants p ON p.user_id=m.user_id AND p.id=m.plant_id LEFT JOIN garden_zones z ON z.id=m.zone_id AND z.user_id=m.user_id WHERE m.user_id=? ORDER BY m.y,m.x',[$uid]);
-    $cells=[];
-    foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r; ?>
+    $cells=[]; $marks=[];
+    foreach($rows as $r) $cells[$r['x'].'-'.$r['y']]=$r;
+    foreach(garden_landmarks($uid) as $mark) $marks[$mark['x'].'-'.$mark['y']]=$mark; ?>
+<a class="chat-link" href="<?= e(url('/garden/chat?map=1')) ?>"><span class="chat-symbol"><?= icon('image') ?></span>
+<span class="grow"><b><?= e(L('استيراد مخطط المزرعة','Import a farm plan')) ?></b><span><?= e(L('حوّل صورة رسم أو ملف PDF إلى مواقع قابلة للتعديل.','Turn a sketch or PDF into editable positions.')) ?></span></span><?= icon('forward') ?></a>
 <section class="card"><h2><?= e(garden_words('Plant positions','مواقع النباتات')) ?></h2>
 <p><?= e(garden_words('Each cell holds one plant or inventory group. Select an empty square to set its position, or a numbered square to move a planting.', 'تتسع كل خانة لنبات أو مجموعة. اختر خانة فارغة لتحديد الموقع أو رقماً لنقل نبات.')) ?></p>
 <div class="gridscroll" dir="ltr"><div class="garden-grid" dir="ltr">
 <?php for($y=1;$y<=8;$y++): for($x=1;$x<=12;$x++):
     $r=$cells[$x.'-'.$y]??null;
-    $label=chr(64+$x).$y; ?>
+    $label=chr(64+$x).$y;
+    if(isset($marks[$x.'-'.$y])): $mark=$marks[$x.'-'.$y]; ?>
+<button type="button" class="map-feature" disabled title="<?= e($mark['label']) ?>" aria-label="<?= e($label.' '.$mark['label']) ?>"><?= e($label) ?></button>
+<?php continue; endif; ?>
 <button type="button" data-x="<?= $x ?>" data-y="<?= $y ?>" data-plant="<?= (int)($r['plant_id']??0) ?>" data-zone="<?= (int)($r['zone_id']??0) ?>"
  class="<?= $r?'planted':'' ?>" aria-label="<?= e($label.' '.($r['plant_ref']??'')) ?>"><?= e($r ? $r['plant_id'] : $label) ?></button>
 <?php endfor; endfor; ?></div></div>
+<?php foreach($marks as $mark): ?><article class="garden-record">
+<strong><bdi><?= e(chat_cell((int)$mark['x'],(int)$mark['y'])) ?></bdi> · <?= e($mark['label']) ?></strong>
+<span class="muted"><?= e(chat_kinds()[$mark['kind']]) ?></span>
+<?php garden_action('remove_mark',(int)$mark['id'],L('إزالة من الخريطة','Remove from map'),true); ?></article><?php endforeach; ?>
 <form method="post" class="form" id="garden-placement"><?php garden_hidden('place'); garden_plants_menu($uid); ?>
 <div class="garden-fields">
 <label><?= e(garden_words('Column','العمود')) ?><select name="x"><?php for($x=1;$x<=12;$x++): ?><option value="<?= $x ?>"><?= chr(64+$x) ?></option><?php endfor; ?></select></label>

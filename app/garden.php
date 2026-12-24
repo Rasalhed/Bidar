@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-foreach (['garden_ai', 'garden_plan', 'garden_weather', 'garden_lab', 'garden_zones', 'garden_device', 'garden_views'] as $module) {
+foreach (['garden_ai', 'garden_chat', 'garden_plan', 'garden_weather', 'garden_lab', 'garden_zones', 'garden_device', 'garden_views'] as $module) {
     require_once __DIR__ . "/$module.php";
 }
 

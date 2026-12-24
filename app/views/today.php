@@ -5,6 +5,7 @@ $greet = (int)date('G') < 12 ? L('صباح الخير، %s', 'Good morning, %s')
 <?php foreach (array_slice($alerts, 0, 2) as $a): ?>
 <a class="alertcard" href="<?= e(url('/alerts')) ?>"><span class="k"><?= icon($a['kind'] === 'weather' ? 'warn' : 'megaphone') ?><?= e(($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) . ($a['wilayat'] !== '' ? ' · ' . wilayat_name($a['wilayat']) : '')) ?></span><strong><?= e(pick($a, 'title')) ?></strong><?php if (pick($a, 'body') !== ''): ?><span><?= e(clip(pick($a, 'body'), 160)) ?></span><?php endif; ?></a>
 <?php endforeach; ?>
+<?= view('chat_link') ?>
 <?php if (!$plants): ?>
 <?= view('grow', ['mine' => [], 'back' => '/']) ?>
 <?php else: ?>

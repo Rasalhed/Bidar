@@ -75,4 +75,6 @@ from rebuild_checks import run_rebuild_checks
 run_rebuild_checks(db)
 from garden_advanced import run_advanced
 run_advanced(u, v, db)
+from chat_checks import run_chat_checks
+run_chat_checks(adm, v, db)
 done()

@@ -1,7 +1,7 @@
 name: Upgrade check
 on:
   push:
-    branches: [live-upgrade-check, 'bidar/schema6-*']
+    branches: [live-upgrade-check, 'bidar/schema6-*', 'bidar/garden-assistant']
 permissions:
   contents: read
 jobs:
