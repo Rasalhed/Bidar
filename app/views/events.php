@@ -3,11 +3,23 @@
 <?php
 $sections = [
     'featured' => [L('فعاليات مميزة','Featured events'), $featured],
+    'ongoing' => [L('فعاليات جارية في عُمان','Under way in Oman'), $ongoing],
     'upcoming' => [L('الفعاليات القادمة','Upcoming events'), $upcoming],
+    'gulf' => [L('فعاليات خليجية','Around the Gulf'), $gulf],
     'past' => [L('الفعاليات السابقة','Past events'), $past],
 ];
+$active=$ongoing || $upcoming || $gulf || $featured;
+if ($active && ($total || $gulf || $ongoing)): ?>
+<nav class="calendar-nav" aria-label="<?= e(L('الفعاليات','Events')) ?>">
+    <?php foreach ($sections as $key=>[$title,$items]):
+        $size=$key==='past' ? $total : count($items);
+        if (!$size) continue; ?>
+    <a href="#<?= $key ?>-events"><?= e($title) ?><span><?= $size ?></span></a>
+    <?php endforeach; ?>
+</nav>
+<?php endif;
 foreach ($sections as $section => [$heading,$rows]):
-    if (!$rows && ($section==='featured' || ($section==='upcoming' && $featured))) continue;
+    if (!$rows && $section!=='past' && ($section!=='upcoming' || $active)) continue;
     $archive = $section==='past';
     if ($archive): ?>
 <div class="event-invite">
@@ -38,6 +50,10 @@ foreach ($sections as $section => [$heading,$rows]):
     <p class="event-empty"><?= icon('calendar') ?><?= e($archive ? L('لا توجد فعاليات سابقة حتى الآن.', 'No past events yet.') : L('لا فعاليات قادمة حالياً.', 'No upcoming events right now.')) ?></p>
     <?php endif; ?>
     <?php foreach ($rows as $x):
+        if (!empty($x['edition'])) {
+            echo view('calendar_entry',compact('x','archive'));
+            continue;
+        }
         $id = (int)$x['id'];
         $start = (int)$x['starts_at'];
         $end = (int)$x['ends_at'];

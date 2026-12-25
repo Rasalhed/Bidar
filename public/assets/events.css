@@ -49,3 +49,59 @@
     .event-invite { padding:var(--s4) }
     .event-invite .btn { flex:1 1 100% }
 }
+
+/* Editorial calendar. The illustrations are decorative so date ranges and
+   titles scale with the reader's font size and follow the site's direction. */
+.calendar-nav { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.calendar-nav a { text-decoration:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:7px 12px; min-height:44px; border:1px solid var(--line); border-radius:var(--round); color:var(--action-deep); background:var(--surface); font-size:var(--t-sm); font-weight:700 }
+.calendar-nav a:hover { border-color:var(--action) }
+.calendar-nav span { border-radius:var(--round); padding:1px 7px; background:var(--action-soft); font-size:var(--t-xs) }
+.event-list,.event-entry { scroll-margin-top:8rem }
+.calendar-entry { display:block; overflow:hidden; padding:0 }
+.calendar-banner { display:grid; grid-template-columns:minmax(0,1fr) clamp(118px,29%,224px); align-items:center; position:relative; isolation:isolate; overflow:hidden; background:var(--tint); color:var(--shade); min-height:146px }
+.banner-green { --tint:#e2ecd7; --shade:#153e2d; --disc:#fdf5ce }
+.banner-gold { --tint:#fae7bd; --shade:#5b3215; --disc:#fff6dc }
+.banner-rust { --tint:#f8dfcb; --shade:#612f20; --disc:#fff3da }
+.banner-blue { --tint:#daedeb; --shade:#12454c; --disc:#f5f6d9 }
+.banner-plum { --tint:#eee1e8; --shade:#512344; --disc:#fff3ea }
+.calendar-caption { padding-block:20px; padding-inline:24px 0; z-index:1; overflow-wrap:anywhere }
+.calendar-kicker { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; font-size:var(--t-sm); font-weight:700 }
+.calendar-kicker span { background:var(--shade); color:#fff; padding:2px 11px; border-radius:var(--round); font-size:var(--t-xs); letter-spacing:.02em }
+.calendar-banner h3 { font-size:clamp(1.25rem,2vw,1.6rem); line-height:1.32; color:inherit; margin-top:10px; text-wrap:balance }
+.calendar-illustration { position:relative; align-self:stretch; display:grid; place-items:center; pointer-events:none }
+.calendar-illustration::before,.calendar-illustration::after { content:""; position:absolute; aspect-ratio:1; width:79%; background:var(--disc); border-radius:50%; z-index:-1 }
+.calendar-illustration::after { width:88%; background:none; border:1px solid var(--shade); opacity:.18; outline:1px solid var(--shade); outline-offset:8px }
+.calendar-illustration .plant-art,.calendar-illustration svg { position:absolute; width:79%; max-width:154px; height:auto; filter:drop-shadow(1px 5px 3px rgb(65 50 15/.09)) }
+.calendar-illustration .plant-art:first-child:not(:last-child) { width:43%; inset-inline-end:-4%; bottom:-9%; transform:rotate(13deg) }
+.calendar-illustration .plant-art:last-child { inset-inline-start:6%; transform:rotate(-6deg) }
+.calendar-illustration .calendar-drop { width:58%; max-width:114px }
+.calendar-info { padding:16px 24px 12px; overflow-wrap:anywhere }
+.calendar-info .event-meta { margin:0; color:var(--action-deep); font-weight:600 }
+.calendar-info .event-actions { margin-top:8px }
+.calendar-info .event-actions a { flex-wrap:wrap; min-height:42px; font-size:var(--t-sm) }
+.calendar-info .event-actions bdi { color:var(--muted); font-weight:400; font-size:var(--t-xs) }
+#past-events .calendar-banner { min-height:112px; grid-template-columns:minmax(0,1fr) clamp(100px,25%,180px) }
+#past-events .calendar-illustration .plant-art,#past-events .calendar-illustration svg { max-width:118px }
+#past-events .calendar-banner h3 { font-size:var(--t-lg) }
+#past-events .calendar-info .event-actions { margin-top:6px }
+@media(max-width:540px) {
+    .calendar-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+    .calendar-nav a { justify-content:space-between; font-size:var(--t-xs); gap:3px; border-radius:var(--r-s); padding:7px 9px }
+    .calendar-entry { padding:0 }
+    .calendar-banner,#past-events .calendar-banner { grid-template-columns:minmax(0,1fr) 29%; min-height:112px }
+    .calendar-caption { padding:16px 0; padding-inline-start:16px }
+    .calendar-info { padding:14px 16px 10px }
+    .calendar-kicker { font-size:var(--t-xs); gap:5px 7px }
+    .calendar-banner h3,#past-events .calendar-banner h3 { font-size:1.15rem; line-height:1.45; margin-top:6px }
+    .calendar-illustration .plant-art:last-child { width:90%; inset-inline-start:0 }
+    .calendar-illustration .plant-art:first-child:not(:last-child) { display:none }
+}
+
+/* Reuse the supplied Oman Water Week masthead at a readable scale. */
+.banner-water-week { --shade:#fff; --tint:#060301; background:linear-gradient(#020100 60%,#1b0e07) }
+.banner-water-week .calendar-kicker { color:#83e3c8 }
+.banner-water-week .calendar-kicker span { color:#143831; background:#83e3c8 }
+.banner-water-week .calendar-illustration::before,.banner-water-week::after { content:""; background:transparent url("img/oman-water-week-2027.png") no-repeat; width:100%; border-radius:0 }
+.banner-water-week .calendar-illustration::before { max-width:116px; width:85%; aspect-ratio:330/264; background-size:842.42% auto; background-position:3.35% 74% }
+.banner-water-week .calendar-illustration::after { display:none }
+.banner-water-week::after { grid-column:1/-1; justify-self:center; max-width:366px; aspect-ratio:1020/208; background-size:272.55% auto; background-position:right 41%; mask-image:linear-gradient(to right,transparent,#000 5% 94%,transparent) }

@@ -1,13 +1,16 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/event_calendar.php';
+
 // Pending applications are private. Only the admin publishing step writes to
 // events, so the same boundary protects group pages and public translations.
 // Legacy rows have only a date at Oman midnight and last through that day.
 const EVENT_END_SQL = 'CAST(COALESCE(d.ends_at,e.starts_at+86399) AS SIGNED)';
-const EVENT_SELECT = 'SELECT e.*,d.organiser,d.website,COALESCE(d.registration_url,e.link) AS registration_url,
+const EVENT_SELECT = 'SELECT e.*,b.edition,b.art,b.country,b.place_ar,d.organiser,d.website,COALESCE(d.registration_url,e.link) AS registration_url,
     '.EVENT_END_SQL.' AS ends_at,COALESCE(d.has_time,0) AS has_time,COALESCE(d.featured,0) AS featured';
-const EVENT_JOIN = ' FROM events e LEFT JOIN event_details d ON d.event_id=e.id ';
+const EVENT_JOIN = ' FROM events e LEFT JOIN event_details d ON d.event_id=e.id
+    LEFT JOIN event_editions b ON b.event_id=e.id ';
 
 function event_url(string $url): string
 {
@@ -21,6 +24,7 @@ function event_url(string $url): string
 function event_row(array $r): array
 {
     $r['organiser']=(string)$r['organiser'];
+    if (lang()==='ar' && !empty($r['place_ar'])) $r['place']=$r['place_ar'];
     foreach (['website','registration_url'] as $field) $r[$field]=event_url((string)$r[$field]);
     return $r;
 }
@@ -183,6 +187,7 @@ function event_admin_action(array $admin,string $act,int $id): void
         }
         q("UPDATE event_submissions SET status='removed' WHERE event_id=?",[$id]);
         q('DELETE FROM event_registrations WHERE event_id=?',[$id]);
+        q('UPDATE event_editions SET event_id=NULL WHERE event_id=?',[$id]);
         q('DELETE FROM event_details WHERE event_id=?',[$id]);
         q("DELETE FROM post_translations WHERE kind='event' AND record_id=?",[$id]);
         q('DELETE FROM events WHERE id=?',[$id]);
@@ -199,11 +204,15 @@ function h_events(): void
         LEFT JOIN event_registrations r ON r.event_id=e.id AND r.user_id=?
         LEFT JOIN event_submissions s ON s.event_id=e.id AND s.user_id=? AND s.status='approved'
         WHERE ".EVENT_END_SQL;
-    $featured=$upcoming=[];
+    $featured=$ongoing=$upcoming=$gulf=[];
     foreach (all($select.' >= ? ORDER BY e.starts_at,e.id',[$uid,$uid,$now]) as $row) {
-        if ($row['featured']) $featured[]=event_row($row);
-        else $upcoming[]=event_row($row);
+        $event=event_row($row);
+        if ($row['featured']) $featured[]=$event;
+        elseif ($row['edition'] && $row['country']!=='OM') $gulf[]=$event;
+        elseif ($row['edition'] && $row['starts_at']<=$now) $ongoing[]=$event;
+        else $upcoming[]=$event;
     }
+    usort($ongoing,static fn($a,$b)=>$a['ends_at']<=>$b['ends_at']);
     $per=12;
     $total=(int)val('SELECT COUNT(*)'.EVENT_JOIN.' WHERE '.EVENT_END_SQL.' < ?',[$now]);
     $pg=min(page_no(),max(1,(int)ceil($total/$per)));
@@ -211,7 +220,7 @@ function h_events(): void
     $pastPager=pager($total,$pg,$per,url('/events'));
     $pastPager=preg_replace('/(\?p=\d+)"/','$1#past-events"',$pastPager);
     $mine=$uid ? all('SELECT id,title,status,event_id,starts_at FROM event_submissions WHERE user_id=? ORDER BY id DESC',[$uid]) : [];
-    page(L('الفعاليات','Events'), view('events',compact('user','featured','upcoming','past','pastPager','mine')));
+    page(L('الفعاليات','Events'), view('events',compact('user','featured','ongoing','upcoming','gulf','past','pastPager','mine','total')));
 }
 
 function event_for_attendance(int $id,bool $lock=false): ?array
@@ -219,7 +228,7 @@ function event_for_attendance(int $id,bool $lock=false): ?array
     $r=one(EVENT_SELECT.",s.user_id AS owner_id".EVENT_JOIN."
         LEFT JOIN event_submissions s ON s.event_id=e.id AND s.status='approved' WHERE e.id=?"
         .($lock && db_driver()==='mysql'?' FOR UPDATE':''),[$id]);
-    if (!$r || event_url((string)$r['registration_url'])!=='') return null;
+    if (!$r || $r['edition'] || event_url((string)$r['registration_url'])!=='') return null;
     return event_row($r);
 }
 

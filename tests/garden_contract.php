@@ -72,6 +72,7 @@ verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT nam
 })();
 
 require __DIR__.'/plant_art.php';
+require __DIR__.'/event_calendar.php';
 
 $date=one("SELECT * FROM garden_plants WHERE crop='date'");
 verify((int)val('SELECT COUNT(*) FROM garden_plants')===3 && (int)$date['qty']===12 && $date['irrigation']==='drip' && $date['age_band']==='mid','care calendar entry copied into the plant list once');

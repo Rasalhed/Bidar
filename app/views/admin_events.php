@@ -39,7 +39,9 @@ $featureLabel=L('اعرض الفعالية ضمن الفعاليات الممي�
 <div class="small"><strong><?= e($label) ?></strong>
 <div dir="ltr"><a target="_blank" rel="noopener noreferrer nofollow ugc" href="<?= e($x[$key]) ?>"><?= e($x[$key]) ?></a></div></div>
 <?php endif; endforeach; ?>
-<?php if ($x['registration_url']===''): ?><p class="small muted"><?= e(L('التسجيل عبر بيدار','Registration on Bidar')) ?></p><?php endif; ?>
+<?php if (!empty($x['edition'])): ?>
+<a class="link" target="_blank" rel="noopener noreferrer" href="<?= e($x['website']) ?>"><?= e(L('الموقع الإلكتروني','Website')) ?></a>
+<?php elseif ($x['registration_url']===''): ?><p class="small muted"><?= e(L('التسجيل عبر بيدار','Registration on Bidar')) ?></p><?php endif; ?>
 <form method="post" class="cta"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$x['id'] ?>">
 <?php if ($ended): ?><span class="badge warn"><?= e(L('انتهت الفعالية','Event ended')) ?></span>
 <?php else: ?>

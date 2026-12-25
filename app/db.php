@@ -180,6 +180,12 @@ function schema_sql2(): array
       event_id INT PRIMARY KEY, organiser VARCHAR(120) NOT NULL DEFAULT '', website TEXT, registration_url TEXT,
       ends_at BIGINT NOT NULL, has_time INT NOT NULL DEFAULT 0, featured INT NOT NULL DEFAULT 0
     )$tail";
+    // Retain the edition key after a calendar entry is removed so a later
+    // batch cannot republish a listing the administrator took down.
+    $t[] = "CREATE TABLE IF NOT EXISTS event_editions (
+      edition VARCHAR(80) PRIMARY KEY, event_id INT UNIQUE, country CHAR(2) NOT NULL,
+      art VARCHAR(24) NOT NULL, place_ar VARCHAR(160) NOT NULL
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS event_registrations (
       event_id INT NOT NULL, user_id INT NOT NULL, created_at INT NOT NULL, PRIMARY KEY(event_id,user_id)
     )$tail";
@@ -374,14 +380,15 @@ function schema_current(): bool
 {
     try {
         // Bypass the per-request settings cache, especially after waiting for another visitor.
-        $flags = array_column(all("SELECT k, v FROM settings WHERE k IN ('schema_v', 'plants_joined', 'knowledge_v')"), 'v', 'k');
+        $flags = array_column(all("SELECT k, v FROM settings WHERE k IN ('schema_v', 'plants_joined', 'knowledge_v', 'event_calendar_v')"), 'v', 'k');
         $version = (int)($flags['schema_v'] ?? 0);
         if ($version > SCHEMA_VERSION) return true;
         if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1' || (int)($flags['knowledge_v']??0)<KNOWLEDGE_VERSION) return false;
+        if ((int)($flags['event_calendar_v']??0)<EVENT_CALENDAR_VERSION) return false;
         verify_schema6();
         db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
         db()->query('SELECT digest,kind,record_id,translated,lease,lease_until,updated_at FROM post_translations WHERE 1=0');
-        db()->query('SELECT s.status,d.ends_at,r.user_id FROM event_submissions s,event_details d,event_registrations r WHERE 1=0');
+        db()->query('SELECT s.status,d.ends_at,r.user_id,b.edition,b.event_id,b.art,b.country,b.place_ar FROM event_submissions s,event_details d,event_registrations r,event_editions b WHERE 1=0');
         db()->query('SELECT listing_id,wilayat FROM listing_wilayats WHERE 1=0');
         db()->query('SELECT id,quote_id,revision,crop,question,answer,status,updated_at FROM expert_lessons WHERE 1=0');
         db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');
@@ -427,6 +434,7 @@ function install_schema(): void
                 seed_knowledge();
                 set_setting('knowledge_v',(string)KNOWLEDGE_VERSION);
             }
+            if ((int)setting_now('event_calendar_v')<EVENT_CALENDAR_VERSION) seed_calendar();
             join_plant_lists();
             set_setting('schema_v', (string)SCHEMA_VERSION);
         }
