@@ -3,7 +3,7 @@ $tools=chat_tools();
 $map=qs('map')==='1' && !$thread;
 $chatUrl=url('/garden/chat'.($thread?'?thread='.$thread:''));
 $full=count($rows)>=CHAT_MAX_TURNS;
-$canSend=!$full && ($usage['remaining'] || $usage['map_remaining']);
+$canSend=!$full;
 ?>
 <div class="assistant" data-chat>
 <header class="chat-heading">
@@ -38,14 +38,18 @@ $canSend=!$full && ($usage['remaining'] || $usage['map_remaining']);
 <section class="chat-intro">
 <h2><?= e($map ? L('لنرسم خريطة حديقتك','Let’s map your garden') : ($draftMessage!=='' ? L('راجع سؤالك قبل الإرسال','Review your question') : L('كيف أساعدك في حديقتك؟','What can I help you grow?'))) ?></h2>
 <p><?= e($map ? L('أرفق رسماً واضحاً وراجع المواقع قبل إضافتها للخريطة.','Attach a clear drawing and review each position before saving it.')
-    : L('اذكر النبات وما لاحظته. يمكنك متابعة النقاش هنا أو مشاركة بيانات حديقتك للحصول على نصائح أدق.',
-        'Tell Bidar what you’re growing and what you’ve noticed. Ask follow-up questions or include your garden for more specific advice.')) ?></p>
+    : (!empty($draftFresh) ? L('يُحتسب الرد الجديد ضمن حصتك اليومية للذكاء الاصطناعي.','A new AI reply counts toward your daily allowance.') : quick_answer_hint())) ?></p>
 </section>
 <?php elseif ($rows): ?>
 <section class="chat-log" aria-label="<?= e(L('الرسائل','Messages')) ?>">
 <?php foreach ($rows as $i=>$row): ?>
 <div class="chat-pair" <?= $i===count($rows)-1?'id="reply" tabindex="-1"':'' ?>>
 <p class="chat-question" dir="auto"><?= e($row['question']) ?></p>
+<?php if ($row['tool']==='quick'): ?>
+<?php if (!empty($row['quick'])): ?>
+<?= view('quick_answer',['quick'=>$row['quick'],'chat'=>true,'canRetry'=>$i===count($rows)-1 && $usage['remaining'] && !$full]) ?>
+<?php else: ?><p class="muted"><?= e($row['answer']) ?></p><?php endif; ?>
+<?php else: ?>
 <article class="chat-answer">
 <div class="chat-author"><strong><?= icon('spark') ?><?= e(L('مساعد بيدار','Bidar AI')) ?></strong>
 <button type="button" class="link small" data-copy hidden><?= e(L('نسخ الرد','Copy reply')) ?></button></div>
@@ -58,7 +62,7 @@ endif; ?>
 <?php if($row['applied']): ?><a class="link" href="<?= e(url('/garden/layout')) ?>"><?= icon('check') ?><?= e(L('عُرضت على خريطتك','View on your map')) ?></a>
 <?php elseif($row['draft']!=='' && $row['id']===($pending['id']??null)): ?><a class="link" href="#map-review"><?= e(L('راجع المخطط','Review the draft map')) ?></a>
 <?php elseif(isset($tools[$row['tool']])): [$path,$label]=$tools[$row['tool']]; ?><a class="link" href="<?= e(url($path)) ?>"><?= e($label) ?><?= icon('forward') ?></a><?php endif; ?>
-</article></div>
+</article><?php endif; ?></div>
 <?php endforeach; ?></section>
 <?php endif; ?>
 <?php if ($full): ?>
@@ -73,7 +77,7 @@ endif; ?>
 <?php if ($canSend): ?>
 <?php if ($usage['remaining'] && !$map && $draftMessage===''): ?>
 <div class="chat-prompts" hidden>
-<?php $prompts=$rows ? [
+<?php $prompts=$rows && $rows[count($rows)-1]['tool']!=='quick' ? [
     [L('الخطوة التالية','Next step'),L('ما أول خطوة أبدأ بها؟ وماذا أراقب بعدها؟','What should I do first, and what should I watch for afterwards?')],
     [L('قائمة فحص','Make a checklist'),L('حوّل هذه النصيحة إلى قائمة فحص قصيرة.','Turn that advice into a short checklist.')],
     [L('أسباب أخرى','Other causes'),L('ما الأسباب الأخرى المحتملة وكيف أميّز بينها؟','What else could explain this, and how can I tell the difference?')],
@@ -90,11 +94,11 @@ endif; ?>
 <form method="post" class="chat-compose" id="chat-compose" enctype="multipart/form-data" action="<?= e($chatUrl) ?>" data-chat-post
     data-text-block="<?= e($usage['message']) ?>" data-map-block="<?= e($usage['map_message']) ?>">
 <?php garden_hidden('send',['seq'=>count($rows)]); ?>
-<?php if (!$usage['remaining']): ?><p class="small"><?= e(L('ما زال بإمكانك إرفاق مخطط أو مراجعته.','You can still attach or revise a garden plan.')) ?></p><?php endif; ?>
+<?php if (!$usage['remaining']): ?><p class="small"><?= e(L('ما زالت الإجابات السريعة متاحة مجاناً.','Quick answers are still available for free.')) ?></p><?php endif; ?>
 <label class="sr" for="chat-message"><?= e(L('رسالتك','Your message')) ?></label>
-<textarea name="message" id="chat-message" rows="3" maxlength="1800" dir="auto" placeholder="<?= e(!$usage['remaining'] ? L('ملاحظات حول المخطط…','Notes for the plan…') : ($rows?L('اطرح سؤالاً آخر…','Ask a follow-up…'):L('اسأل بيدار…','Ask Bidar…'))) ?>"><?= e($draftMessage) ?></textarea>
+<textarea name="message" id="chat-message" rows="3" maxlength="1800" dir="auto" placeholder="<?= e(($rows?L('اطرح سؤالاً آخر…','Ask a follow-up…'):L('اسأل بيدار…','Ask Bidar…'))) ?>"><?= e($draftMessage) ?></textarea>
 <div class="chat-actions">
-<details class="chat-attach" <?= $map || !$usage['remaining']?'open':'' ?>><summary><?= icon('image') ?><?= e(L('مخطط','Plan')) ?></summary></details>
+<details class="chat-attach" <?= $map?'open':'' ?>><summary><?= icon('image') ?><?= e(L('مخطط','Plan')) ?></summary></details>
 <button type="button" class="chat-mic" hidden><?= icon('mic') ?><span><?= e(L('تحدّث','Speak')) ?></span></button>
 <button type="submit" class="btn small"><?= icon('send') ?><?= e(L('أرسل','Send')) ?></button>
 </div>
@@ -111,7 +115,11 @@ endif; ?>
 <label class="check"><input type="checkbox" name="context" value="1"><span><?= e(L('استخدم بيانات حديقتي','Use my garden details')) ?>
 <small><?= e(L('المحاصيل ومواقعها والري والمهام. تشمل النصائح طبيعة المنطقة والارتفاع والطقس المتاح.',
     'Crops, map positions, watering checks and tasks. Advice also uses terrain, elevation and available weather.')) ?></small></span></label>
-<label class="check"><input type="checkbox" name="consent" value="1" required><span><?= e(L('أوافق على مشاركة رسالتي والمحادثة الأخيرة والبيانات والملفات والتسجيلات التي أختارها مع OpenAI.','Share my message, recent chat and selected garden data, files or recordings with OpenAI.')) ?></span></label>
+<?php if ($usage['remaining'] && (!empty($draftFresh) || ($rows && $rows[count($rows)-1]['tool']==='quick'))): ?>
+<label class="check"><input type="checkbox" name="fresh" value="1" <?= !empty($draftFresh)?'checked':'' ?>><span><?= e(L('اطلب رداً جديداً من الذكاء الاصطناعي بدلاً من الإجابة السريعة','Use a new AI reply instead of a quick answer')) ?>
+<small><?= e(L('يُحتسب الرد الجديد ضمن حصتك اليومية للذكاء الاصطناعي.','A new AI reply counts toward your daily allowance.')) ?></small></span></label>
+<?php endif; ?>
+<label class="check"><input type="checkbox" name="consent" value="1"><span><?= e(L('أوافق على مشاركة رسالتي والمحادثة الأخيرة والبيانات والملفات والتسجيلات التي أختارها مع OpenAI.','Share my message, recent chat and selected garden data, files or recordings with OpenAI.')) ?></span></label>
 <div class="chat-meter">
 <?php if (!$usage['privileged'] && $usage['remaining']): ?>
 <span><?= e(sprintf(L('الردود المتبقية اليوم %d من %d','%d of %d replies left today'),$usage['remaining'],$usage['limit'])) ?></span>
@@ -131,8 +139,6 @@ endif; ?>
 <input id="voice-file" class="sr" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a">
 </div>
 </form>
-<?php elseif ($draftMessage!==''): ?>
-<label><?= e(L('مسودة سؤالك','Your draft question')) ?><textarea dir="auto" rows="4" readonly><?= e($draftMessage) ?></textarea></label>
 <?php endif; ?>
 <?php if ($pending): ?><?= view('chat_map',compact('uid','pending','chatUrl')) ?><?php endif; ?>
 <p class="small muted"><?= e(L('راجع اقتراحات المساعد مع خبير قبل اتخاذ قرار علاجي.','Check suggestions with a qualified expert before starting any treatment.')) ?></p>

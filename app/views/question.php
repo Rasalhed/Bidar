@@ -6,9 +6,11 @@
 <div class="prose" dir="auto"><?= $published ? post_text('q.body',$id,$r['body'],true) : nl2p($r['body']) ?></div><?= gallery('q', $id) ?>
 <?php if (trim((string)($r['plant_note'] ?? '')) !== ''): ?><p class="muted small" dir="auto"><?= icon('leaf') ?> <?= $published ? post_text('q.plant_note',$id,$r['plant_note']) : e($r['plant_note']) ?></p><?php endif; ?>
 <form method="post" class="cta"><?= csrf_field() ?><?php if ($me): ?><button class="pillb" name="act" value="follow" aria-pressed="<?= $following ? 'true' : 'false' ?>"><?= icon('bell') ?><?= e($following ? L('تتابع هذا السؤال', 'Following') : L('نبّهني بالردود', 'Notify me of replies')) ?></button><?php endif; ?>
-<?php if ($me && ai_enabled() && $r['ai_status'] === ''): ?><button class="pillb" name="act" value="ai"><?= icon('spark') ?><?= e(L('اسأل المساعد الذكي', 'Ask the AI helper')) ?></button><?php endif; ?>
+<?php if ($me && ai_enabled() && $r['ai_status'] === ''): ?><?php if (!empty($quick)): ?><input type="hidden" name="fresh" value="1"><?php endif; ?>
+<button class="pillb" name="act" value="ai"><?= icon('spark') ?><?= e(!empty($quick) ? L('اطلب رداً جديداً من الذكاء الاصطناعي','Ask AI for a new reply') : L('اسأل المساعد الذكي', 'Ask the AI helper')) ?></button><?php endif; ?>
 <?= $asker ? forum_delete_link($r) : report_link('q', $id) ?></form>
 </article>
+<?php if (!empty($quick)) echo view('quick_answer',compact('quick')); ?>
 <section><h2><?= e(answers_text(count($ans))) ?></h2>
 <?php foreach ($ans as $i => $a): $best = (int)$r['best_answer'] === (int)$a['id']; $isx = is_expert($a); ?>
 <article class="ans<?= $i === 0 && ($best || $isx) ? ' lead' : '' ?>" id="a<?= (int)$a['id'] ?>">
@@ -25,6 +27,7 @@
 <?php if ($me): ?><form method="post" enctype="multipart/form-data" class="form" action="<?= e(url('/questions/' . $id)) ?>" data-send data-draft="answer-<?= $id ?>"><?= csrf_field() ?><input type="hidden" name="act" value="answer">
 <label><span class="sr"><?= e(t('your_answer')) ?></span><textarea name="body" rows="4" required minlength="2" maxlength="5000" placeholder="<?= e(L('ما الذي جرّبته ونجح معك؟', 'What have you tried that worked?')) ?>"><?= e($body) ?></textarea></label>
 <details class="more"<?= draft_photos('answer') ? ' open' : '' ?>><summary><?= e(L('أضف صورة', 'Add a photo')) ?></summary><?= photo_picker('answer', 2) ?></details>
+<p class="hint"><?= e(L('قد تظهر الردود العامة كإجابات سريعة مجانية لأسئلة مشابهة.','Public replies may be shown as free quick answers to similar questions.')) ?></p>
 <?= post_translation_notice() ?>
 <button class="btn" type="submit"><?= icon('send') ?><?= e(t('post_answer')) ?></button><p class="muted small"><?= e(t('no_doses_note')) ?></p></form>
 <?php else: ?><a class="btn block" href="<?= e(url('/login?next=' . rawurlencode('/questions/' . $id))) ?>"><?= e(t('login_to_answer')) ?></a><?php endif; ?></section>

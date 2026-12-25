@@ -91,7 +91,9 @@ function chat_context(int $uid): array
 // budget. The last two exchanges retain the full question and reply.
 function chat_inputs(int $uid,array $rows,string $question,bool $map,bool $includeGarden): array
 {
-    $recent=array_slice($rows,-12);
+    // A quoted reply is untrusted third-party text. It must never become
+    // an assistant message or a prompt on a subsequent provider request.
+    $recent=array_slice(array_values(array_filter($rows,static fn($r)=>($r['tool']??'')!=='quick')),-12);
     $conversation=[];
     foreach ($recent as $i=>$row) {
         $short=$i<count($recent)-2;
@@ -135,6 +137,14 @@ function chat_inputs(int $uid,array $rows,string $question,bool $map,bool $inclu
     return $inputs;
 }
 
+// A chat stores a reference, not another copy of someone's public answer.
+// If the source is edited, hidden or withdrawn, stop displaying it everywhere.
+function chat_quick_reference(array $source): string
+{
+    return garden_json(['kind'=>$source['kind'],'id'=>$source['id'],
+        'version'=>hash('sha256',garden_json([$source['question'],$source['answer'],$source['crop']]))]);
+}
+
 function chat_history(int $uid,string $thread): array
 {
     if ($thread==='') return [];
@@ -142,8 +152,19 @@ function chat_history(int $uid,string $thread): array
     $rows=all('SELECT * FROM garden_chat_turns WHERE user_id=? AND thread=? ORDER BY seq',[$uid,$thread]);
     garden_require((bool)$rows,L('المحادثة غير متاحة.','Conversation unavailable.'));
     // Earlier turns are plain text. New cited answers keep only their text and source fingerprints.
+    $sources=[];
     foreach ($rows as &$row) {
         $answer = json_decode($row['answer'],true);
+        if ($row['tool']==='quick') {
+            $key=$row['answer'];
+            if (!array_key_exists($key,$sources)) {
+                $source=quick_answer_source((string)($answer['kind']??''),(int)($answer['id']??0));
+                $sources[$key]=$source && chat_quick_reference($source)===$key ? $source : null;
+            }
+            $row['quick']=$sources[$key];
+            $row['answer']=$row['quick']['answer']??L('لم تعد هذه الإجابة متاحة.','This answer is no longer available.');
+            continue;
+        }
         if (!is_string($answer['bidar_text']??null) || !is_array($answer['sources']??null)) continue;
         $row['answer'] = $answer['bidar_text'];
         $row['sources'] = array_filter($answer['sources'],'is_string');
@@ -241,9 +262,27 @@ function chat_protocol(bool $map,bool $revise=false,array $references=[]): array
 
 const CHAT_MAX_TURNS=100;
 
-function chat_send(int $uid,string $thread,array $rows): string
+function chat_generate(int $uid,array $rows,string $question,bool $file,bool $revise,?array $pending): array
 {
     garden_require(post('consent')==='1',L('وافق على مشاركة الرسالة أولاً.','Confirm sharing your message first.'));
+    $map=$file||$revise;
+    $inputs=chat_inputs($uid,$rows,$question,$map,post('context')==='1');
+    if ($pending && !$file) $inputs['latest_proposed_map']=json_decode($pending['draft'],true);
+    $references = $map ? [] : knowledge_select(knowledge_records(),$question,
+        array_column($inputs['garden']['crops']??[],'crop'),'chat',array_column($inputs['conversation'],'user'));
+    if ($references) $inputs['references'] = knowledge_facts($references);
+    [$instructions,$format]=chat_protocol($map,$revise,$references);
+    $part=$file?chat_attachment():null;
+    return ask($map?'farm_map':'garden_chat',$instructions,$format,$inputs,
+        fn($data)=>chat_reply($data,$map,$references),
+        fn()=>['answer'=>L('رد تجريبي لفحص الواجهة.','Demo response for interface testing.'),'tool'=>$map?'map':'tasks',
+            'sources'=>$references?[1]:[],
+            'items'=>[['kind'=>'plant','label'=>'Palms','crop'=>'date','qty'=>4,'x'=>3,'y'=>2,'uncertain'=>false],
+                ['kind'=>'water','label'=>'Well','crop'=>'','qty'=>0,'x'=>7,'y'=>5,'uncertain'=>true]]],$part);
+}
+
+function chat_send(int $uid,string $thread,array $rows): string
+{
     garden_require(count($rows)<CHAT_MAX_TURNS,L('ابدأ محادثة جديدة للمتابعة.','Start a new chat to continue.'));
     garden_require(post('seq')===(string)count($rows),L('حدّث المحادثة قبل الإرسال.','Refresh the conversation before sending.'));
     $question=post('message');
@@ -255,19 +294,22 @@ function chat_send(int $uid,string $thread,array $rows): string
     garden_require(!$revise || $pending!==null);
     $map=$file||$revise;
     if ($question==='') $question=L('حوّل هذا المخطط إلى خريطة لحديقتي.','Turn this plan into a map of my garden.');
-    $inputs=chat_inputs($uid,$rows,$question,$map,post('context')==='1');
-    if ($pending && !$file) $inputs['latest_proposed_map']=json_decode($pending['draft'],true);
-    $references = $map ? [] : knowledge_select(knowledge_records(),$question,
-        array_column($inputs['garden']['crops']??[],'crop'),'chat',array_column($inputs['conversation'],'user'));
-    if ($references) $inputs['references'] = knowledge_facts($references);
-    [$instructions,$format]=chat_protocol($map,$revise,$references);
-    $part=$file?chat_attachment():null;
-    $result=ask($map?'farm_map':'garden_chat',$instructions,$format,$inputs,
-        fn($data)=>chat_reply($data,$map,$references),
-        fn()=>['answer'=>L('رد تجريبي لفحص الواجهة.','Demo response for interface testing.'),'tool'=>$map?'map':'tasks',
-            'sources'=>$references?[1]:[],
-            'items'=>[['kind'=>'plant','label'=>'Palms','crop'=>'date','qty'=>4,'x'=>3,'y'=>2,'uncertain'=>false],
-                ['kind'=>'water','label'=>'Well','crop'=>'','qty'=>0,'x'=>7,'y'=>5,'uncertain'=>true]]],$part);
+    // Personalised advice and map operations always use their original paths.
+    // Check local answers before consent, weather, provider or usage accounting.
+    $lookup=!$map && post('context')!=='1' && post('fresh')!=='1';
+    $quick=$lookup ? quick_answer_find($question) : null;
+    if ($quick) {
+        $result=['answer'=>chat_quick_reference($quick),'tool'=>'quick','draft'=>''];
+    } else {
+        if ($lookup && post('consent')!=='1') {
+            $status=ai_chat_status(require_login());
+            throw new DomainException($status['remaining']
+                ? L('لم نجد إجابة مطابقة. للحصول على رد جديد، وافق على مشاركة سؤالك مع OpenAI.',
+                    'No close match. Allow sharing with OpenAI to request a new reply.')
+                : L('لم نجد إجابة مطابقة.','No close match found.').' '.$status['message']);
+        }
+        $result=chat_generate($uid,$rows,$question,$file,$revise,$pending);
+    }
     if (!$thread) $thread=bin2hex(random_bytes(12));
     // The response may arrive after another session deletes the garden. Hold
     // the lock only during the final write, never while waiting for the AI.
@@ -278,7 +320,8 @@ function chat_send(int $uid,string $thread,array $rows): string
             L('المحادثة غير متاحة.','Conversation unavailable.'));
         q('INSERT INTO garden_chat_turns (user_id,thread,seq,question,answer,tool,draft,created_at) VALUES (?,?,?,?,?,?,?,?)',
             [$uid,$thread,count($rows)+1,$question,$result['answer'],$result['tool'],$result['draft'],now()]);
-        ai_chat_record($account,$map?'farm_map':'garden_chat');
+        if ($result['tool']==='quick') garden_require((bool)ai_lock_owner($account),t('err_403'));
+        else ai_chat_record($account,$map?'farm_map':'garden_chat');
     });
     return $thread;
 }
@@ -296,8 +339,17 @@ function h_garden_chat(): void
             flash('err',L('اكتب سؤالاً لا يتجاوز 1800 حرف.','Keep your question under 1,800 characters.'));
             redirect('/expert-advice#ai-advice');
         }
+        $fresh=post('fresh')==='1';
+        if (!$fresh && ($quick=quick_answer_find($question))) {
+            // The public advice page can answer a visitor without requiring
+            // login or writing a private draft to the database or the URL.
+            page(L('إجابة سريعة مجانية','Free quick answer'),view('quick_result',compact('quick','question')),
+                ['back'=>'/expert-advice#ai-advice','noindex'=>true]);
+            return;
+        }
+        if (!$fresh && $question!=='') flash('info',L('لم نجد إجابة مطابقة.','No close match found.'));
         $user=current_user();
-        $_SESSION['advice_start']=['text'=>$question,'until'=>now()+1200,'owner'=>(int)($user['id']??0)];
+        $_SESSION['advice_start']=['text'=>$question,'fresh'=>$fresh,'until'=>now()+1200,'owner'=>(int)($user['id']??0)];
         $next='/garden/chat?start=1';
         if (!$user) {
             $_SESSION['next']=$next;
@@ -317,11 +369,13 @@ function h_garden_chat(): void
     $rows=[];
     $inline=false;
     $draftMessage='';
+    $draftFresh=is_post() && post('fresh')==='1';
     if (!is_post() && $thread==='' && qs('start')==='1') {
         $start=$_SESSION['advice_start']??[];
         unset($_SESSION['advice_start']);
         if (($start['until']??0)>=now() && (!$start['owner'] || $start['owner']===(int)$user['id'])) {
             $draftMessage=$start['text'];
+            $draftFresh=!empty($start['fresh']);
         }
     }
     try {
@@ -345,6 +399,7 @@ function h_garden_chat(): void
                         if ($records) farm_preview($uid, $records,$missingParts,$physicalPdf);
                     }
                     $thread=chat_send($uid,$thread,$rows);
+                    $draftFresh=false;
                     $location='/garden/chat?thread='.$thread.'#reply';
                     $inline=($_SERVER['HTTP_X_BIDAR']??'')==='form' && post('inline')==='1';
                     if (!$inline) redirect($location);
@@ -372,7 +427,7 @@ function h_garden_chat(): void
         WHERE first_turn.user_id=? AND first_turn.seq=1 ORDER BY recent.last_id DESC',[$uid,$uid]);
     $pending=chat_pending($rows);
     $usage=ai_chat_status($user);
-    $html=view('garden_chat',compact('uid','thread','threads','rows','pending','error','usage','draftMessage'));
+    $html=view('garden_chat',compact('uid','thread','threads','rows','pending','error','usage','draftMessage','draftFresh'));
     if ($inline) {
         header('Content-Type: application/json');
         echo garden_json(['location'=>url($location),'chat'=>$html]);

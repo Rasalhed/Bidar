@@ -2,6 +2,14 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/forum_delete.php';
+require_once __DIR__.'/expert_lessons.php';
+require_once __DIR__.'/quick_answers.php';
+
+function quick_answer_hint(): string
+{
+    return L('يبحث بيدار أولاً عن إجابة مجانية من المزارعين والخبراء المعتمدين. لا تُخصم الإجابات المطابقة من حصتك اليومية للذكاء الاصطناعي.',
+        'Bidar checks for a free answer from growers and certified experts first. A match uses none of your daily AI replies.');
+}
 
 function q_tags(): array
 {
@@ -40,7 +48,18 @@ function h_questions(): void
 function h_ask_similar(): void
 {
     header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex');
-    $rows = similar_questions(qs('s'));
+    header('Cache-Control: private, no-store');
+    if (is_post()) csrf_check();
+    $title=mb_substr(is_post()?post('s'):qs('s'),0,160);
+    $crop=is_post()?post('crop'):qs('crop');
+    if (!isset(crops()[$crop])) $crop='';
+    if (!mb_check_encoding($title,'UTF-8') || mb_strlen($title)<5) return;
+    $quick=quick_answer_find($title,$crop);
+    if ($quick) {
+        echo view('quick_answer',compact('quick'));
+        return;
+    }
+    $rows = similar_questions($title);
     if (!$rows) return;
     echo '<strong>' . e(L('ربما أُجيب عن سؤالك:', 'This may already be answered:')) . '</strong>';
     foreach ($rows as $r) echo '<a href="' . e(url('/questions/' . $r['id'])) . '" target="_blank" rel="noopener" dir="auto">' . post_text('q.title',(int)$r['id'],$r['title']) . '</a>';
@@ -53,7 +72,10 @@ function similar_questions(string $s, int $not = 0, int $limit = 3): array
     $words = array_slice($words, 0, 6); $args = [];
     $like = like_any(['title', 'body'], $words, $args);
     $score = [];
-    $rows = all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 AND answers_count > 0 AND id <> ? AND $like ORDER BY last_activity DESC LIMIT 60", array_merge([$not], $args));
+    $rows = all("SELECT * FROM questions WHERE status='visible' AND group_id=0 AND answers_count>0 AND id<>?
+        AND EXISTS (SELECT 1 FROM users u WHERE u.id=questions.user_id AND u.banned=0)
+        AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type='q' AND r.target_id=questions.id AND r.resolved=0)
+        AND $like ORDER BY last_activity DESC LIMIT 60", array_merge([$not], $args));
     foreach ($rows as $k => $r) { $score[$k] = 0; foreach ($words as $w) $score[$k] += has_word($r['title'], [$w]) ? 2 : (has_word($r['body'], [$w]) ? 1 : 0); }
     arsort($score);
     return array_map(fn($k) => $rows[$k], array_slice(array_keys(array_filter($score, fn($n) => $n >= min(2, count($words)))), 0, $limit));
@@ -108,6 +130,11 @@ function h_question(int $id): void
     $me = current_user();
     if (!$r || ($r['status'] !== 'visible' && !($me && $me['is_admin']))) { not_found(); return; }
     $err = [];
+    // Never suggest an answer from the very thread the reader is looking at.
+    $quick = $r['status']==='visible' && $r['ai_status']==='' && !(int)$r['answers_count']
+        && (!is_post() || post('act')==='ai')
+        ? quick_answer_find($r['title'],$r['crop'],$id,$r['body']) : null;
+    if ($quick) header('Cache-Control: private, no-store');
     if (is_post()) {
         $me = require_login(); csrf_check();
         $act = post('act');
@@ -129,6 +156,7 @@ function h_question(int $id): void
             redirect('/questions/' . $id . '#a' . $aid);
         }
         if ($act === 'ai' && $r['ai_status'] === '') {
+            if ($quick && post('fresh')!=='1') redirect('/questions/'.$id.'#quick-answer');
             $res = ai_run($me, 'qa', 'Crop: ' . crop_name((string)$r['crop']) . '. Question: ' . $r['title'] . '. ' . $r['body']);
             if ($res['ok']) q("UPDATE questions SET ai_text = ?, ai_status = 'ai' WHERE id = ?", [$res['text'], $id]);
             else flash('info', ai_error_text($res['error']));
@@ -167,7 +195,7 @@ function h_question(int $id): void
         FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' ORDER BY (a.id = ?) DESC, expert_level DESC, a.id", [$id, (int)$r['best_answer']]);
     $growers = grower_directory(array_merge([(int)$r['user_id']],array_column($ans,'uid')));
     $following = $me && val('SELECT COUNT(*) FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id]);
-    page($r['title'], view('question', ['growers'=>$growers, 'r' => $r, 'me' => $me, 'ans' => $ans, 'err' => $err, 'body' => $err ? post('body') : '', 'following' => $following, 'more' => similar_questions($r['title'], $id)]), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150), 'back' => (int)$r['group_id'] ? '/groups' : '/questions']);
+    page($r['title'], view('question', ['quick'=>$quick,'growers'=>$growers, 'r' => $r, 'me' => $me, 'ans' => $ans, 'err' => $err, 'body' => $err ? post('body') : '', 'following' => $following, 'more' => similar_questions($r['title'], $id)]), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150), 'back' => (int)$r['group_id'] ? '/groups' : '/questions']);
 }
 
 function report_link(string $type, int $id): string

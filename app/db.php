@@ -155,6 +155,10 @@ function schema_sql2(): array
       id $pk, expert_id INT NOT NULL, user_id INT NOT NULL, job TEXT NOT NULL, wilayat VARCHAR(30) NOT NULL DEFAULT '', status VARCHAR(10) NOT NULL DEFAULT 'open',
       price_text VARCHAR(80) NOT NULL DEFAULT '', date_text VARCHAR(80) NOT NULL DEFAULT '', expert_done INT NOT NULL DEFAULT 0, client_done INT NOT NULL DEFAULT 0, created_at INT NOT NULL
     )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS expert_lessons (
+      id $pk, quote_id INT NOT NULL UNIQUE, revision VARCHAR(32) NOT NULL, crop VARCHAR(30) NOT NULL,
+      question VARCHAR(200) NOT NULL, answer TEXT NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'pending', updated_at INT NOT NULL
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS reviews ( id $pk, quote_id INT NOT NULL UNIQUE, user_id INT NOT NULL, expert_id INT NOT NULL, rating INT NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', created_at INT NOT NULL )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS verif_requests (
       id $pk, user_id INT NOT NULL, kind VARCHAR(10) NOT NULL, level VARCHAR(10) NOT NULL DEFAULT '', note TEXT, doc_path VARCHAR(190) NOT NULL DEFAULT '',
@@ -259,6 +263,8 @@ function schema_sql2(): array
         'CREATE INDEX idx_lib_crop ON library (crop)',
         'CREATE INDEX idx_ord_l ON orders (listing_id)',
         'CREATE INDEX idx_ailog ON ai_log (user_id, kind, ts)',
+        'CREATE INDEX idx_report_target ON reports (target_type,target_id,resolved)',
+        'CREATE INDEX idx_lessons_shared ON expert_lessons (status,updated_at,id)',
         'CREATE INDEX idx_alert_w ON alerts (wilayat, ends_at)',
     ];
     return ['tables' => $t, 'indexes' => $idx];
@@ -357,6 +363,7 @@ function schema_current(): bool
         db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
         db()->query('SELECT digest,kind,record_id,translated,lease,lease_until,updated_at FROM post_translations WHERE 1=0');
         db()->query('SELECT listing_id,wilayat FROM listing_wilayats WHERE 1=0');
+        db()->query('SELECT id,quote_id,revision,crop,question,answer,status,updated_at FROM expert_lessons WHERE 1=0');
         db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');
         return true;
     } catch (PDOException $e) {

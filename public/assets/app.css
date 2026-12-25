@@ -672,3 +672,18 @@ a.application-card strong{text-decoration:underline;text-underline-offset:4px}
 .wilayat-results button:is(:hover,:focus-visible,[aria-current]){background:var(--action-soft);color:var(--action-deep)}
 .wilayat-results button:focus-visible{outline-offset:-2px}
 .wilayat-results button[aria-current]::after{content:"✓";font-weight:800}
+
+/* Reusable public answers in chat, Ask and Expert Advice. */
+.quick-result{overflow-wrap:anywhere}
+.quick-answer{display:grid;gap:var(--s3);min-width:0;padding:var(--s4);background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--action);border-radius:var(--r-m);overflow-wrap:anywhere;scroll-margin-top:7rem}
+.quick-heading,.quick-actions,.quick-topic,.quick-heading strong,.quick-actions .link{display:flex;align-items:center;gap:var(--s2)}
+.quick-heading,.quick-actions,.quick-topic{flex-wrap:wrap;column-gap:var(--s4)}
+.quick-heading{justify-content:space-between;color:var(--action)}
+.quick-heading strong{font-size:1.05em}
+.quick-heading span{background:var(--action-soft);padding:2px var(--s2);border-radius:var(--r-s)}
+.quick-topic{font-weight:600;column-gap:var(--s2)}
+.quick-answer [data-answer]{white-space:pre-line;line-height:1.65}
+.quick-actions .link{min-height:40px}
+.quick-actions:not(:has(>*)){display:none}
+.similar:has(.quick-answer){background:transparent;padding:0}
+.chat-pair .quick-answer{max-width:95%}

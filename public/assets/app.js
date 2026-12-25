@@ -283,20 +283,30 @@
   const title = $('[data-similar]');
   if (title) {
     const box = $('#similar');
-    let timer;
-    title.addEventListener('input', () => {
+    let timer, pending;
+    const update = () => {
       clearTimeout(timer);
+      pending?.abort();
+      box.hidden = true;
+      const s = title.value.trim();
+      if (s.length < 5) return;
       timer = setTimeout(async () => {
-        const s = title.value.trim();
-        if (s.length < 6) { box.hidden = true; return; }
+        const request = pending = new AbortController();
+        // A draft never belongs in a URL. Send only the title and selected crop.
+        const body = new URLSearchParams({s, crop:title.form.elements.crop?.value || '', csrf:title.form.elements.csrf.value});
         try {
-          const r = await fetch(title.dataset.similar + '?s=' + encodeURIComponent(s.slice(0, 80)));
-          const h = r.ok ? (await r.text()).trim() : '';
-          box.innerHTML = h;
-          box.hidden = !h;
-        } catch { box.hidden = true; }
+          const response = await fetch(title.dataset.similar, {method:'POST', body, signal:request.signal});
+          const html = response.ok ? (await response.text()).trim() : '';
+          if (request.signal.aborted) return;
+          box.innerHTML = html;
+          box.hidden = !html;
+        } catch { /* Suggestions are optional. Keep the form usable offline. */ }
       }, 450);
-    });
+    };
+    title.addEventListener('input', update);
+    title.form.addEventListener('change', e => { if (e.target.name === 'crop') update(); });
+    title.form.addEventListener('reset', () => setTimeout(update, 0));
+    if (title.value) update();
   }
 
   /* ---------- saved pages, on this device ---------- */

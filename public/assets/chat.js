@@ -70,7 +70,8 @@
             return;
           }
           const mapOnly = !!file || form.elements.revise?.checked;
-          const block = mapOnly ? form.dataset.mapBlock : form.dataset.textBlock;
+          const block = mapOnly ? form.dataset.mapBlock
+            : (form.elements.fresh?.checked || form.elements.context.checked ? form.dataset.textBlock : '');
           if (block && !(file && /\.pdf$/i.test(file.name))) return status(form,block,true);
           body.set('inline','1');
           form.setAttribute('aria-busy','true');
@@ -91,7 +92,7 @@
             const fresh = new DOMParser().parseFromString(result.chat,'text/html').querySelector('[data-chat]');
             if (!fresh || !fresh.querySelector('#reply')) throw new Error();
             const next = fresh.querySelector('#chat-compose');
-            if (next) {
+            if (next && !next.dataset.textBlock) {
               for (const name of ['consent','context']) next.elements[name].checked = body.get(name) === '1';
             }
             cleanup();
@@ -185,6 +186,20 @@
       if (!busy) form.requestSubmit();
     });
     resize();
+    const retryQuick = root.querySelector('[data-use-ai]');
+    if (retryQuick && form.elements.fresh) {
+      const original = retryQuick.closest('.chat-pair').querySelector('.chat-question').textContent;
+      const toggle = () => { retryQuick.hidden = !!input.value.trim() && input.value !== original; };
+      toggle();
+      input.addEventListener('input',toggle);
+      retryQuick.onclick = () => {
+        if (busy || (input.value.trim() && input.value !== original)) return;
+        input.value = original;
+        form.elements.fresh.checked = true;
+        resize();
+        input.focus();
+      };
+    }
     const prompts = root.querySelector('.chat-prompts');
     if (prompts) {
       prompts.hidden = false;

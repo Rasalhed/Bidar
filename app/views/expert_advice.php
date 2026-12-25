@@ -18,7 +18,7 @@
 <h2 id="ea-ai-title"><?= icon('spark') ?> <?= e(L('نصائح الذكاء الاصطناعي','AI Advice')) ?></h2>
 <a class="link" href="<?= e(url('/garden/chat')) ?>"><?= e(L('افتح المحادثة','Open chat')) ?> <?= icon('forward') ?></a>
 </header>
-<p><?= e(L('اسأل بيدار عن نباتاتك وتابع أسئلتك في المحادثة نفسها.', 'Ask Bidar about your plants and follow up in the same chat.')) ?></p>
+<p><?= e(quick_answer_hint()) ?></p>
 <form method="post" action="<?= e(url('/garden/chat')) ?>">
 <?= csrf_field() ?><input type="hidden" name="act" value="prepare">
 <div class="ea-starters" role="group" aria-label="<?= e(L('أسئلة مقترحة','Suggested questions')) ?>" hidden>
@@ -33,8 +33,8 @@
 <div class="ea-compose">
 <label class="sr" for="ea-question"><?= e(L('سؤالك لمساعد بيدار','Your question for Bidar Assistant')) ?></label>
 <textarea id="ea-question" name="question" rows="2" maxlength="1800" required dir="auto" placeholder="<?= e(L('ما سؤالك عن حديقتك؟','What’s happening in your garden?')) ?>"></textarea>
-<div><small><?= e($member ? L('راجع سؤالك قبل الإرسال.','Review before sending.') : L('سجّل الدخول لمراجعة سؤالك.','Sign in to review your draft.')) ?></small>
-<button type="submit" class="btn small"><?= e(L('متابعة','Continue')) ?> <?= icon('forward') ?></button></div>
+<div><small><?= e(L('لا تُدرج أي تفاصيل شخصية.','Do not include personal details.')) ?></small>
+<button type="submit" class="btn small"><?= e(L('ابحث عن إجابة مجانية','Check for a free answer')) ?> <?= icon('forward') ?></button></div>
 </div>
 </form>
 </section>

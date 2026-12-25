@@ -76,6 +76,9 @@ from garden_checks import run_garden_checks
 run_garden_checks(u, v, db)
 from rebuild_checks import run_rebuild_checks
 run_rebuild_checks(db)
+# This member is deleted by run_advanced.
+from quick_answers_web import run_quick_answers
+run_quick_answers(u, v, db)
 from garden_advanced import run_advanced
 run_advanced(u, v, db)
 from chat_checks import run_chat_checks

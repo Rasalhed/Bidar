@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/expert_lessons.php';
 
 /* Groups, events, experienced growers, quotes and reviews, verification requests, Bidar Orders, shops. */
 
@@ -181,25 +182,35 @@ function quote_status_label(string $s): string
 function h_quotes(): void
 {
     $uid=(int)require_login()['id'];
-    $rows=all('SELECT q.*,e.name AS ename,c.name AS cname,r.rating FROM quotes q JOIN users e ON e.id=q.expert_id
-        JOIN users c ON c.id=q.user_id LEFT JOIN reviews r ON r.quote_id=q.id
-        WHERE q.expert_id=? OR q.user_id=? ORDER BY q.id DESC LIMIT 50',[$uid,$uid]);
+    header('Cache-Control: private, no-store');
+    $total=(int)val('SELECT COUNT(*) FROM quotes WHERE expert_id=? OR user_id=?',[$uid,$uid]);
+    $per=50;
+    $pg=min(page_no(),max(1,(int)ceil($total/$per)));
+    $offset=($pg-1)*$per;
+    $rows=all("SELECT q.*,e.name AS ename,c.name AS cname,r.rating,l.status AS lesson_status
+        FROM quotes q JOIN users e ON e.id=q.expert_id JOIN users c ON c.id=q.user_id
+        LEFT JOIN reviews r ON r.quote_id=q.id LEFT JOIN expert_lessons l ON l.quote_id=q.id
+        WHERE q.expert_id=? OR q.user_id=?
+        ORDER BY CASE WHEN q.user_id=? AND l.status='pending' THEN 0 ELSE 1 END,q.id DESC LIMIT $per OFFSET $offset",[$uid,$uid,$uid]);
     ob_start(); ?>
 <div class="stack solo">
 <div class="head"><h1><?= e(L('حجوزاتي','My bookings')) ?></h1><a class="btn small" href="<?= e(url('/experts')) ?>"><?= icon('calendar') ?><?= e(L('احجز مع خبير','Book an expert')) ?></a></div>
 <?php if (!$rows): ?><p class="card center"><?= e(L('لا توجد حجوزات بعد.','No bookings yet.')) ?></p><?php endif; ?>
 <div class="list">
 <?php foreach ($rows as $r): $isx=(int)$r['expert_id']===$uid; ?>
-<a class="qcard" href="<?= e(url('/quotes/'.$r['id'])) ?>"><div class="grow">
+<a class="qcard" href="<?= e(url('/quotes/'.$r['id'].($r['lesson_status']?'#lesson':''))) ?>"><div class="grow">
 <div class="head"><strong dir="auto"><?= e($isx?$r['cname']:$r['ename']) ?></strong>
 <span class="badge sand"><?= e(quote_status_label($r['status'])) ?></span></div>
 <div class="small" dir="auto"><?= e(clip(explode("\n",$r['job'])[0],100)) ?></div>
 <div class="xb-meta"><span><?= e($isx ? L('طلب عميل','Client request') : L('طلبك','Your request')) ?> · <?= e(ago((int)$r['created_at'])) ?></span>
 <?php if ($r['rating']): ?><bdi dir="ltr">★ <?= (int)$r['rating'] ?>/5</bdi>
 <?php elseif (!$isx && $r['status']==='done'): ?><strong><?= e(L('قيّم الخبير','Rate this expert')) ?></strong><?php endif; ?>
-</div></div><?= icon('chev') ?></a>
+</div>
+<?php if ($r['lesson_status']): ?><strong class="link"><?= e(expert_lesson_label($r['lesson_status'],$isx)) ?></strong><?php endif; ?>
+</div><?= icon('chev') ?></a>
 <?php endforeach; ?>
 </div>
+<?= pager($total,$pg,$per,url('/quotes')) ?>
 </div>
 <?php page(L('حجوزاتي','My bookings'),ob_get_clean(),['noindex'=>true,'back'=>'/experts']);
 }
@@ -207,7 +218,9 @@ function h_quotes(): void
 function h_quote(int $id): void
 {
     $uid=(int)require_login()['id'];
-    $r=one('SELECT q.*,e.name AS ename,c.name AS cname FROM quotes q JOIN users e ON e.id=q.expert_id
+    header('Cache-Control: private, no-store');
+    $r=one('SELECT q.*,e.name AS ename,c.name AS cname,CASE WHEN '.expert_lesson_eligible_sql().'
+        THEN 1 ELSE 0 END AS lesson_eligible FROM quotes q JOIN users e ON e.id=q.expert_id
         JOIN users c ON c.id=q.user_id WHERE q.id=? AND (q.expert_id=? OR q.user_id=?)',[$id,$uid,$uid]);
     if (!$r) { not_found(); return; }
     $isx=(int)$r['expert_id']===$uid;
@@ -217,6 +230,19 @@ function h_quote(int $id): void
     if (is_post()) {
         csrf_check();
         $act=post('act');
+        if (str_starts_with($act,'lesson_')) {
+            $ok=match ($act) {
+                'lesson_propose'=>post('lesson_consent')==='1' && expert_lesson_propose($id,$uid,post('crop'),post('lesson_question'),post('lesson_answer')),
+                'lesson_approve'=>expert_lesson_approve($id,$uid,post('revision')),
+                'lesson_remove'=>expert_lesson_remove($id,$uid,post('revision')),
+                default=>false,
+            };
+            if (!$ok) flash('err',$act==='lesson_propose'
+                ? L('تعذّر إرسال الإجابة. اكتب نصاً جديداً وآمناً دون تفاصيل خاصة.','Could not submit the answer. Write a new, safe answer without private details.')
+                : L('تغيّرت الإجابة أو صلاحية المشاركة. راجع الحجز مجدداً.','The answer or sharing permissions changed. Review the booking again.'));
+            elseif ($act==='lesson_remove') flash('ok',L('أُزيلت الإجابة من المشاركة.','The answer has been removed from sharing.'));
+            redirect('/quotes/'.$id.($ok && $act!=='lesson_remove'?'#lesson':''));
+        }
         if ($act==='review') {
             if (expert_booking_review($id,$uid,post('rating'),post('body')))
                 flash('ok',L('شكراً لتقييمك.','Thanks for your rating.'));
@@ -232,6 +258,8 @@ function h_quote(int $id): void
         } else flash('err',L('تحقق من البيانات وحالة الحجز وحاول مجدداً.', 'Check the details and current booking status, then try again.'));
         redirect('/quotes/'.$id);
     }
+    $lesson=one('SELECT revision,crop,question,answer,status FROM expert_lessons WHERE quote_id=?',[$id]);
+    $eligible=(bool)$r['lesson_eligible'];
     ob_start(); ?>
 <div class="stack solo">
 <a class="xb-parent" href="<?= e(url('/quotes')) ?>"><?= e(L('حجوزاتي','My bookings')) ?></a>
@@ -275,7 +303,9 @@ function h_quote(int $id): void
 <button class="btn"><?= e(L('أرسل التقييم','Submit rating')) ?></button></form>
 <?php endif; ?>
 <p class="muted small"><?= e(L('يتفق الطرفان مباشرةً على الدفع. التقييم متاح بعد تأكيد الطرفين إتمام الاستشارة.', 'You arrange payment directly. Ratings open once both parties confirm completion.')) ?></p>
-</article></div>
+</article>
+<?php if ($lesson || ($eligible && $isx)) echo view('expert_lesson',compact('isx','eligible','lesson')); ?>
+</div>
 <?php page(L('تفاصيل الحجز','Booking details'),ob_get_clean(),['noindex'=>true,'back'=>'/quotes']);
 }
 

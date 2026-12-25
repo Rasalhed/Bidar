@@ -161,7 +161,12 @@ function h_static(string $which): void
 <article class="stack solo"><h1><?= e(t($key)) ?></h1>
 <p class="notice"><?= e(t('legal_draft')) ?></p>
 <div class="prose"><?= nl2p(t($key . '_body')) ?></div>
-<?php if ($which==='privacy') echo post_translation_notice(); ?>
+<?php if ($which==='privacy'): ?>
+<section><h2><?= e(L('إجابات سريعة','Quick answers')) ?></h2>
+<p><?= e(L('قد تظهر الردود العامة ضمن الإجابات السريعة. تبقى الاستشارات خاصة، ولا يُشارك سوى سؤال وجواب عامّين منفصلين بعد موافقة الخبير والعميل معاً.',
+    'Quick answers can reuse public replies. A private consultation stays private unless the expert and client both agree to share a separate, general question and answer.')) ?></p></section>
+<?= post_translation_notice() ?>
+<?php endif; ?>
 <?php if (cfg('contact_email')): ?><p class="small"><?= e(t('contact')) ?>: <span dir="ltr"><?= e(cfg('contact_email')) ?></span></p><?php endif; ?></article>
 <?php page(t($key), ob_get_clean());
 }

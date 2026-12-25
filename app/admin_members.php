@@ -34,6 +34,7 @@ function erase_member_account(int $id): void
         q('DELETE FROM messages WHERE from_id=? OR to_id=?',[$id,$id]);
         q('DELETE FROM orders WHERE buyer_id=? OR seller_id=?',[$id,$id]);
         q('DELETE FROM reviews WHERE expert_id=? OR user_id=?',[$id,$id]);
+        q('DELETE FROM expert_lessons WHERE quote_id IN (SELECT id FROM quotes WHERE expert_id=? OR user_id=?)',[$id,$id]);
         q('DELETE FROM quotes WHERE expert_id=? OR user_id=?',[$id,$id]);
         // Shared publications and groups stay available without attributing them to the removed member.
         foreach (['guides'=>'author_id','alerts'=>'author_id','groups_'=>'admin_id','library'=>'reviewed_by',
