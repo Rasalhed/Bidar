@@ -149,7 +149,9 @@ function garden_profile_save(int $key,bool $basic=false,bool $create=false): int
     // The old profile form used one free-text location field.
     garden_require($choice!==null || $notes!=='' || garden_place($key)['saved'],
         L('حدّد موقع الحديقة.','Choose a garden location.'));
-    $elevation=garden_value('elevation',40);
+    // The directory is authoritative for automatic heights. Persist only
+    // explicit values so a future location change cannot leave a stale height.
+    $elevation=$choice && post('elevation_auto')==='1' ? '' : garden_value('elevation',40);
     $owner=garden_owner_id($key);
     garden_require($owner>0);
     scene_storage();
@@ -201,7 +203,7 @@ function h_garden_new(): void
     $place=$first ? garden_place($owner) : ['mode'=>'town','wilayat'=>'','town'=>'','setting'=>'','saved'=>false,'connected'=>false];
     $profile=[];
     if ($error) {
-        $profile=['name'=>post('name'),'elevation'=>post('elevation')];
+        $profile=['name'=>post('name'),'elevation'=>post('elevation_auto')==='1'?'':post('elevation')];
         if (post('place_mode')==='manual') {
             $place=['mode'=>'manual','grid'=>garden_value('lat',25).','.garden_value('lon',25),
                 'custom'=>garden_value('custom',80),'town'=>'','wilayat'=>''];

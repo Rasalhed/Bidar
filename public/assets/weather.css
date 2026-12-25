@@ -42,3 +42,12 @@
 .wx-compact{padding:14px;gap:9px}
 .wx-compact .wx-temp strong{font-size:23px}
 @media(max-width:550px){.wx-card{padding:15px;gap:12px}.wx-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-head small{padding-inline-start:0}.wx-stats dd{font-size:14px}.wx-foot{align-items:start}.wx-head{align-items:start}.wx-kicker{align-items:start}}
+
+/* Elevation follows the selected town unless the grower provides a measurement. */
+.place-height{display:grid;gap:5px;min-width:0}
+.place-height-note{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.place-height-note .hint{flex:1 1 180px}
+.place-height-note button{min-height:36px;text-underline-offset:3px}
+.place-height[data-auto] input[name=elevation]{border-color:var(--action);background:var(--action-soft);color:var(--action-deep)}
+.place-height:not(:has(input)){padding:9px 12px;background:var(--action-soft);border-radius:var(--r-s)}
+.place-height:not(:has(input)) .hint{font-weight:700;color:var(--action-deep)}

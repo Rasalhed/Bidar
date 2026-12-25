@@ -8,8 +8,7 @@
 <form class="card form" method="post" action="<?= e(url('/garden/new')) ?>">
 <?= csrf_field() ?>
 <?php garden_input(L('اسم الحديقة','Garden name'),'name',$profile,120,'text',true); ?>
-<?= view('location_picker',['place'=>$place,'garden'=>true,'mustLocate'=>true]) ?>
-<?php garden_input(L('الارتفاع إن عُرف (م)','Elevation, if known (m)'),'elevation',$profile,40); ?>
+<?= view('location_picker',['place'=>$place,'garden'=>true,'mustLocate'=>true,'editProfile'=>$profile]) ?>
 <div class="cta"><button class="btn"><?= icon('check').e($first?L('حفظ الحديقة','Save garden'):L('إنشاء الحديقة','Create garden')) ?></button>
 <a class="link" href="<?= e(url('/garden')) ?>"><?= e(t('cancel')) ?></a></div>
 </form>

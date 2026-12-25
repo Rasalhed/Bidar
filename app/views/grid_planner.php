@@ -45,8 +45,7 @@ $path = e(url('/garden/layout'));
 <form id="gp-profile" class="form" method="post" action="<?= $path ?>">
 <?php garden_hidden('profile');
 garden_input(L('اسم الحديقة','Garden name'),'name',$profile,120,'text',true);
-echo garden_location_fields($uid,false,true);
-garden_input(L('الارتفاع إن عُرف (م)','Elevation, if known (m)'),'elevation',$profile,40);
+echo garden_location_fields($uid,false,true,$profile);
 garden_button('Save garden details','حفظ بيانات الحديقة'); ?>
 </form>
 </details>

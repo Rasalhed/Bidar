@@ -7,6 +7,7 @@ function garden_plan_inputs(int $uid,array $plant,string $start,int $months): ar
 {
     $p=one('SELECT location,elevation FROM garden_profiles WHERE user_id=?',[$uid]);
     $place=garden_place($uid);
+    $elevation=garden_elevation($place,$p['elevation']??null);
     $town=$place['saved'] && $place['mode']==='town' ? $place['wilayat'].' '.$place['town'] : ($p['location']??null);
     $obs=one('SELECT observed_date,rain,moisture FROM garden_observations WHERE user_id=? ORDER BY observed_date DESC,id DESC LIMIT 1',[$uid]);
     $lab=one('SELECT measured,readings FROM garden_lab WHERE user_id=? ORDER BY measured DESC,id DESC LIMIT 1',[$uid]);
@@ -23,7 +24,7 @@ function garden_plan_inputs(int $uid,array $plant,string $start,int $months): ar
     }
     return [
         'species'=>$plant['crop'] ?: garden_label($plant,'name'), 'age'=>$plant['age'] ?: (['young'=>'under 3 years','mid'=>'3-7 years','old'=>'over 7 years'][$plant['age_band']??'']??null),
-        'quantity'=>(int)$plant['qty'],'town'=>$town,'elevation_m'=>$p['elevation']??null,
+        'quantity'=>(int)$plant['qty'],'town'=>$town,'elevation_m'=>$elevation,'elevation_estimated'=>is_int($elevation),
         'latest_observation'=>$obs,'latest_lab'=>$lab ? ['date'=>$lab['measured'],'values'=>json_decode($lab['readings'],true)] : null,
         'start'=>$start,'months'=>$monthsData,
     ];

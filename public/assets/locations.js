@@ -13,7 +13,63 @@
     const labels = Object.fromEntries([...wilayat.options].map(o=>[o.value,o.textContent]));
     const error = tr('Choose a town from the matches, or clear the search to use the wilayat centre.',
       'اختر بلدة من النتائج أو امسح البحث لاستخدام مركز الولاية.');
-    let rows=[], results=[], active=-1;
+    let rows=[], results=[], active=-1, blurTimer;
+    const panel=get('[data-height]'), field=get('[name=elevation]'), auto=get('[name=elevation_auto]');
+    const note=get('#elevation-hint'), useEstimate=get('[data-estimate]');
+    const initialTown=town.value, initialStatus=status.textContent;
+    const heights=new Map();
+    const selectedKey=()=>town.value || 'w_'+wilayat.value;
+    if (panel.dataset.height!=='') heights.set(selectedKey(),Number(panel.dataset.height));
+    // A measured or imported height follows the garden until explicitly reset.
+    // The automatic value is just a preview. The server resolves the place ID.
+    let manualHeight=!!field?.value.trim();
+    const metres=n=>n+tr(' m',' م');
+    function showHeight(typing=false) {
+      const custom=mode?.value==='manual';
+      const pending=!town.value && !!search.value.trim();
+      const h=custom || pending ? null : heights.get(selectedKey());
+      const known=Number.isInteger(h);
+      if (!field) {
+        panel.hidden=!known;
+        note.textContent=known ? tr('Estimated elevation above sea level','الارتفاع التقديري عن سطح البحر')+' · '+metres(h) : '';
+        return;
+      }
+      auto.disabled=manualHeight;
+      panel.toggleAttribute('data-auto',!manualHeight && known);
+      field.placeholder=known ? String(h) : '';
+      if (!manualHeight && !typing) field.value=field.placeholder;
+      useEstimate.hidden=!manualHeight || !known;
+      if (known) {
+        const source=town.value ? search.value : tr('Wilayat centre','مركز الولاية');
+        note.textContent=manualHeight
+          ? tr('Using your value. Estimate for ','نستخدم القيمة التي أدخلتها. تقدير ')+source+' ≈ '+metres(h)
+          : tr('Estimated for ','تقدير ')+source+' · '+tr('Enter a measurement to override.','يمكنك إدخال قياس أدق.');
+      } else {
+        note.textContent=custom ? tr('Enter a measured elevation if known.','أدخل الارتفاع المقاس إن عُرف.')
+          : tr('Select a location for an estimate.','اختر موقعاً لتقدير الارتفاع.');
+      }
+    }
+    if (field) {
+      field.addEventListener('input',()=>{
+        manualHeight=field.value.trim()!=='';
+        showHeight(true);
+      });
+      field.addEventListener('blur',()=>showHeight());
+      useEstimate.onclick=()=>{
+        manualHeight=false;
+        showHeight();
+        field.dispatchEvent(new Event('change',{bubbles:true}));
+        field.focus();
+      };
+    }
+    root.closest('form').addEventListener('reset',()=>{
+      clearTimeout(blurTimer);
+      // Hidden inputs retain their last assigned value through form.reset().
+      town.value=initialTown;
+      manualHeight=!!field?.defaultValue.trim();
+      status.textContent=initialStatus;
+      queueMicrotask(update);
+    });
     function close() {
       active=-1;
       matches.hidden=true;
@@ -34,13 +90,15 @@
       wilayat.disabled=manual;
       search.disabled=manual || !rows.length;
       town.disabled=manual;
+      showHeight();
       search.setCustomValidity(!manual && search.value.trim() && !town.value ? error : '');
     }
     function choose(row) {
       wilayat.value=row.w;
       town.value=row.center?'':row.id;
-      town.dispatchEvent(new Event('change',{bubbles:true}));
       search.value=row.center?'':row.label;
+      showHeight();
+      town.dispatchEvent(new Event('change',{bubbles:true}));
       search.setCustomValidity('');
       status.textContent=row.center?hint:row.label+' · '+labels[row.w]+' · '+row.grid;
       close();
@@ -80,6 +138,7 @@
         name.textContent=row.label;
         const meta=document.createElement('small');
         meta.textContent=(row.center?tr('Wilayat centre','مركز الولاية'):labels[row.w])+' · '+row.grid;
+        if (heights.has(row.id)) meta.textContent+=' · ≈ '+metres(heights.get(row.id));
         o.append(name,meta);
         o.onmousedown=e=>e.preventDefault();
         o.onclick=()=>choose(row);
@@ -92,6 +151,7 @@
     }
     function clear() {
       town.value=search.value='';
+      showHeight();
       search.setCustomValidity('');
       status.textContent=hint;
       close();
@@ -101,6 +161,7 @@
     get('[name=consent]')?.addEventListener('change',update);
     search.oninput=()=>{
       town.value='';
+      showHeight();
       search.setCustomValidity(search.value.trim()?error:'');
       list();
     };
@@ -116,7 +177,7 @@
       const n=results.length;
       highlight(active<0 ? (e.key==='ArrowDown'?0:n-1) : (active+(e.key==='ArrowDown'?1:-1)+n)%n);
     };
-    search.onblur=()=>setTimeout(()=>{
+    search.onblur=()=>blurTimer=setTimeout(()=>{
       if (document.activeElement===search) return;
       if (!town.value && search.value.trim()) {
         const exact=results.filter(row=>row.terms.includes(norm(search.value)));
@@ -128,8 +189,9 @@
     update();
     // Load one static directory. Typed searches stay in this browser.
     fetch(root.dataset.places,{credentials:'omit'}).then(r=>r.json()).then(data=>{
-      for (const [id,[w,en,arabic,lat,lon,,alt]] of Object.entries(data)) {
+      for (const [id,[w,en,arabic,lat,lon,,alt,elevation]] of Object.entries(data)) {
         if (!labels[w]) continue;
+        if (Number.isInteger(elevation)) heights.set(id,elevation);
         const terms=[en,arabic,en.replace(/^(al|as|ad|ar|ash|at|az) /i,''),arabic.replace(/^ال/,''),...alt.split(' ')]
           .map(norm).filter(Boolean);
         rows.push({id,w,terms,label:ar && arabic?arabic:en,center:id.startsWith('w_'),primary:!/^g\d/.test(id),

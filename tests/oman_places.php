@@ -52,3 +52,15 @@ declare(strict_types=1);
     verify($valid && count(oman_index())>5000 && !array_diff_key(oman_wilayats(),$seen),
         'every searchable place resolves on the server and all wilayat centres are in the browser directory');
 })();
+
+(function () {
+    $valid=true;
+    foreach (oman_index() as $id=>$row) {
+        $place=oman_place($row[0],str_starts_with($id,'w_')?'':$id);
+        $valid=$valid && is_int($row[7]??null) && $place['elevation_m']===$row[7];
+    }
+    verify($valid,'the server and picker agree on elevation in metres for every named location');
+    verify(oman_place('jabal_akhdar','saiq')['elevation_m']===1964 && oman_place('jabal_akhdar')['elevation_m']===1996
+        && oman_place('khasab','g390379')['elevation_m']===0 && oman_place('duqm')['elevation_m']===-3,
+        'town and wilayat heights are distinct and preserve sea level and negative values');
+})();

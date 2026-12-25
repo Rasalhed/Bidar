@@ -5,6 +5,9 @@ $manual = $garden && $place['mode']==='manual';
 [$lat,$lon] = $manual ? explode(',',$place['grid']) : ['',''];
 $w = $place['wilayat'] ?? '';
 $town = $place['town'] ?? '';
+$estimate = $manual ? null : ($place['elevation_m'] ?? null);
+$override = trim((string)($editProfile['elevation'] ?? ''));
+$estimateText = $estimate===null ? '' : L('الارتفاع التقديري عن سطح البحر','Estimated elevation above sea level').' · '.$estimate.L(' م',' m');
 $grouped = [];
 foreach (oman_wilayats() as $slug=>$row) $grouped[$row['gov_'.lang()]][$slug]=$row[lang()];
 ?>
@@ -47,6 +50,20 @@ foreach (oman_wilayats() as $slug=>$row) $grouped[$row['gov_'.lang()]][$slug]=$r
 <div class="garden-fields">
 <?php garden_numeric('lat',L('خط العرض','Latitude'),16.55,26.55,$lat,false); garden_numeric('lon',L('خط الطول','Longitude'),51.8,60.05,$lon,false); ?>
 </div></div>
+<?php endif; ?>
+<div class="place-height" data-height="<?= e($estimate) ?>" <?= !isset($editProfile) && $estimate===null?'hidden':'' ?>>
+<?php if (isset($editProfile)): ?>
+<label><?= e(L('الارتفاع عن سطح البحر (م)','Elevation above sea level (m)')) ?>
+<input name="elevation" type="text" inputmode="decimal" dir="ltr" maxlength="40" value="<?= e($override) ?>"
+    placeholder="<?= e($estimate) ?>" aria-describedby="elevation-hint" autocomplete="off"></label>
+<input type="hidden" name="elevation_auto" value="1" disabled>
+<?php endif; ?>
+<div class="place-height-note">
+<span id="elevation-hint" class="hint" role="status"><?= e($estimateText) ?></span>
+<?php if (isset($editProfile)): ?><button type="button" class="link small" data-estimate hidden><?= e(L('استخدم التقدير','Use estimate')) ?></button><?php endif; ?>
+</div>
+</div>
+<?php if ($garden): ?>
 <label><?= e(L('طبيعة المنطقة','Garden setting')) ?>
 <select name="setting"><option value=""><?= e(L('حسب الموقع','Use the location default')) ?></option>
 <?php foreach (oman_areas() as $code=>$label): ?><option value="<?= $code ?>" <?= $place['setting']===$code?'selected':'' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>

@@ -100,3 +100,45 @@ declare(strict_types=1);
     $_POST=$post;
     $GLOBALS['CFG']=$config;
 })();
+
+(function () {
+    $post=$_POST;
+    $session=$_SESSION;
+    $owner=ins("INSERT INTO users (name,email,wilayat,pass_hash,created_at) VALUES ('Local grower','heights@example.org','muscat','fixture',?)",[now()]);
+    $_SESSION=['uid'=>$owner];
+    $inputs=static fn(int $key)=>garden_plan_inputs($key,['crop'=>'mango','age'=>'','qty'=>1],'2029-01-01',1);
+    verify($inputs($owner)['elevation_m']===null,'an unsaved location suggestion does not determine the garden height');
+    $town=['place_mode'=>'town','wilayat'=>'jabal_akhdar','town'=>'saiq','name'=>'Upper garden'];
+    $_POST=$town;
+    garden_tx(fn()=>garden_store_place($owner,garden_place_input(false),false));
+    verify($inputs($owner)['elevation_m']===1964 && $inputs($owner)['elevation_estimated']
+        && !garden_place($owner)['connected'],'first location works before a garden profile exists without weather consent');
+    $_POST=$town+['elevation_auto'=>'1','elevation'=>'8888'];
+    garden_profile_save($owner,true);
+    verify($inputs($owner)['elevation_m']===1964 && garden_plan_shared($inputs($owner))['elevation_m']===1964.0,
+        'automatic elevation comes from the town ID even with a stale browser preview');
+    $_POST=['place_mode'=>'town','wilayat'=>'muscat','town'=>'g289311','name'=>'Second garden'];
+    $other=garden_profile_save($owner,true,true);
+    verify($other<0 && $inputs($other)['elevation_m']===9 && $inputs($owner)['elevation_m']===1964,
+        'each garden follows its own location without a browser preview');
+    $_POST=['place_mode'=>'town','wilayat'=>'muscat','town'=>''];
+    garden_tx(fn()=>garden_store_place($owner,garden_place_input(false),false));
+    verify($inputs($owner)['elevation_m']===23,'updating only the garden location updates an automatic height');
+    $_POST=$town+['elevation'=>'0'];
+    garden_profile_save($owner,true);
+    verify($inputs($owner)['elevation_m']==='0' && !$inputs($owner)['elevation_estimated'],'manual zero is a valid override');
+    q('UPDATE garden_profiles SET elevation=? WHERE user_id=?',['1975.5',$owner]);
+    $_POST=['place_mode'=>'town','wilayat'=>'salalah'];
+    garden_tx(fn()=>garden_store_place($owner,garden_place_input(false),false));
+    verify($inputs($owner)['elevation_m']==='1975.5','changing a weather location preserves measured or imported heights');
+    $_POST=$town+['elevation_auto'=>'1','elevation'=>'1964'];
+    garden_profile_save($owner,true);
+    verify($inputs($owner)['elevation_m']===1964 && $inputs($owner)['elevation_estimated'],
+        'switching back to automatic removes the override');
+    $_POST=['place_mode'=>'manual','lat'=>'23.07','lon'=>'57.64'];
+    garden_tx(fn()=>garden_store_place($owner,garden_place_input(true),true));
+    verify($inputs($owner)['elevation_m']===null && $inputs($other)['elevation_m']===9,
+        'a manually positioned garden never inherits a directory height from the same rounded coordinates');
+    $_POST=$post;
+    $_SESSION=$session;
+})();

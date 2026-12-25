@@ -43,7 +43,12 @@ function oman_place(string $wilayat, string $town=''): ?array
     $name = $p[lang()] ?: $p['en'];
     $label = $town==='' ? $name : $name.' · '.$w[lang()];
     $grid = sprintf('%.2F,%.2F',$p['lat'],$p['lon']);
-    return compact('wilayat','town','name','label','grid') + ['area'=>$p['area'],'setting'=>'','mode'=>'town'];
+    $row = $record ?? oman_index()[$town!=='' ? $town : 'w_'.$wilayat] ?? null;
+    // Preserve sea level (0) and negative DEM values. Do not guess if the
+    // directory is stale or the named place has moved to another grid.
+    $estimate = is_int($row[7] ?? null) && $row[0]===$wilayat && sprintf('%.2F,%.2F',$row[3],$row[4])===$grid
+        ? $row[7] : null;
+    return compact('wilayat','town','name','label','grid') + ['area'=>$p['area'],'setting'=>'','mode'=>'town','elevation_m'=>$estimate];
 }
 
 function account_place(int $uid): ?array
@@ -111,10 +116,18 @@ function garden_store_place(int $uid,array $choice,bool $connect): void
     if ($connect) q('INSERT INTO garden_sites (user_id,grid_key,enabled_at) VALUES (?,?,?)',[$uid,$grid,now()]);
 }
 
-function garden_location_fields(int $uid,bool $required,bool $mustLocate=false): string
+// A blank profile value follows the saved place. Manual and imported values
+// take priority. An account suggestion is never a confirmed garden location.
+function garden_elevation(array $place, ?string $override): int|string|null
+{
+    if (trim((string)$override)!=='') return $override;
+    return !empty($place['saved']) && $place['mode']==='town' ? ($place['elevation_m'] ?? null) : null;
+}
+
+function garden_location_fields(int $uid,bool $required,bool $mustLocate=false,?array $editProfile=null): string
 {
     $place=garden_place($uid);
-    return view('location_picker',['place'=>$place,'garden'=>true,'required'=>$required,'mustLocate'=>$mustLocate]);
+    return view('location_picker',['place'=>$place,'garden'=>true,'required'=>$required,'mustLocate'=>$mustLocate,'editProfile'=>$editProfile]);
 }
 
 function garden_local_card(int $uid,string $size='brief',?array &$summary=null): string

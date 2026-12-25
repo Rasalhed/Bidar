@@ -190,9 +190,8 @@ function garden_profile_form(int $uid,?array $profile): void
 {
     $r=$profile ?? []; ?>
 <form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="profile"><?php garden_input(garden_words('Garden name','اسم الحديقة'),'name',$r,120,'text',true);
-echo garden_location_fields($uid,false,true);
+echo garden_location_fields($uid,false,true,$r);
 garden_input(garden_words('Location notes (optional)','ملاحظات الموقع (اختياري)'),'location',$r,160);
-garden_input(garden_words('Elevation, if known (m)','الارتفاع إن عُرف (م)'),'elevation',$r,40);
 garden_input(garden_words('Water source / test status','مصدر المياه وحالة التحليل'),'water_source',$r,120);
 garden_area(garden_words('Soil observations / test results and source','ملاحظات التربة ونتائج التحاليل ومصدرها'),'soil',$r);
 garden_area(garden_words('Irrigation system, valves, emitter flow and unknowns','نظام الري والصمامات وتدفق النقاط وما لم يُعرف بعد'),'irrigation',$r);

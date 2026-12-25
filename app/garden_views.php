@@ -59,7 +59,7 @@ function garden_plan_view(int $uid): void
     $draft=!$plan['approved_at'];
     $checks=json_decode($plan['items'],true); ?>
 <details class="card garden-detail" <?= $index===0?'open':'' ?>><summary><?= e($plan['plant_ref'].' · '.$plan['first_day'].' · '.$plan['source'].' · '.($draft?garden_words('Draft','مسودة'):garden_words('Approved','معتمد'))) ?></summary>
-<p class="small"><?= e(garden_words('Based on','استناداً إلى').' '.implode(' · ',array_filter([$input['species'],$input['age'],$input['town']??'',$input['elevation_m']!==null && $input['elevation_m']!==''?$input['elevation_m'].' m':'',
+<p class="small"><?= e(garden_words('Based on','استناداً إلى').' '.implode(' · ',array_filter([$input['species'],$input['age'],$input['town']??'',$input['elevation_m']!==null && $input['elevation_m']!==''?(!empty($input['elevation_estimated'])?'≈ ':'').$input['elevation_m'].L(' م',' m'):'',
      garden_words('Last field check','آخر فحص').' '.($input['latest_observation']['observed_date']??'—'),garden_words('Latest lab','آخر تحليل').' '.($input['latest_lab']['date']??'—')]))) ?></p>
 <?php if($plan['crop']): ?><a href="<?= e(url('/care?crop='.$plan['crop'])) ?>"><?= e(garden_words('See monthly crop guide','راجع دليل المحصول الشهري')) ?></a><?php endif; ?>
 <?php if (!empty($input['sources'])):

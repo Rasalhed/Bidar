@@ -10,6 +10,12 @@ The 24 December 2026 build has 5,946 choices including centres for 63 wilayats i
 
 Town names, aliases, elevations and coordinates are adapted from [GeoNames](https://www.geonames.org/export/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The generator removes historical and abandoned places, matches points to wilayats, merges duplicates, rounds coordinates and derives broad terrain hints. Manually checked centres and common towns take priority. Entries without Arabic labels show their Latin name. Search runs in the browser against a static file. The server resolves the ID again and checks the wilayat before saving it.
 
+### Town elevation
+
+The final value in each directory row (index 7) is the estimated elevation in metres relative to sea level. It comes from the [GeoNames digital elevation model column](https://download.geonames.org/export/dump/readme.txt) for the settlement's original feature ID. The same source supplies the terrain hints. The generator keeps the original GeoNames IDs for the 63 wilayat centres and 47 named locations with curated labels. This lets two nearby places share a rounded weather grid and still retain their own heights.
+
+Elevation describes the surrounding terrain, which can differ considerably from a garden on a hillside or terrace. A garden owner can enter a more precise measurement. Zero and negative heights are valid. Selecting a town uses the same local directory as search and requires no new external lookup.
+
 ### Rebuilding the directory
 
 Use a scratch checkout of the repository. Fetch the two public inputs and export the curated entries from the repository root.
@@ -22,7 +28,7 @@ python3 ops/oman_towns.py
 php tests/garden_contract.php
 ```
 
-Review the diff to public/assets/oman-towns.json, especially removed IDs, names that share a grid and boundary changes. Keep the intermediate downloads out of Git. Existing connected gardens retain their original grid if a directory entry moves.
+Review the diff to public/assets/oman-towns.json, especially removed IDs, names that share a grid, terrain heights and boundary changes. When adding or relocating a curated place, check its source ID in `CURATED_IDS` in `ops/oman_towns.py`. The build stops if a height is missing or a source point no longer matches its curated location. Keep the intermediate downloads out of Git. Existing connected gardens retain their original grid if a directory entry moves.
 
 ## Forecast and consent
 
