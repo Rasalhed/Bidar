@@ -59,7 +59,7 @@ endif; ?>
 <button type="submit" class="btn small"><?= icon('send') ?><?= e(L('أرسل','Send')) ?></button>
 </div>
 <div class="plan-input">
-<a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('استيراد ملف JSON أو ZIP أو عدة ملفات PDF','Import JSON, ZIP or several PDFs')) ?></a>
+<a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('استيراد مخطط أو قائمة نباتات','Import a farm plan or plant list')) ?></a>
 <label for="chat-plan"><?= e(L('رسم أو مخطط مزرعة','Drawing or farm plan')) ?></label>
 <input id="chat-plan" type="file" name="plan" accept="image/jpeg,image/png,image/webp,application/pdf">
 <p class="muted small"><?= e(L('PDF، JPG، PNG أو WebP حتى 5 ميغابايت. أخفِ الأسماء والعناوين أولاً.','PDF, JPG, PNG or WebP up to 5 MB. Remove names and addresses first.')) ?></p>

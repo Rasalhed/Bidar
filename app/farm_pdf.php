@@ -12,8 +12,8 @@ require_once __DIR__.'/farm_pdf_drawing.php';
 function farm_pdf_check(bool $condition): void
 {
     garden_require($condition, L(
-        'تعذّرت مطابقة أجزاء المخطط أو خلاياه. أرفق ملف PDF الكامل أو جميع أجزائه في ملف ZIP أو استخدم ملف JSON.',
-        'The plan parts or cells could not be verified. Use the full PDF, a ZIP of all parts, or the JSON inventory.'
+        'تعذّرت مطابقة أجزاء المخطط. ارفع ملف PDF الكامل أو اجمع كل الأجزاء في ملف ZIP.',
+        'We couldn’t match the parts of this plan. Upload the full PDF or a ZIP containing all the parts.'
     ));
 }
 
@@ -157,8 +157,8 @@ function farm_pdf_rows(string $data): array
 
 function farm_zip_rows(string $tmp): array
 {
-    garden_require(class_exists('ZipArchive'), L('استخدم ملف PDF الكامل أو ملف JSON. فتح ZIP غير متاح حالياً.',
-        'ZIP support is unavailable. Choose the full PDF or JSON inventory.'));
+    garden_require(class_exists('ZipArchive'), L('يتعذّر فتح ملفات ZIP حالياً. ارفع ملف PDF الكامل أو قائمة النباتات.',
+        'We can’t open ZIP files right now. Upload the full PDF or your plant list.'));
     $zip = new ZipArchive();
     farm_pdf_check(filesize($tmp) <= 5000000 && @$zip->open($tmp, ZipArchive::CHECKCONS | ZipArchive::RDONLY) === true);
     try {

@@ -189,7 +189,7 @@ function garden_layout_view(int $uid): void
 <form method="post" action="<?= e(url('/garden/import')) ?>"><?php garden_hidden('reconcile'); ?>
 <button class="btn ghost small"><?= e(L('البحث عن نباتات ناقصة','Check for missing plants')) ?></button></form>
 <?php else: ?>
-<a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('ارفع ملف PDF الرئيسي أو JSON لاستعادة الممرات ومصادر المياه والأحواض الموسمية.', 'Upload the master PDF or JSON once to restore paths, water sources and seasonal beds.')) ?></a>
+<a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('ارفع المخطط الكامل لاستعادة الممرات ومصادر المياه والأحواض الموسمية.', 'Upload the full plan to restore paths, water sources and seasonal beds.')) ?></a>
 <?php endif; ?></div>
 <?php if ($source): ?>
 <p class="muted small"><?= e(L('يعرض ترتيب المواقع في الملف الأصلي. تعديلات الشبكة لا تغيّر هذا الترتيب.', 'This keeps the original arrangement from the file. Your edits appear on the garden map.')) ?></p>

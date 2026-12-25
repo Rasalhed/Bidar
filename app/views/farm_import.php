@@ -1,7 +1,8 @@
 <div class="stack garden-page farm-import">
 <header class="pagehead">
 <h1><?= e(L('استيراد مخطط المزرعة','Import a farm plan')) ?></h1>
-<p><?= e(L('نظّم نباتاتك ومواقعها في خطوة واحدة. لا يُحفظ شيء قبل موافقتك.','Bring your plant inventory and map together. Nothing is saved until you confirm.')) ?></p>
+<p><?= e(L('راجع النباتات والخريطة قبل الحفظ. لن يُحفظ شيء حتى تؤكد الاستيراد.',
+    'Preview your plants and map. Nothing is saved until you confirm.')) ?></p>
 </header>
 <?= garden_switcher($uid) ?>
 <?php if ($error !== ''): ?><p class="flash err" role="alert"><?= e($error) ?></p><?php endif; ?>
@@ -77,7 +78,7 @@ foreach ($review['actions'] as $a): foreach ($a['corrections'] as $field=>[$from
 <?php elseif ($review['replaceLayout']): ?><p><?= e(L('سيُحدّث الملف الأكثر تفصيلاً المخطط لنفس مواقع الزراعة.', 'The more detailed file will update the diagram for the same planting positions.')) ?></p><?php endif; ?>
 <?php if ($review['createProfile']): ?><p class="muted"><?= e(L('سنستخدم بيانات الملف لإنشاء ملف الحديقة ونحتفظ بأي موقع اخترته لها.', 'We’ll use the file to create your garden profile and keep any location you already selected.')) ?></p>
 <?php elseif ($review['site']): ?><p class="muted"><?= e(L('سيبقى ملف حديقتك الحالي كما هو.', 'Your existing garden profile will stay as it is.')) ?></p>
-<?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('هذه شبكة النباتات فقط. تأكد من إدراج كل الأجزاء أو اختر ملف PDF الرئيسي أو JSON للصفوف والمعالم.', 'This is the plant grid only. Check that all sections are present, or choose the master PDF or JSON for physical rows and features.')) ?></p><?php endif; ?>
+<?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('تظهر هنا مواقع النباتات فقط. أرفق المخطط الكامل لإضافة الصفوف والمعالم.', 'This preview shows only plant positions. Upload the full plan to include rows and features.')) ?></p><?php endif; ?>
 <?php if ($review['conflicts']): ?>
 <div role="alert" class="flash err"><strong><?= e(L('تعذّر الحفظ. راجع هذه المعرّفات أو الخانات أولاً.', 'Resolve these ID or cell conflicts before saving.')) ?></strong>
 <p dir="auto"><?= e(implode(' · ', $review['conflicts'])) ?></p></div>

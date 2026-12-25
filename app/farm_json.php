@@ -5,7 +5,7 @@ require_once __DIR__.'/farm_classify.php';
 /** Read a private inventory without losing the distinction between a physical position and a map cell. */
 function farm_json_records(string $data): array
 {
-    $invalid = L('اختر ملف JSON صالحاً لسجلات الحديقة مع النوع والمعرّف لكل سجل.', 'Choose a garden JSON list with a kind and ref for each record.');
+    $invalid = L('تعذّرت قراءة الملف. جرّب نسخة أخرى أو ارفع المخطط بصيغة PDF.', 'We couldn’t read this file. Try another copy or upload the plan as a PDF.');
     garden_require(strlen($data) <= 524288, L('الحد الأقصى لملف JSON هو 512 كيلوبايت.', 'The JSON limit is 512 KB.'));
     if (str_starts_with($data, "\xEF\xBB\xBF")) $data = substr($data, 3);
     $records = json_decode($data, true, 6);
@@ -40,10 +40,10 @@ function farm_json_records(string $data): array
             && is_string($ref = $r['ref'] ?? null) && mb_strlen($ref) <= $limits['ref'] && trim($ref) === $ref
             && preg_match('~\A[\p{L}\p{N}][\p{L}\p{M}\p{N}._ /:-]*\z~u', $ref) === 1, $invalid);
         $key = mb_strtolower($ref);
-        garden_require(!isset($seen[$kind][$key]), L('تكرّر معرّف من النوع نفسه في الملف.', 'A reference appears twice for the same kind of record.'));
+        garden_require(!isset($seen[$kind][$key]), L('تكرّر رقم أحد العناصر. راجع الملف وحاول مجدداً.', 'Two items share the same ID. Check your file and try again.'));
         $seen[$kind][$key] = true;
         $ids[$kind][$ref] = $i;
-        $error = sprintf(L('تحقق من حقول السجل رقم %d في ملف JSON.', 'Check the fields in JSON record %d.'), $i + 1);
+        $error = sprintf(L('راجع بيانات العنصر رقم %d في الملف.', 'Check the details for item %d in your file.'), $i + 1);
         foreach ($r as $field => $value) {
             garden_require(in_array($field, ['kind','ref','notes'], true) || in_array($field, $fields[$kind], true), $error);
             if ($field==='points') {
@@ -75,7 +75,8 @@ function farm_json_records(string $data): array
         }
         garden_require(isset($r['x'])===isset($r['y']),$error);
         if ($kind === 'plant') {
-            garden_require(isset($r['position']) || isset($r['cell']) || isset($r['x']), $error);
+            garden_require(isset($r['position']) || isset($r['cell']) || isset($r['x']),
+                sprintf(L('حدّد موقع النبتة في العنصر رقم %d.', 'Add a planting location for item %d.'), $i + 1));
             $records[$i]['qty'] ??= 1;
         }
         if ($kind === 'outlet') garden_require(isset($r['count']), $error);
@@ -100,10 +101,10 @@ function farm_json_records(string $data): array
             $required = array_diff($required,['species']);
         }
         if (isset($r['group_ref'])) garden_require(isset($ids['group'][$r['group_ref']]),
-            sprintf(L('مرجع مجموعة مفقود في السجل رقم %d.', 'Missing group reference in JSON record %d.'), $i+1));
+            sprintf(L('مجموعة العنصر رقم %d غير موجودة في الملف.', 'The group for item %d is missing from your file.'), $i+1));
         foreach ($required as $target) {
             garden_require(isset($r[$target], $ids[$target][$r[$target]]),
-                sprintf(L('مرجع مفقود في سجل JSON رقم %d.', 'Missing reference in JSON record %d.'), $i + 1));
+                sprintf(L('يرتبط العنصر رقم %d بعنصر غير موجود في الملف.', 'Item %d links to a missing item in your file.'), $i + 1));
         }
         if ($kind === 'position') {
             $positions[$r['row']][] = $r;

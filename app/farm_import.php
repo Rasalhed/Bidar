@@ -37,8 +37,8 @@ function farm_combine(array $inventory, array $sections): array
 function farm_files(array $files, bool $allowSketch = false, ?array &$missingParts = null, ?bool &$physicalPdf = null): array
 {
     $physicalPdf = false;
-    $error = L('اختر ملف JSON أو مخطط بيدار بصيغة PDF أو ZIP. الحد الأقصى 12 ملفاً و5 ميغابايت إجمالاً.',
-        'Choose a garden JSON file, a Bidar map PDF or a ZIP of map PDFs. Up to 12 files and 5 MB in total.');
+    $error = L('تحقّق من نوع الملفات وحجمها. اختر حتى 12 ملفاً بمجموع 5 ميغابايت.',
+        'Check the file types and sizes. Choose up to 12 files totalling 5 MB or less.');
     $names = $files['name'] ?? [];
     $many = is_array($names);
     if (!$many) $names = [$names];
@@ -56,7 +56,7 @@ function farm_files(array $files, bool $allowSketch = false, ?array &$missingPar
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $header = file_get_contents($tmp, false, null, 0, 5);
         if ($ext === 'json') {
-            garden_require(!$inventory, L('اختر ملف JSON واحداً.', 'Choose only one JSON inventory.'));
+            garden_require(!$inventory, L('اختر ملف JSON واحداً.', 'Choose only one JSON file.'));
             $inventory = farm_json_records((string)file_get_contents($tmp));
             continue;
         }
@@ -80,8 +80,8 @@ function farm_files(array $files, bool $allowSketch = false, ?array &$missingPar
         } else {
             garden_require(false, $error);
         }
-        garden_require(!empty($rows), L('تعذّرت قراءة مخطط الزراعة في هذا الملف. جرّب رفع الرسم عبر مساعد بيدار أو اختر ملف الجرد JSON.',
-            'We couldn’t read a planting layout in this file. Try the drawing in Bidar Assistant or choose a JSON inventory.'));
+        garden_require(!empty($rows), L('تعذّرت قراءة المخطط. جرّب فتح الرسم في مساعد بيدار أو ارفع قائمة النباتات.',
+            'We couldn’t read this plan. Try opening the drawing in Bidar Assistant or upload your plant list.'));
         array_push($sections, ...$rows);
     }
     if ($book && !$inventory && !$physical && !$hasBundle) {
