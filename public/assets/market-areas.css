@@ -33,3 +33,26 @@
   .market-search select{grid-column:1/3;width:100%;max-width:100%;padding-inline-start:0}
   .market-search button{grid-column:3}
 }
+
+/* The supplied artwork has a clear space between the venue and the partner marks. */
+.market-sponsor{display:block;position:relative;overflow:hidden;border-radius:var(--r-m);background:#020100;color:white;text-decoration:none}
+.market-sponsor:hover{color:white}
+.market-sponsor>img{display:block;width:100%;height:auto}
+.sponsor-label{position:absolute;left:54%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #ffffff4a;border-radius:var(--round);padding:5px 12px;font-size:var(--t-xs);line-height:1.4;color:#fff}
+.sponsor-label .i{width:16px;height:16px;transform:rotate(-45deg)}
+.market-sponsor:is(:hover,:focus-visible) .sponsor-label{color:#83e2c8;border-color:currentColor}
+.sponsor-details{display:none}
+
+/* Reflow the same logo and partner marks around legible localised text on small screens. */
+@media(max-width:1039px){
+  .market-sponsor{display:grid;grid-template-columns:clamp(78px,25vw,120px) minmax(0,1fr);gap:2px 14px;padding:12px 14px 0;background:linear-gradient(#020100 60%,#120905)}
+  .market-sponsor>img{display:none}
+  .market-sponsor::before,.market-sponsor::after{content:"";background-image:url("img/oman-water-week-2027.png");background-repeat:no-repeat;width:100%}
+  .market-sponsor::before{grid-area:1/1;align-self:end;aspect-ratio:330/264;background-size:842.42% auto;background-position:3.35% 74%}
+  .sponsor-label{grid-area:2/1;position:static;transform:none;align-self:start;padding:0;border:none;font-size:12px;gap:2px;color:#e4deda}
+  .sponsor-label .i{width:14px;height:14px}
+  .sponsor-details{grid-area:1/2/3;display:grid;align-content:center;gap:3px;line-height:1.35;font-size:var(--t-xs)}
+  .sponsor-details strong{font-size:var(--t-lg);line-height:1.2}
+  .sponsor-details b{color:#79dfc0;font-size:var(--t-sm)}
+  .market-sponsor::after{grid-column:1/-1;justify-self:center;max-width:425px;aspect-ratio:1020/208;background-size:272.55% auto;background-position:right 41%;mask-image:linear-gradient(to right,transparent,#000 5% 94%,transparent)}
+}
