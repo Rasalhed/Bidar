@@ -1,0 +1,16 @@
+/* Reading controls sit outside post links, even when the entire card is clickable. */
+.post-reader {
+  display:flex; flex-wrap:wrap; align-items:center;
+  column-gap:var(--s4); padding:0 var(--s3); margin-block-end:var(--s4);
+  background:var(--action-soft); color:var(--action-deep); border-radius:var(--r-s);
+  font-size:var(--t-sm); line-height:1.45;
+}
+.post-reader > div {
+  display:flex; gap:var(--s2); align-items:center; flex:1 1 8rem; min-inline-size:0;
+  padding-block:var(--s2); min-height:44px;
+}
+.post-reader .i { width:18px; height:18px }
+.post-reader .link { font-size:inherit }
+.post-reader [data-post-retry] { margin-inline-start:auto }
+[data-post-text].post-plain { white-space:pre-line; overflow-wrap:anywhere }
+@media print { .post-reader { display:none } }

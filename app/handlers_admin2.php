@@ -88,12 +88,18 @@ function admin_extra(string $tab, array $me): void
                 if ($ta !== '' || $te !== '') ins('INSERT INTO alerts (kind,wilayat,title_ar,title_en,body_ar,body_en,starts_at,ends_at,author_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
                     [post('kind') === 'weather' ? 'weather' : 'ministry', isset(wilayats()[post('wilayat')]) ? post('wilayat') : '', $ta ?: $te, $te ?: $ta, clip(post('body_ar'), 1500), clip(post('body_en'), 1500), now(), ctype_digit(post('days')) && (int)post('days') > 0 ? now() + (int)post('days') * 86400 : 0, $me['id'], now()]);
                 break;
-            case 'alert_del': q('DELETE FROM alerts WHERE id = ?', [$id]); break;
+            case 'alert_del':
+                q('DELETE FROM alerts WHERE id = ?', [$id]);
+                q("DELETE FROM post_translations WHERE kind='alert' AND record_id=?",[$id]);
+                break;
             case 'event_new':
                 $ts = strtotime(post('date') . ' 00:00:00');
                 if ($ts && (post('title_ar') !== '' || post('title_en') !== '')) ins('INSERT INTO events (title_ar,title_en,body_ar,body_en,starts_at,place,link,created_at) VALUES (?,?,?,?,?,?,?,?)', [clip(post('title_ar'), 200) ?: clip(post('title_en'), 200), clip(post('title_en'), 200) ?: clip(post('title_ar'), 200), clip(post('body_ar'), 1500), clip(post('body_en'), 1500), $ts, clip(post('place'), 160), clip(post('link'), 255), now()]);
                 break;
-            case 'event_del': q('DELETE FROM events WHERE id = ?', [$id]); break;
+            case 'event_del':
+                q('DELETE FROM events WHERE id = ?', [$id]);
+                q("DELETE FROM post_translations WHERE kind='event' AND record_id=?",[$id]);
+                break;
             case 'rev_sec': case 'rev_lib': case 'rev_all':
                 if ($act!=='rev_lib') foreach (knowledge_entries('crop') as $r) {
                     if (!$r['reviewed_by'] && knowledge_visible($r) && ($act==='rev_all' || (int)$r['id']===$id)) {

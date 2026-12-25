@@ -92,6 +92,10 @@ function schema_sql2(): array
     $pk = $my ? 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $tail = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
     $t = [];
+    $t[] = "CREATE TABLE IF NOT EXISTS post_translations (
+      digest CHAR(64) NOT NULL PRIMARY KEY, kind VARCHAR(10) NOT NULL, record_id INT NOT NULL,
+      translated TEXT NULL, lease VARCHAR(24) NOT NULL, lease_until INT NOT NULL, updated_at INT NOT NULL
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS settings ( k VARCHAR(60) NOT NULL PRIMARY KEY, v TEXT )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS user_prefs ( user_id INT NOT NULL, k VARCHAR(40) NOT NULL, v VARCHAR(120) NOT NULL DEFAULT '', PRIMARY KEY (user_id, k) )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS my_crops ( user_id INT NOT NULL, crop VARCHAR(30) NOT NULL, PRIMARY KEY (user_id, crop) )$tail";
@@ -247,6 +251,8 @@ function schema_sql2(): array
         'CREATE INDEX idx_gplant_owner ON garden_plants (user_id, id)',
         'CREATE INDEX idx_gtask_owner ON garden_tasks (user_id, due_date)',
         'CREATE INDEX idx_gobs_owner ON garden_observations (user_id, observed_date)',
+        'CREATE INDEX idx_post_record ON post_translations (kind,record_id)',
+        'CREATE INDEX idx_post_age ON post_translations (updated_at)',
         'CREATE INDEX idx_notif_u ON notifications (user_id, read_at)',
         'CREATE INDEX idx_diag_u ON diagnoses (user_id, created_at)',
         'CREATE INDEX idx_cs_crop ON crop_sections (crop, section)',
@@ -349,6 +355,7 @@ function schema_current(): bool
         if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1' || (int)($flags['knowledge_v']??0)<KNOWLEDGE_VERSION) return false;
         verify_schema6();
         db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
+        db()->query('SELECT digest,kind,record_id,translated,lease,lease_until,updated_at FROM post_translations WHERE 1=0');
         db()->query('SELECT listing_id,wilayat FROM listing_wilayats WHERE 1=0');
         db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');
         return true;

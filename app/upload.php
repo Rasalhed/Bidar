@@ -58,6 +58,8 @@ function detach_content_links(array $targets): array
 {
     $files=[];
     foreach ($targets as $type=>[$subjects,$ids]) {
+        $kind=['q'=>'q','a'=>'a','l'=>'listing'][$type]??null;
+        if ($kind) q("DELETE FROM post_translations WHERE kind=? AND record_id IN ($subjects)",[$kind,...$ids]);
         $owner = "owner_type=? AND owner_id IN ($subjects)";
         $args = [$type,...$ids];
         foreach (all("SELECT path FROM photos WHERE $owner",$args) as $r) $files[] = $r['path'];

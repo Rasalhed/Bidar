@@ -9,4 +9,5 @@
 <?= view('market_areas',compact('areas','err')) ?>
 <fieldset><legend><?= e(t('f_pickup')) ?></legend><?php foreach (pickups() as $k => $n): ?><label class="check"><input type="checkbox" name="pickup[]" value="<?= e($k) ?>" <?= in_array($k, $pk, true) ? 'checked' : '' ?>><span><?= e(L($n[0], $n[1])) ?></span></label><?php endforeach; ?></fieldset>
 <p class="notice info"><?= e(L('من يرى رقمك؟ الأعضاء المسجّلون فقط، وبعد الضغط على «تواصل مع البائع». لا يظهر للزوار ولا لمحركات البحث.', 'Who sees your number? Only signed-in members, after they choose “Contact the seller”. Visitors and search engines never see it.')) ?></p>
+<?= post_translation_notice() ?>
 <button class="btn block" type="submit"><?= e(t('publish_listing')) ?></button><p class="muted small"><?= e(t('listing_free_note')) ?></p></form></div>

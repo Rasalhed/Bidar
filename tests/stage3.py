@@ -37,7 +37,8 @@ check('admin without panel approval has no AI confirmation button', s == 200 and
 req(adm, qurl, {'csrf': csrf(h), 'act': 'aiconfirm'})
 s, h, _ = req(buyer, qurl)
 check('admin rights alone cannot confirm AI answers', 'not yet reviewed' in h or 'لم يراجعه' in h)
-s, h, _ = req(buyer, qurl); s, h2, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'translate'}); check('translate works', s == 200 and ('Translation' in h2 or 'الترجمة' in h2))
+from post_reader import run_post_reader
+run_post_reader(qurl)
 
 # --- heal your plant
 s, h, _ = req(farmer, '/heal')

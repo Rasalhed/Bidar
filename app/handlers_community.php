@@ -14,7 +14,7 @@ function h_groups(): void
 <div class="stack solo">
 <?= community_top('groups') ?>
 <?php if ($crop !== ''): ?><p><?= e(crop_name($crop)) ?> · <a href="<?= e(url('/groups')) ?>"><?= e(L('كل المجموعات', 'All groups')) ?></a></p><?php endif; ?>
-<?php if ($rows): ?><div class="lc"><?php foreach ($rows as $g): ?><a href="<?= e(url('/groups/' . $g['slug'])) ?>"><span class="ico"><?= botanical($g['crop'] ?: 'people') ?: icon('community') ?></span><span class="grow"><b><?= e(gname($g)) ?></b><span class="sub"><?= e(implode(' · ', array_filter([$g['mine'] ? L('أنت عضو', 'You are a member') : '', $g['wilayat'] ? wilayat_name($g['wilayat']) : '', members_text((int)$g['n']), (int)$g['fresh'] > 0 ? plural((int)$g['fresh'], ['منشور جديد', 'منشوران جديدان', '%d منشورات جديدة', '%d منشوراً جديداً'], ['%d new post', '%d new posts']) : '']))) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div>
+<?php if ($rows): ?><div class="lc"><?php foreach ($rows as $g): ?><a href="<?= e(url('/groups/' . $g['slug'])) ?>"><span class="ico"><?= botanical($g['crop'] ?: 'people') ?: icon('community') ?></span><span class="grow"><b><?= post_text('group.name',(int)$g['id'],gname($g)) ?></b><span class="sub"><?= e(implode(' · ', array_filter([$g['mine'] ? L('أنت عضو', 'You are a member') : '', $g['wilayat'] ? wilayat_name($g['wilayat']) : '', members_text((int)$g['n']), (int)$g['fresh'] > 0 ? plural((int)$g['fresh'], ['منشور جديد', 'منشوران جديدان', '%d منشورات جديدة', '%d منشوراً جديداً'], ['%d new post', '%d new posts']) : '']))) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div>
 <?php else: ?><?= empty_state(L('لا مجموعات بعد. اقترح مجموعة لمحصولك أو ولايتك.', 'No groups yet. Suggest one for your crop or wilayat.')) ?><?php endif; ?>
 <div class="cta"><a class="link" href="<?= e(url('/groups/new')) ?>"><?= e(L('اقترح مجموعة', 'Suggest a group')) ?></a><a class="link" href="<?= e(url('/events')) ?>"><?= e(L('الفعاليات والورش', 'Events & workshops')) ?></a></div>
 </div>
@@ -38,12 +38,12 @@ function h_group(string $slug): void
     $ev = all('SELECT * FROM events WHERE group_id = ? AND starts_at >= ? ORDER BY starts_at LIMIT 5', [$gid, now() - 86400]);
     ob_start(); ?>
 <div class="stack solo">
-<div class="pagehead"><h1><?= e(gname($g)) ?></h1><p><?= e(members_text($n)) ?></p></div>
-<?php if (trim((string)pick($g, 'about')) !== ''): ?><div class="prose"><?= nl2p(pick($g, 'about')) ?></div><?php endif; ?>
+<div class="pagehead"><h1><?= post_text('group.name',(int)$g['id'],gname($g)) ?></h1><p><?= e(members_text($n)) ?></p></div>
+<?php if (trim((string)pick($g, 'about')) !== ''): ?><div class="prose"><?= post_text('group.about',$gid,pick($g,'about'),true) ?></div><?php endif; ?>
 <div class="cta"><?php if ($mem): ?><a class="btn" href="<?= e(url('/ask?group=' . $slug)) ?>"><?= icon('plus') ?><?= e(L('اكتب منشوراً', 'New post')) ?></a>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="leave"><button class="link" type="submit"><?= e(L('غادر المجموعة', 'Leave group')) ?></button></form>
 <?php else: ?><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="join"><button class="btn" type="submit"><?= e(L('انضم إلى المجموعة', 'Join this group')) ?></button></form><?php endif; ?></div>
-<?php if ($ev): ?><section><h2><?= e(L('فعاليات المجموعة', 'Group events')) ?></h2><ul class="rows"><?php foreach ($ev as $x): ?><li><span><?= e(pick($x, 'title')) ?></span><span class="muted"><?= e(fmt_date((int)$x['starts_at'])) ?></span></li><?php endforeach; ?></ul></section><?php endif; ?>
+<?php if ($ev): ?><section><h2><?= e(L('فعاليات المجموعة', 'Group events')) ?></h2><ul class="rows"><?php foreach ($ev as $x): ?><li><span><?= post_text('event.title',(int)$x['id'],pick($x,'title')) ?></span><span class="muted"><?= e(fmt_date((int)$x['starts_at'])) ?></span></li><?php endforeach; ?></ul></section><?php endif; ?>
 <section><h2><?= e(L('المنشورات', 'Posts')) ?></h2><?php if (!$qs): ?><p class="muted"><?= e(L('لا منشورات بعد. كن أول من يكتب.', 'No posts yet. Be the first.')) ?></p><?php endif; ?><div><?php foreach ($qs as $r) echo forum_row($r); ?></div></section>
 </div>
 <?php page(gname($g), ob_get_clean());
@@ -71,6 +71,7 @@ function h_group_new(): void
 <label><?= e(t('f_crop')) ?><select name="crop"><option value=""></option><?= opts(crops(), '') ?></select></label>
 <label><?= e(t('f_wilayat')) ?><select name="wilayat"><option value=""></option><?= opts(wilayats(), '') ?></select></label>
 <label><?= e(L('عن المجموعة', 'About')) ?><textarea name="about" rows="3" maxlength="500"></textarea></label>
+<?= post_translation_notice() ?>
 <button class="btn" type="submit"><?= e(t('send')) ?></button></form></div>
 <?php page(L('اقترح مجموعة', 'Suggest a group'), ob_get_clean(), ['noindex' => true]);
 }
@@ -83,7 +84,7 @@ function h_my_groups(): void
     echo '<h1>' . e(L('مجموعاتي', 'My groups')) . '</h1>';
     if (!$rows) echo empty_state(L('لم تنضم إلى مجموعة بعد.', 'You have not joined a group yet.'), '/groups', L('تصفح المجموعات', 'Browse groups'), 'people');
     echo '<div class="list">';
-    foreach ($rows as $g) echo '<a class="qcard" href="' . e(url('/groups/' . $g['slug'])) . '"><div><strong>' . e(gname($g)) . '</strong></div></a>';
+    foreach ($rows as $g) echo '<a class="qcard" href="' . e(url('/groups/' . $g['slug'])) . '"><div><strong>' . post_text('group.name',(int)$g['id'],gname($g)) . '</strong></div></a>';
     echo '</div>';
     page(L('مجموعاتي', 'My groups'), ob_get_clean(), ['noindex' => true]);
 }
@@ -95,7 +96,7 @@ function h_events(): void
 <h1><?= e(L('الفعاليات والمواسم', 'Events and seasons')) ?></h1>
 <p class="muted"><?= e(L('مهرجانات التمور والمعارض الزراعية وورش العمل. يضيفها فريق بيدار.', 'Date festivals, farm shows and workshops. Added by the Bidar team.')) ?></p>
 <?php if (!$rows): ?><div class="card center"><p><?= e(L('لا فعاليات قادمة حالياً.', 'No upcoming events right now.')) ?></p></div><?php endif; ?>
-<?php foreach ($rows as $x): ?><div class="card"><strong><?= e(pick($x, 'title')) ?></strong> <span class="badge sand"><?= e(fmt_date((int)$x['starts_at'])) ?></span><?php if ($x['place'] !== ''): ?><div class="muted small"><?= e($x['place']) ?></div><?php endif; ?><?= nl2p(pick($x, 'body')) ?><?php if (preg_match('#^https?://#', (string)$x['link'])): ?><p><a href="<?= e($x['link']) ?>" target="_blank" rel="noopener nofollow"><?= e(L('المزيد', 'More')) ?></a></p><?php endif; ?></div><?php endforeach; ?>
+<?php foreach ($rows as $x): ?><div class="card"><strong><?= post_text('event.title',(int)$x['id'],pick($x,'title')) ?></strong> <span class="badge sand"><?= e(fmt_date((int)$x['starts_at'])) ?></span><?php if ($x['place'] !== ''): ?><div class="muted small"><?= post_text('event.place',(int)$x['id'],$x['place']) ?></div><?php endif; ?><?= post_text('event.body',(int)$x['id'],pick($x,'body'),true) ?><?php if (preg_match('#^https?://#', (string)$x['link'])): ?><p><a href="<?= e($x['link']) ?>" target="_blank" rel="noopener nofollow"><?= e(L('المزيد', 'More')) ?></a></p><?php endif; ?></div><?php endforeach; ?>
 <?php page(L('الفعاليات', 'Events'), ob_get_clean());
 }
 
@@ -148,7 +149,7 @@ function h_quote_new(int $eid): void
 <div class="xb-who">
 <span class="av g" aria-hidden="true"><?= e(initial($x['name'])) ?></span>
 <div><strong dir="auto"><?= e($x['name']) ?></strong> <?= expert_booking_badge($x) ?>
-<div class="xb-meta"><?= expert_booking_rating($x) ?> <span dir="auto"><?= e($x['expert_title']) ?></span></div></div>
+<div class="xb-meta"><?= expert_booking_rating($x) ?> <span dir="auto"><?= post_text('expert.expert_title',$eid,$x['expert_title']) ?></span></div></div>
 </div>
 <p class="muted small"><?= e(L('يرسل الخبير الموعد والسعر لتوافق عليهما قبل تأكيد الحجز.', 'You’ll get a proposed time and price to accept before your booking is confirmed.')) ?></p>
 <?= errs($err) ?>
@@ -346,7 +347,7 @@ function h_order_new(int $lid): void
         flash('err', t('err_toomany')); redirect('/market/' . $lid);
     }
     ob_start(); ?>
-<div class="card narrow"><h1><?= e(L('اطلب عبر بيدار', 'Order through Bidar')) ?></h1><p><strong><?= e($l['title']) ?></strong> · <?= price_text($l) ?></p>
+<div class="card narrow"><h1><?= e(L('اطلب عبر بيدار', 'Order through Bidar')) ?></h1><p><strong><?= listing_title_html((int)$l['id'],$l['title'],$l['status']) ?></strong> · <?= price_text($l) ?></p>
 <form method="post" class="form"><?= csrf_field() ?><label><?= e(L('الكمية', 'Quantity')) ?><input name="qty" maxlength="40"></label><label><?= e(L('ملاحظة', 'Note')) ?><input name="note" maxlength="300"></label>
 <div class="notice"><?= e(L('الدفع والتسليم يتمان بينك وبين البائع. بيدار لا تتعامل مع الأموال، وتسجّل فقط أن الطرفين أكدا الاتفاق.', 'Payment and delivery are between you and the seller. Bidar handles no money; it only records that both sides confirmed.')) ?></div>
 <button class="btn" type="submit"><?= e(L('أرسل الطلب', 'Send order')) ?></button></form></div>
@@ -356,7 +357,7 @@ function h_order_new(int $lid): void
 function h_order(int $id): void
 {
     $u = require_login();
-    $o = one('SELECT o.*, l.title, b.name AS bname, s.name AS sname FROM orders o JOIN listings l ON l.id = o.listing_id JOIN users b ON b.id = o.buyer_id JOIN users s ON s.id = o.seller_id WHERE o.id = ?', [$id]);
+    $o = one('SELECT o.*, l.title, l.status AS listing_status, b.name AS bname, s.name AS sname FROM orders o JOIN listings l ON l.id = o.listing_id JOIN users b ON b.id = o.buyer_id JOIN users s ON s.id = o.seller_id WHERE o.id = ?', [$id]);
     if (!$o || !in_array((int)$u['id'], [(int)$o['buyer_id'], (int)$o['seller_id']], true)) { not_found(); return; }
     $isb = (int)$o['buyer_id'] === (int)$u['id']; $other = $isb ? (int)$o['seller_id'] : (int)$o['buyer_id'];
     if (is_post()) {
@@ -370,10 +371,10 @@ function h_order(int $id): void
         }
         redirect('/orders/' . $id);
     }
-    $o = one('SELECT o.*, l.title, b.name AS bname, s.name AS sname FROM orders o JOIN listings l ON l.id = o.listing_id JOIN users b ON b.id = o.buyer_id JOIN users s ON s.id = o.seller_id WHERE o.id = ?', [$id]);
+    $o = one('SELECT o.*, l.title, l.status AS listing_status, b.name AS bname, s.name AS sname FROM orders o JOIN listings l ON l.id = o.listing_id JOIN users b ON b.id = o.buyer_id JOIN users s ON s.id = o.seller_id WHERE o.id = ?', [$id]);
     $mine = $isb ? $o['buyer_ok'] : $o['seller_ok'];
     ob_start(); ?>
-<article class="card"><div class="head"><h1><?= e($o['title']) ?></h1><span class="badge sand"><?= e(order_status_label($o['status'])) ?></span></div>
+<article class="card"><div class="head"><h1><?= listing_title_html((int)$o['listing_id'],$o['title'],$o['listing_status']) ?></h1><span class="badge sand"><?= e(order_status_label($o['status'])) ?></span></div>
 <p><?= e($isb ? L('البائع: ', 'Seller: ') . $o['sname'] : L('المشتري: ', 'Buyer: ') . $o['bname']) ?></p>
 <p><?= e(L('الكمية: ', 'Quantity: ') . $o['qty']) ?> <?= $o['note'] !== '' ? '· ' . e($o['note']) : '' ?></p>
 <form method="post" class="form"><?= csrf_field() ?>
@@ -399,18 +400,19 @@ function h_my_listings(): void
                 garden_tx(function () use ($l) {
                     q('DELETE FROM listings WHERE id=?',[$l['id']]);
                     q('DELETE FROM listing_wilayats WHERE listing_id=?',[$l['id']]);
+                    q("DELETE FROM post_translations WHERE kind='listing' AND record_id=?",[$l['id']]);
                 });
             }
         }
         redirect('/my-listings');
     }
     $rows = market_with_areas(all('SELECT * FROM listings WHERE user_id = ? ORDER BY id DESC', [$u['id']]));
-    $ord = all('SELECT o.*, l.title FROM orders o JOIN listings l ON l.id = o.listing_id WHERE o.buyer_id = ? OR o.seller_id = ? ORDER BY o.id DESC LIMIT 30', [$u['id'], $u['id']]);
+    $ord = all('SELECT o.*, l.title, l.status AS listing_status FROM orders o JOIN listings l ON l.id = o.listing_id WHERE o.buyer_id = ? OR o.seller_id = ? ORDER BY o.id DESC LIMIT 30', [$u['id'], $u['id']]);
     $sn = ['active' => t('st_active'), 'sold' => t('st_sold'), 'pending' => t('st_pending'), 'expired' => L('منتهٍ', 'Expired'), 'removed' => L('محذوف', 'Removed')];
     ob_start(); ?>
 <div class="head"><h1><?= e(L('إعلاناتي', 'My listings')) ?></h1><a class="btn" href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a></div>
 <?php if (!$rows): ?><div class="card center"><p><?= e(t('none_yet')) ?></p></div><?php endif; ?>
-<?php foreach ($rows as $l): ?><div class="card"><a href="<?= e(url('/market/' . $l['id'])) ?>"><strong><?= e($l['title']) ?></strong></a> <span class="badge sand"><?= e($sn[$l['status']] ?? $l['status']) ?></span> <span class="muted small"><?= e(plural((int)val('SELECT COUNT(DISTINCT user_id) FROM taps WHERE listing_id = ?', [$l['id']]), ['طلب رقمك عضو واحد', 'طلب رقمك عضوان', 'طلب رقمك %d أعضاء', 'طلب رقمك %d عضواً'], ['%d member asked for your number', '%d members asked for your number'])) ?></span>
+<?php foreach ($rows as $l): ?><div class="card"><a href="<?= e(url('/market/' . $l['id'])) ?>"><strong><?= listing_title_html((int)$l['id'],$l['title'],$l['status']) ?></strong></a> <span class="badge sand"><?= e($sn[$l['status']] ?? $l['status']) ?></span> <span class="muted small"><?= e(plural((int)val('SELECT COUNT(DISTINCT user_id) FROM taps WHERE listing_id = ?', [$l['id']]), ['طلب رقمك عضو واحد', 'طلب رقمك عضوان', 'طلب رقمك %d أعضاء', 'طلب رقمك %d عضواً'], ['%d member asked for your number', '%d members asked for your number'])) ?></span>
 <p class="small muted"><?= icon('pin') ?> <?= e(market_area_label($l)) ?></p>
 <form method="post" class="actions"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$l['id'] ?>">
 <a class="btn ghost small" href="<?= e(url('/my-listings?areas='.$l['id'])) ?>"><?= e(L('تعديل الولايات','Edit wilayats')) ?></a>
@@ -420,6 +422,6 @@ function h_my_listings(): void
 <p class="small muted"><?= e(L('تنتهي الإعلانات بعد 30 يوماً وتجدّدها بضغطة.', 'Listings expire after 30 days; renew with one tap.')) ?></p>
 <h2><?= e(L('طلباتي', 'My orders')) ?></h2>
 <?php if (!$ord): ?><div class="card center"><p><?= e(t('none_yet')) ?></p></div><?php endif; ?>
-<div class="list"><?php foreach ($ord as $o): ?><a class="qcard" href="<?= e(url('/orders/' . $o['id'])) ?>"><div><strong><?= e($o['title']) ?></strong> <span class="badge sand"><?= e(order_status_label($o['status'])) ?></span><div class="muted small"><?= e((int)$o['buyer_id'] === (int)$u['id'] ? L('أنا المشتري', 'I am the buyer') : L('أنا البائع', 'I am the seller')) ?> · <?= e(ago((int)$o['created_at'])) ?></div></div></a><?php endforeach; ?></div>
+<div class="list"><?php foreach ($ord as $o): ?><a class="qcard" href="<?= e(url('/orders/' . $o['id'])) ?>"><div><strong><?= listing_title_html((int)$o['listing_id'],$o['title'],$o['listing_status']) ?></strong> <span class="badge sand"><?= e(order_status_label($o['status'])) ?></span><div class="muted small"><?= e((int)$o['buyer_id'] === (int)$u['id'] ? L('أنا المشتري', 'I am the buyer') : L('أنا البائع', 'I am the seller')) ?> · <?= e(ago((int)$o['created_at'])) ?></div></div></a><?php endforeach; ?></div>
 <?php page(L('إعلاناتي', 'My listings'), ob_get_clean(), ['noindex' => true]);
 }

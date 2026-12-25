@@ -209,7 +209,7 @@ function h_account(): void
         }
         redirect('/account');
     }
-    $myq = all('SELECT id,title,group_id,answers_count,created_at FROM questions WHERE user_id = ? ORDER BY id DESC LIMIT 20', [$u['id']]);
+    $myq = all('SELECT id,title,group_id,answers_count,created_at,status FROM questions WHERE user_id = ? ORDER BY id DESC LIMIT 20', [$u['id']]);
     $n = fn(string $sql) => (int)val($sql);
     page(t('nav_account'), view('account', ['u' => $u, 'myq' => $myq, 'todo' => $u['is_admin'] ? array_sum(array_column(admin_work(), 1)) : 0,
         'review' => is_expert($u) ? $n("SELECT COUNT(*) FROM diagnoses WHERE status = 'review'") : 0]), ['noindex' => true]);

@@ -36,6 +36,7 @@ function dispatch(): void
     if (bidar_expert_host() && expert_dispatch($path)) return;
     if ($path==='/admin') header('Cache-Control: private, no-store');
     if ($path === '/garden/device') { garden_device(); return; }
+    if ($path==='/post-translation') { h_post_translation(); return; }
     maybe_housekeeping();
 
     if (preg_match('#^/questions/([1-9]\d*)(?:/answers/([1-9]\d*))?/delete$#', $path, $m)) {

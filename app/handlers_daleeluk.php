@@ -86,7 +86,7 @@ function h_crop(string $slug): void
         'qs' => all("SELECT * FROM questions WHERE crop = ? AND group_id = 0 AND status = 'visible' ORDER BY last_activity DESC LIMIT 3", [$slug]),
         'ex' => all("SELECT id,name,expert_level,expert_title FROM users u WHERE ".approved_expert_sql()." ORDER BY (wilayat = ?) DESC, id LIMIT 2", [$wil]),
         'ls' => all("SELECT * FROM listings WHERE status = 'active' AND category <> 'chem' AND (title LIKE ? OR title LIKE ?) ORDER BY id DESC LIMIT 3", ['%' . crops()[$slug][0] . '%', '%' . crops()[$slug][1] . '%']),
-        'grp' => one('SELECT slug,name_ar,name_en FROM groups_ WHERE crop = ? AND status = ? LIMIT 1', [$slug, 'active'])]));
+        'grp' => one('SELECT id,slug,name_ar,name_en FROM groups_ WHERE crop = ? AND status = ? LIMIT 1', [$slug, 'active'])]));
 }
 
 function kind_label(string $k): string { return ['pest' => L('آفة', 'Pest'), 'disease' => L('مرض', 'Disease'), 'disorder' => L('اضطراب', 'Disorder')][$k] ?? $k; }

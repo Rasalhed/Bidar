@@ -7,14 +7,14 @@
     <span class="av g xl" aria-hidden="true"><?= e(initial($x['name'])) ?></span>
     <div>
       <h1 dir="auto"><?= e($x['name']) ?></h1>
-      <?php if ($x['expert_title']!==''): ?><p dir="auto"><?= e($x['expert_title']) ?></p><?php endif; ?>
+      <?php if ($x['expert_title']!==''): ?><p dir="auto"><?= post_text('expert.expert_title',$id,$x['expert_title']) ?></p><?php endif; ?>
       <div class="xb-meta"><?= expert_booking_badge($x) ?><?= expert_booking_rating($x) ?>
         <?php if ($x['wilayat']!==''): ?><span class="inline"><?= icon('pin') ?><?= e(wilayat_name($x['wilayat'])) ?></span><?php endif; ?>
       </div>
     </div>
   </div>
   <p class="small muted"><?= e(expert_evidence($x['expert_level'])) ?></p>
-  <?php if (trim((string)$x['expert_bio'])!==''): ?><div class="prose" dir="auto"><?= nl2p($x['expert_bio']) ?></div><?php endif; ?>
+  <?php if (trim((string)$x['expert_bio'])!==''): ?><div class="prose" dir="auto"><?= post_text('expert.expert_bio',$id,$x['expert_bio'],true) ?></div><?php endif; ?>
   <?= expert_booking_chips($x) ?>
   <div class="xb-actions">
     <?php if ($id!==$uid): ?><a class="btn" href="<?= e(url('/growers/'.$id.'/request')) ?>"><?= icon('calendar') ?><?= e(L('احجز استشارة','Book an expert')) ?></a>
@@ -32,9 +32,9 @@
 </div>
 <?php endif; ?>
 <?php if ($ans): ?><section><h2><?= e(L('من إجاباته', 'Recent answers')) ?></h2><div><?php foreach ($ans as $a): ?>
-<a class="qrow" href="<?= e(url('/questions/'.$a['question_id'].'#a'.$a['id'])) ?>"><div><h3 dir="auto"><?= e($a['title']) ?></h3><p class="muted small" dir="auto"><?= e(clip((string)$a['body'],120)) ?></p></div></a>
+<a class="qrow" href="<?= e(url('/questions/'.$a['question_id'].'#a'.$a['id'])) ?>"><div><h3 dir="auto"><?= post_text('q.title',(int)$a['question_id'],$a['title']) ?></h3><p class="muted small" dir="auto"><?= post_text('a.body',(int)$a['id'],(string)$a['body'],false,120) ?></p></div></a>
 <?php endforeach; ?></div></section><?php endif; ?>
 <?php if ($gs): ?><section><h2><?= e(L('من أدلته', 'Published guides')) ?></h2><div class="lc"><?php foreach ($gs as $g): ?>
-<a href="<?= e(url('/guides/'.$g['slug'])) ?>"><span class="grow"><?= e(guide_title($g)) ?></span><span class="end"><?= icon('chev') ?></span></a>
+<a href="<?= e(url('/guides/'.$g['slug'])) ?>"><span class="grow"><?= guide_title_html($g) ?></span><span class="end"><?= icon('chev') ?></span></a>
 <?php endforeach; ?></div></section><?php endif; ?>
 </div>

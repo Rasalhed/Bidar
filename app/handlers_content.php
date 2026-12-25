@@ -54,7 +54,7 @@ function home_visitor(array $alerts, string $tip, int $month): void
     page(t('site_name'), view('welcome', ['alerts' => $alerts, 'tip' => $tip, 'season' => $season, 'points' => $points,
         'fixes' => all("SELECT slug,name_ar,name_en,kind,crop FROM library WHERE published = 1 ORDER BY (kind = 'disorder') DESC, id LIMIT 3"),
         'guides' => (int)val('SELECT COUNT(*) FROM guides WHERE published = 1') > 0,
-        'example' => one("SELECT q.id, q.title, a.body AS answer, u.id AS uid, u.name AS uname, u.expert_level FROM questions q JOIN answers a ON a.question_id = q.id JOIN users u ON u.id = a.user_id WHERE q.status = 'visible' AND q.group_id = 0 AND a.status = 'visible' AND ".approved_expert_sql()." ORDER BY (a.id = q.best_answer) DESC, a.id DESC LIMIT 1"),
+        'example' => one("SELECT q.id, q.title, a.id AS answer_id, a.body AS answer, u.id AS uid, u.name AS uname, u.expert_level FROM questions q JOIN answers a ON a.question_id = q.id JOIN users u ON u.id = a.user_id WHERE q.status = 'visible' AND q.group_id = 0 AND a.status = 'visible' AND ".approved_expert_sql()." ORDER BY (a.id = q.best_answer) DESC, a.id DESC LIMIT 1"),
         'problem' => one("SELECT * FROM library WHERE published = 1 ORDER BY (slug = 'citrus-leafminer') DESC, id LIMIT 1")]));
 }
 
@@ -82,6 +82,19 @@ function h_home(): void
 
 function guide_title(array $g): string { return pick($g, 'title'); }
 function guide_body(array $g): string { return pick($g, 'body'); }
+
+// Preserve curated translations and their existing source-text disclosure.
+function guide_reader_id(array $g, string $field='title'): int
+{
+    if (empty($g['published']) || empty($g['author_id'])) return 0;
+    $english = public_guidance_text((string)($g[$field.'_en'] ?? ''));
+    return tr_text($english)===$english ? (int)$g['id'] : 0;
+}
+
+function guide_title_html(array $g): string
+{
+    return post_text('guide.title',guide_reader_id($g),guide_title($g));
+}
 
 function h_guides(): void
 {
@@ -128,7 +141,7 @@ function h_expert(int $id): void
         AND r.id IS NULL ORDER BY q.id DESC LIMIT 1",[$uid,$id]) : null;
     $ans=all("SELECT a.id,a.question_id,a.body,q.title FROM answers a JOIN questions q ON q.id=a.question_id
         WHERE a.user_id=? AND a.status='visible' AND q.status='visible' AND q.group_id=0 ORDER BY a.id DESC LIMIT 5",[$id]);
-    $gs=all('SELECT slug,title_ar,title_en FROM guides WHERE author_id=? AND published=1 ORDER BY id DESC LIMIT 10',[$id]);
+    $gs=all('SELECT id,slug,title_ar,title_en,author_id,published FROM guides WHERE author_id=? AND published=1 ORDER BY id DESC LIMIT 10',[$id]);
     $stats=one("SELECT COUNT(*) AS answers,COUNT(CASE WHEN q.best_answer=a.id THEN 1 END) AS best
         FROM answers a JOIN questions q ON q.id=a.question_id
         WHERE a.user_id=? AND a.status='visible' AND q.status='visible' AND q.group_id=0",[$id]);
@@ -148,6 +161,7 @@ function h_static(string $which): void
 <article class="stack solo"><h1><?= e(t($key)) ?></h1>
 <p class="notice"><?= e(t('legal_draft')) ?></p>
 <div class="prose"><?= nl2p(t($key . '_body')) ?></div>
+<?php if ($which==='privacy') echo post_translation_notice(); ?>
 <?php if (cfg('contact_email')): ?><p class="small"><?= e(t('contact')) ?>: <span dir="ltr"><?= e(cfg('contact_email')) ?></span></p><?php endif; ?></article>
 <?php page(t($key), ob_get_clean());
 }

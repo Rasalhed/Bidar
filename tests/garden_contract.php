@@ -238,4 +238,6 @@ require __DIR__.'/first_name.php';
 require __DIR__.'/locales.php';
 require __DIR__.'/community_levels.php';
 require __DIR__.'/grower_help.php';
+require __DIR__.'/post_provider.php';
+require __DIR__.'/post_translation.php';
 require __DIR__.'/market_coverage.php';

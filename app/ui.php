@@ -68,10 +68,16 @@ function q_row(array $r): string
     $thumb = first_photo('q', $id);
     $expert = (int)val("SELECT COUNT(*) FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' AND " . approved_expert_sql(), [$id]) > 0;
     $meta = array_filter([$r['crop'] ? crop_name((string)$r['crop']) : '', $r['wilayat'] ? wilayat_name((string)$r['wilayat']) : '', ago((int)$r['created_at'])]);
-    return '<a class="qrow" href="' . e(url('/questions/' . $id)) . '"><div class="grow"><h3 dir="auto">' . e($r['title']) . '</h3><div class="meta">'
+    return '<a class="qrow" href="' . e(url('/questions/' . $id)) . '"><div class="grow"><h3 dir="auto">' . post_text('q.title',$id,$r['title']) . '</h3><div class="meta">'
         . ($expert ? '<span class="trust expert">' . icon('shield') . e(L('أجاب خبير', 'Expert answered')) . '</span>' : '')
         . '<span>' . e($n ? answers_text($n) : L('بانتظار إجابة', 'Waiting for an answer')) . '</span><span>' . e(implode(' · ', $meta)) . '</span></div></div>'
         . ($thumb ? '<img src="' . e($thumb) . '" alt="" width="76" height="76" loading="lazy">' : '') . '</a>';
+}
+
+/** Hidden and pending items also appear in private order and seller screens. */
+function listing_title_html(int $id, string $title, string $status): string
+{
+    return in_array($status,['active','sold'],true) ? post_text('listing.title',$id,$title) : e($title);
 }
 
 /** One listing in the market grid. */
@@ -79,7 +85,7 @@ function product_card(array $r): string
 {
     $thumb = first_photo('l', (int)$r['id']);
     return '<a class="pcard" href="' . e(url('/market/' . $r['id'])) . '">' . ($thumb ? '<img src="' . e($thumb) . '" alt="" loading="lazy">' : no_photo())
-        . '<div class="pb"><h3 dir="auto">' . e($r['title']) . '</h3><span class="price">' . price_text($r) . '</span>'
+        . '<div class="pb"><h3 dir="auto">' . post_text('listing.title',(int)$r['id'],$r['title']) . '</h3><span class="price">' . price_text($r) . '</span>'
         . ($r['wilayat'] ? '<span class="muted small">' . e(market_area_label($r,true)) . '</span>' : '')
         . (!empty($r['trusted']) ? '<span class="badge ok">' . e(L('بائع موثّق', 'Verified seller')) . '</span>' : '') . '</div></a>';
 }
@@ -88,13 +94,13 @@ function product_card(array $r): string
 function mini_listing(array $r): string
 {
     $thumb = first_photo('l', (int)$r['id']);
-    return '<a href="' . e(url('/market/' . $r['id'])) . '"><span class="ico">' . ($thumb ? '<img src="' . e($thumb) . '" alt="" loading="lazy">' : icon('store')) . '</span><span class="grow" dir="auto">' . e($r['title']) . '</span><span class="price">' . price_text($r) . '</span></a>';
+    return '<a href="' . e(url('/market/' . $r['id'])) . '"><span class="ico">' . ($thumb ? '<img src="' . e($thumb) . '" alt="" loading="lazy">' : icon('store')) . '</span><span class="grow" dir="auto">' . post_text('listing.title',(int)$r['id'],$r['title']) . '</span><span class="price">' . price_text($r) . '</span></a>';
 }
 
 function expert_row(array $x): string
 {
-    return '<a href="' . e(url('/expert/' . $x['id'])) . '"><span class="av g">' . e(initial((string)$x['name'])) . '</span><span class="grow"><b>' . e($x['name']) . '</b><span class="sub">' . user_badge($x) . ' ' . e((string)($x['expert_title'] ?? '')) . '</span>'
-        . (!empty($x['expert_specialties']) ? '<span class="sub">' . e($x['expert_specialties']) . '</span>' : '') . '</span><span class="end">' . icon('chev') . '</span></a>';
+    return '<a href="' . e(url('/expert/' . $x['id'])) . '"><span class="av g">' . e(initial((string)$x['name'])) . '</span><span class="grow"><b>' . e($x['name']) . '</b><span class="sub">' . user_badge($x) . ' ' . post_text('expert.expert_title',(int)$x['id'],(string)($x['expert_title'] ?? '')) . '</span>'
+        . (!empty($x['expert_specialties']) ? '<span class="sub">' . post_text('expert.expert_specialties',(int)$x['id'],$x['expert_specialties']) . '</span>' : '') . '</span><span class="end">' . icon('chev') . '</span></a>';
 }
 
 /** Community sections. */

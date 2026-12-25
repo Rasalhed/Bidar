@@ -69,8 +69,8 @@ function expert_booking_chips(array $x): string
     $tags=expert_booking_tags($x['expert_specialties']);
     if (!$tags) return '';
     $parts=[];
-    foreach ($tags as $name) {
-        $parts[]='<a class="xb-tag" dir="auto" href="'.e(url('/experts?tag='.rawurlencode($name))).'">'.e($name).'</a>';
+    foreach ($tags as $index=>$name) {
+        $parts[]='<a class="xb-tag" dir="auto" href="'.e(url('/experts?tag='.rawurlencode($name))).'">'.post_text('expert.tag'.$index,(int)$x['id'],$name).'</a>';
     }
     return '<div class="xb-tags">'.implode('',$parts).'</div>';
 }
@@ -86,13 +86,13 @@ function expert_card(array $x): string
   <div class="xb-who">
     <span class="av g" aria-hidden="true"><?= e(initial($x['name'])) ?></span>
     <a class="xb-name" href="<?= $profile ?>"><div><strong><?= e($x['name']) ?></strong> <?= expert_booking_badge($x) ?></div>
-    <?php if ($x['expert_title']!==''): ?><span class="sub" dir="auto"><?= e($x['expert_title']) ?></span><?php endif; ?></a>
+    <?php if ($x['expert_title']!==''): ?><span class="sub" dir="auto"><?= post_text('expert.expert_title',$id,$x['expert_title']) ?></span><?php endif; ?></a>
   </div>
   <p class="small muted"><?= e(expert_evidence($x['expert_level'])) ?></p>
   <div class="xb-meta"><?= expert_booking_rating($x) ?>
     <?php if ($x['wilayat']!==''): ?><span class="inline"><?= icon('pin') ?><?= e(wilayat_name($x['wilayat'])) ?></span><?php endif; ?>
   </div>
-  <?php if ($bio!==''): ?><p dir="auto"><?= e(clip($bio,200)) ?></p><?php endif; ?>
+  <?php if ($bio!==''): ?><p dir="auto"><?= post_text('expert.expert_bio',$id,$x['expert_bio'],false,200) ?></p><?php endif; ?>
   <?= expert_booking_chips($x) ?>
   <div class="xb-actions">
     <a class="link" href="<?= $profile ?>"><?= e(L('الملف الشخصي','View profile')) ?></a>

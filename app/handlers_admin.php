@@ -51,7 +51,10 @@ function h_admin(): void
                 }
                 flash('ok', t('saved'));
                 break;
-            case 'guide_delete': q('DELETE FROM guides WHERE id = ?', [$id]); break;
+            case 'guide_delete':
+                q('DELETE FROM guides WHERE id = ?', [$id]);
+                q("DELETE FROM post_translations WHERE kind='guide' AND record_id=?",[$id]);
+                break;
         }
         redirect('/admin?tab=' . urlencode($tab));
     }

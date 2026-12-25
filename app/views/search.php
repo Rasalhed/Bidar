@@ -20,7 +20,7 @@
 </section>
 <?php endif; ?>
 <?php if (!empty($res['q'])): ?><section><h2><?= e(L('الأسئلة', 'Questions')) ?></h2><div><?php foreach ($res['q'] as $r) echo q_row($r); ?></div></section><?php endif; ?>
-<?php if (!empty($res['g'])): ?><section><h2><?= e(L('الأدلة', 'Guides')) ?></h2><div class="lc"><?php foreach ($res['g'] as $r): ?><a href="<?= e(url('/guides/' . $r['slug'])) ?>"><span class="grow"><b><?= e(guide_title($r)) ?></b></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div></section><?php endif; ?>
+<?php if (!empty($res['g'])): ?><section><h2><?= e(L('الأدلة', 'Guides')) ?></h2><div class="lc"><?php foreach ($res['g'] as $r): ?><a href="<?= e(url('/guides/' . $r['slug'])) ?>"><span class="grow"><b><?= guide_title_html($r) ?></b></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div></section><?php endif; ?>
 <?php if (!empty($res['l'])): ?><section><h2><?= e(L('السوق', 'Market')) ?></h2><div class="lc"><?php foreach ($res['l'] as $r) echo mini_listing($r); ?></div></section><?php endif; ?>
 <?php if (!empty($res['x'])): ?><section><h2><?= e(L('الخبراء', 'Experts')) ?></h2><div class="lc"><?php foreach ($res['x'] as $x) echo expert_row($x); ?></div></section><?php endif; ?>
 </div>

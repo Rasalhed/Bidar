@@ -77,6 +77,7 @@ $choices = [
 <textarea name="note" rows="3" dir="auto" maxlength="800"><?= e($profile['note']) ?></textarea>
 <span class="hint"><?= e(L('تبقى هذه الملاحظة خاصة باللجنة والإدارة.', 'Only the panel and administrators can see this note.')) ?></span></label>
 </section>
+<?= post_translation_notice() ?>
 <button class="btn" type="submit"><?= e($approved ? L('إرسال التعديلات للمراجعة','Submit changes for review') : L('إرسال الطلب للمراجعة','Submit for review')) ?><?= icon('forward') ?></button>
 </form>
 <?php endif; ?>

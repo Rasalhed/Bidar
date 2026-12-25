@@ -53,8 +53,8 @@
 <details data-shelf>
 <summary><?= icon($key==='crops'?'leaf':($key==='care-tools'?'calendar':'book')) ?><span><?= e($group['title']) ?></span><small><?= count($group['items']) ?></small></summary>
 <ul>
-<?php foreach ($group['items'] as [$href,$label,$keywords]): ?>
-<li data-keywords="<?= e($keywords) ?>"><a href="<?= e(url($href)) ?>"><bdi><?= e($label) ?></bdi><?= icon('chev') ?></a></li>
+<?php foreach ($group['items'] as [$href,$label,$keywords,$guideId]): ?>
+<li data-keywords="<?= e($keywords) ?>"><a href="<?= e(url($href)) ?>"><bdi><?= $guideId ? post_text('guide.title',$guideId,$label) : e($label) ?></bdi><?= icon('chev') ?></a></li>
 <?php endforeach; ?>
 </ul>
 </details>

@@ -89,6 +89,10 @@ function page(string $title, string $html, array $o = []): void
     $home = $path === '/';
     $adminSite = bidar_admin_host();
     $expertSite = bidar_expert_host();
+    $html = post_cached_html($html);
+    $bulletin = $home || $adminSite || $expertSite ? '' : post_cached_html(alerts_strip($u));
+    $postReader = !$adminSite && !$expertSite && ($path==='/ask' || str_contains($html,' data-post-text="')
+        || str_contains($bulletin,' data-post-text="'));
     $back = $home ? false : ($o['back'] ?? parent_path($path));
     if ($expertSite && $back !== false) $back = $path === '/expert/apply' ? false : ($back === '/account' ? '/expert/apply' : $back);
     $css = (int)filemtime(PUBLIC_DIR . '/assets/app.css');
@@ -126,6 +130,10 @@ foreach ($expertAssets as $style): ?>
 <?php foreach (['/expert/apply'=>'expert-apply','/expert-advice'=>'expert-advice'] as $route=>$file): if ($path===$route): ?>
 <script src="<?= e(asset($file.'.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/'.$file.'.js') ?>" defer></script>
 <?php endif; endforeach; ?>
+<?php if ($postReader): ?>
+<link rel="stylesheet" href="<?= e(asset('post-translation.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/post-translation.css') ?>">
+<script src="<?= e(asset('post-translation.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/post-translation.js') ?>" defer></script>
+<?php endif; ?>
 <?php if ($adminSite || $path==='/admin' || $path==='/protocols' || $path==='/research'): ?>
 <link rel="stylesheet" href="<?= e(asset('admin.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/admin.css') ?>">
 <?php endif; ?>
@@ -174,9 +182,10 @@ foreach ($expertAssets as $style): ?>
 <?php endif; ?>
 <?php endif; ?>
 </div></header>
-<?= $home || $adminSite || $expertSite ? '' : alerts_strip($u) ?>
+<?= $bulletin ?>
 <main class="wrap" id="content">
 <?php foreach (flashes() as [$ty, $m]): ?><div class="flash <?= e($ty) ?>" role="status"><?= e($m) ?></div><?php endforeach; ?>
+<?php if ($postReader) echo view('post_translation'); ?>
 <?= $html ?>
 <?php if (preg_match('~^/(crops|library|questions|market|guides)/[a-z0-9-]+$~D', $path)): ?>
 <div class="page-actions">

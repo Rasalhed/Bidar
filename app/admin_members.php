@@ -17,6 +17,7 @@ function erase_member_account(int $id): void
             'DG'=>['SELECT id FROM diagnoses WHERE user_id=?',[$id]],
         ];
         $files=detach_content_links($targets);
+        q("DELETE FROM post_translations WHERE kind='expert' AND record_id=?",[$id]);
         foreach (all("SELECT doc_path FROM verif_requests WHERE user_id=? AND doc_path<>''",[$id]) as $r) $files[] = $r['doc_path'];
 
         // Leave other people's questions intact, with accurate best answers, reply and vote counts.

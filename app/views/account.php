@@ -13,7 +13,7 @@
 <?php if (!$myq): ?><p class="muted"><?= e(L('لم تكتب سؤالاً أو منشوراً بعد.', 'You haven’t posted yet.')) ?></p>
 <?php else: ?><ul class="rows">
 <?php foreach ($myq as $r): ?><li>
-<a class="grow" href="<?= e(url('/questions/' . $r['id'])) ?>" dir="auto"><?= e($r['title']) ?><span class="sub"><?= e(answers_text((int)$r['answers_count']) . ' · ' . ago((int)$r['created_at'])) ?></span></a>
+<a class="grow" href="<?= e(url('/questions/' . $r['id'])) ?>" dir="auto"><?= $r['status']==='visible' ? post_text('q.title',(int)$r['id'],$r['title']) : e($r['title']) ?><span class="sub"><?= e(answers_text((int)$r['answers_count']) . ' · ' . ago((int)$r['created_at'])) ?></span></a>
 <?= forum_delete_link($r,null,true) ?>
 </li><?php endforeach; ?></ul><?php endif; ?></section>
 <section><h2><?= e(L('الإعدادات', 'Settings')) ?></h2><div class="lc">

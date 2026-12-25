@@ -47,9 +47,9 @@ function h_expert_entry(): void
 function expert_reading_groups(): array
 {
     $groups=[];
-    $add=static function(string $key, string $title, string $href, string $label, string $keywords='') use (&$groups): void {
+    $add=static function(string $key, string $title, string $href, string $label, string $keywords='', int $guideId=0) use (&$groups): void {
         $groups[$key]['title']=$title;
-        $groups[$key]['items'][]=[$href,$label,$keywords];
+        $groups[$key]['items'][]=[$href,$label,$keywords,$guideId];
     };
     $practical=L('العناية والتربة','Care & soil');
     $add('care-tools',$practical,'/care',L('تقويم العناية','Care calendar'));
@@ -60,9 +60,9 @@ function expert_reading_groups(): array
         $add('crops',L('أدلة المحاصيل','Crop guides'),'/crops/'.$slug,L($names[0],$names[1]),$names[0].' '.$names[1]);
     }
     $topics=guide_topics();
-    foreach (all('SELECT slug,topic,title_ar,title_en FROM guides WHERE published=1 ORDER BY topic,id DESC') as $g) {
+    foreach (all('SELECT id,slug,topic,title_ar,title_en,author_id,published FROM guides WHERE published=1 ORDER BY topic,id DESC') as $g) {
         $key=isset($topics[$g['topic']]) ? $g['topic'] : 'general';
-        $add('guides-'.$key,topic_name($key) ?: L('أدلة عامة','General guides'),'/guides/'.$g['slug'],guide_title($g),$g['title_ar'].' '.$g['title_en']);
+        $add('guides-'.$key,topic_name($key) ?: L('أدلة عامة','General guides'),'/guides/'.$g['slug'],guide_title($g),$g['title_ar'].' '.$g['title_en'],guide_reader_id($g));
     }
     $crops=crops();
     foreach (all('SELECT slug,name_ar,name_en,crop FROM library WHERE published=1 ORDER BY '.(lang()==='ar'?'name_ar':'name_en')) as $r) {

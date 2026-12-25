@@ -43,7 +43,7 @@ function h_ask_similar(): void
     $rows = similar_questions(qs('s'));
     if (!$rows) return;
     echo '<strong>' . e(L('ربما أُجيب عن سؤالك:', 'This may already be answered:')) . '</strong>';
-    foreach ($rows as $r) echo '<a href="' . e(url('/questions/' . $r['id'])) . '" target="_blank" rel="noopener" dir="auto">' . e($r['title']) . '</a>';
+    foreach ($rows as $r) echo '<a href="' . e(url('/questions/' . $r['id'])) . '" target="_blank" rel="noopener" dir="auto">' . post_text('q.title',(int)$r['id'],$r['title']) . '</a>';
 }
 function similar_questions(string $s, int $not = 0, int $limit = 3): array
 {
@@ -107,7 +107,7 @@ function h_question(int $id): void
     $r = one("SELECT q.*, u.name AS uname, u.banned, u.expert_level, u.seller_verified FROM questions q JOIN users u ON u.id = q.user_id WHERE q.id = ?", [$id]);
     $me = current_user();
     if (!$r || ($r['status'] !== 'visible' && !($me && $me['is_admin']))) { not_found(); return; }
-    $err = []; $translated = '';
+    $err = [];
     if (is_post()) {
         $me = require_login(); csrf_check();
         $act = post('act');
@@ -139,11 +139,6 @@ function h_question(int $id): void
             notify((int)$r['user_id'], 'replies', ['خبير أكد الإجابة الآلية', 'An expert confirmed the AI answer'], $r['title'], '/questions/' . $id);
             redirect('/questions/' . $id);
         }
-        if ($act === 'translate') {
-            $txt = $r['title'] . "\n\n" . $r['body'];
-            $res = ai_run($me, 'qa', 'Translate to ' . language_name() . ' only, no comments: ' . $txt);
-            $translated = $res['ok'] ? $res['text'] : ai_error_text($res['error']);
-        }
         if ($act === 'answer') {
             $body = post('body');
             if (mb_strlen($body) < 2 || mb_strlen($body) > 5000) $err[] = t('err_body_len');
@@ -172,7 +167,7 @@ function h_question(int $id): void
         FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' ORDER BY (a.id = ?) DESC, expert_level DESC, a.id", [$id, (int)$r['best_answer']]);
     $growers = grower_directory(array_merge([(int)$r['user_id']],array_column($ans,'uid')));
     $following = $me && val('SELECT COUNT(*) FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id]);
-    page($r['title'], view('question', ['growers'=>$growers, 'r' => $r, 'me' => $me, 'ans' => $ans, 'err' => $err, 'body' => $err ? post('body') : '', 'translated' => $translated, 'following' => $following, 'more' => similar_questions($r['title'], $id)]), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150), 'back' => (int)$r['group_id'] ? '/groups' : '/questions']);
+    page($r['title'], view('question', ['growers'=>$growers, 'r' => $r, 'me' => $me, 'ans' => $ans, 'err' => $err, 'body' => $err ? post('body') : '', 'following' => $following, 'more' => similar_questions($r['title'], $id)]), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150), 'back' => (int)$r['group_id'] ? '/groups' : '/questions']);
 }
 
 function report_link(string $type, int $id): string

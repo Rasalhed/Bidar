@@ -4,7 +4,7 @@ $greet = (int)date('G') < 12 ? L('صباح الخير، %s', 'Good morning, %s')
 <div class="pagehead"><h1><?= e(sprintf($greet, first_name((string)$u['name']))) ?></h1><p><?= e(fmt_date(now())) ?></p></div>
 <?= garden_switcher($garden) ?>
 <?php foreach (array_slice($alerts, 0, 2) as $a): ?>
-<a class="alertcard" href="<?= e(url('/alerts')) ?>"><span class="k"><?= icon($a['kind'] === 'weather' ? 'warn' : 'megaphone') ?><?= e(($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) . ($a['wilayat'] !== '' ? ' · ' . wilayat_name($a['wilayat']) : '')) ?></span><strong><?= e(pick($a, 'title')) ?></strong><?php if (pick($a, 'body') !== ''): ?><span><?= e(clip(pick($a, 'body'), 160)) ?></span><?php endif; ?></a>
+<a class="alertcard" href="<?= e(url('/alerts')) ?>"><span class="k"><?= icon($a['kind'] === 'weather' ? 'warn' : 'megaphone') ?><?= e(($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) . ($a['wilayat'] !== '' ? ' · ' . wilayat_name($a['wilayat']) : '')) ?></span><strong><?= post_text('alert.title',(int)$a['id'],pick($a,'title')) ?></strong><?php if (pick($a, 'body') !== ''): ?><span><?= post_text('alert.body',(int)$a['id'],pick($a,'body'),false,160) ?></span><?php endif; ?></a>
 <?php endforeach; ?>
 <?= garden_local_card($garden) ?>
 <?= view('chat_link') ?>
@@ -22,7 +22,7 @@ $greet = (int)date('G') < 12 ? L('صباح الخير، %s', 'Good morning, %s')
 </section>
 <?php endif; ?>
 <?php if ($news): ?><section><?= sh(L('ردود ومستجدات', 'Replies and updates'), '/notifications') ?>
-<div class="lc"><?php foreach ($news as $n): ?><a href="<?= e(url($n['link'] !== '' ? $n['link'] : '/notifications')) ?>"><span class="ico"><?= icon(['heal' => 'cam', 'market' => 'store', 'care' => 'palm'][$n['type']] ?? 'chat') ?></span><span class="grow"><b dir="auto"><?= e($n['title']) ?></b><span class="sub"><?= e(ago((int)$n['created_at'])) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div></section><?php endif; ?>
+<div class="lc"><?php foreach (notification_posts($news,true) as $n): ?><a href="<?= e(url($n['link'] !== '' ? $n['link'] : '/notifications')) ?>"><span class="ico"><?= icon(['heal' => 'cam', 'market' => 'store', 'care' => 'palm'][$n['type']] ?? 'chat') ?></span><span class="grow"><b dir="auto"><?= $n['title_html'] ?></b><span class="sub"><?= e(ago((int)$n['created_at'])) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div></section><?php endif; ?>
 <?php if ($checks): ?><section><?= sh(L('فحوص بانتظار خبير', 'Photo checks with an expert'), '/heal/mine') ?>
 <div class="lc"><?php foreach ($checks as $d): ?><a href="<?= e(url('/heal/' . $d['id'])) ?>"><span class="ico"><?= crop_art($d['crop']) ?></span><span class="grow"><b><?= e(crop_name($d['crop'])) ?></b><span class="sub"><?= e(L('أُرسل', 'Sent') . ' ' . ago((int)$d['created_at'])) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div></section><?php endif; ?>
 <a class="healcard" href="<?= e(url('/heal')) ?>"><?= icon('cam') ?><span><strong><?= e(L('نبتة تبدو مريضة؟', 'A plant looks unwell?')) ?></strong><small><?= e(L('صوّرها واعرف السبب المحتمل وما تفعله الآن', 'Photograph it to see the likely cause and what to do now')) ?></small></span></a>

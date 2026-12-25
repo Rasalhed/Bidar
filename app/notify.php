@@ -71,7 +71,7 @@ function alerts_strip(?array $u): string
     }
     if (!$list) return '';
     $a = $list[0];
-    return '<div class="alertbar"><div class="wrap">' . icon($a['kind'] === 'weather' ? 'warn' : 'megaphone') . '<strong>' . e(pick($a, 'title')) . '</strong> <a href="' . e(url('/alerts')) . '">' . e(L('كل التنبيهات', 'All alerts')) . '</a></div></div>';
+    return '<div class="alertbar"><div class="wrap">' . icon($a['kind'] === 'weather' ? 'warn' : 'megaphone') . '<strong>' . post_text('alert.title',(int)$a['id'],pick($a,'title')) . '</strong> <a href="' . e(url('/alerts')) . '">' . e(L('كل التنبيهات', 'All alerts')) . '</a></div></div>';
 }
 
 function h_alerts(): void
@@ -81,9 +81,56 @@ function h_alerts(): void
     ob_start();
     echo '<h1>' . e(L('التنبيهات الرسمية وتنبيهات الطقس', 'Official and weather alerts')) . '</h1>';
     if (!$list) echo '<div class="card center"><p>' . e(L('لا تنبيهات حالياً.', 'No alerts right now.')) . '</p></div>';
-    foreach ($list as $a) echo '<div class="card"><span class="badge sand">' . e($a['kind'] === 'weather' ? L('طقس', 'Weather') : L('رسمي', 'Official')) . '</span>' . ($a['wilayat'] !== '' ? ' <span class="badge ok">' . e(wilayat_name($a['wilayat'])) . '</span>' : '') . '<h2>' . e(pick($a, 'title')) . '</h2>' . nl2p(pick($a, 'body')) . '<p class="muted small">' . e(fmt_date((int)$a['created_at'])) . '</p></div>';
+    foreach ($list as $a) echo '<div class="card"><span class="badge sand">' . e($a['kind'] === 'weather' ? L('طقس', 'Weather') : L('رسمي', 'Official')) . '</span>' . ($a['wilayat'] !== '' ? ' <span class="badge ok">' . e(wilayat_name($a['wilayat'])) . '</span>' : '') . '<h2>' . post_text('alert.title',(int)$a['id'],pick($a,'title')) . '</h2>' . post_text('alert.body',(int)$a['id'],pick($a,'body'),true) . '<p class="muted small">' . e(fmt_date((int)$a['created_at'])) . '</p></div>';
     echo '<p class="notice">' . e(L('تُنشر التنبيهات يدوياً من فريق بيدار نقلاً عن الجهات الرسمية.', 'Alerts are posted by hand by the Bidar team from official sources.')) . '</p>';
     page(L('التنبيهات', 'Alerts'), ob_get_clean());
+}
+
+// Link previews use the same public post revision as the discussion itself.
+// Never forward free-form notification bodies, order details or personal messages.
+function notification_posts(array $rows, bool $titlesOnly=false): array
+{
+    $questions=$answers=$orders=[];
+    foreach ($rows as $i=>$n) {
+        $rows[$i]['title_html']=e($n['title']);
+        $rows[$i]['body_html']=e(clip((string)$n['body'],140));
+        if ($n['type']==='replies' && preg_match('~^/questions/(\d+)(?:#a(\d+))?$~D',$n['link'],$match)) {
+            $questions[(int)$match[1]][]=$i;
+            if (isset($match[2])) $answers[(int)$match[2]]= (int)$match[1];
+        } elseif (!$titlesOnly && $n['type']==='market' && preg_match('~^/orders/(\d+)$~D',$n['link'],$match)) {
+            $orders[(int)$match[1]][]=$i;
+        }
+    }
+    $marks=static fn(array $ids)=>implode(',',array_fill(0,count($ids),'?'));
+    if ($questions) {
+        $visible=all("SELECT id,title FROM questions WHERE id IN (".$marks($questions).") AND status='visible'
+            AND (group_id=0 OR group_id IN (SELECT id FROM groups_ WHERE status='active'))",array_keys($questions));
+        $bodies=$answers && !$titlesOnly ? array_column(all("SELECT id,body,question_id FROM answers
+            WHERE id IN (".$marks($answers).") AND status='visible'",array_keys($answers)),null,'id') : [];
+        foreach ($visible as $q) {
+            $qid=(int)$q['id'];
+            foreach ($questions[$qid] as $i) {
+                if (preg_match('/#a(\d+)$/D',$rows[$i]['link'],$match)) {
+                    $aid=(int)$match[1];
+                    $rows[$i]['title_html']=e(L('إجابة جديدة على: ', 'New answer on: ')).post_text('q.title',$qid,$q['title']);
+                    if ((int)($bodies[$aid]['question_id']??0)===$qid) {
+                        $rows[$i]['body_html']=post_text('a.body',$aid,$bodies[$aid]['body'],false,120);
+                    }
+                } elseif (!$titlesOnly && $q['title']===$rows[$i]['body']) {
+                    $rows[$i]['body_html']=post_text('q.title',$qid,$q['title'],false,140);
+                }
+            }
+        }
+    }
+    if ($orders) {
+        foreach (all("SELECT o.id,l.id AS listing_id,l.title FROM orders o JOIN listings l ON l.id=o.listing_id
+            WHERE o.id IN (".$marks($orders).") AND l.status IN ('active','sold')",array_keys($orders)) as $o) {
+            foreach ($orders[$o['id']] as $i) if ($rows[$i]['body']===$o['title']) {
+                $rows[$i]['body_html']=post_text('listing.title',(int)$o['listing_id'],$o['title'],false,140);
+            }
+        }
+    }
+    return $rows;
 }
 
 function h_notifications(): void
@@ -95,8 +142,8 @@ function h_notifications(): void
 <div class="head"><h1><?= e(L('تنبيهاتي', 'My notifications')) ?></h1><a href="<?= e(url('/notifications/settings')) ?>"><?= e(L('الإعدادات', 'Settings')) ?></a></div>
 <?php if (!$rows): ?><?= empty_state(L('لا تنبيهات بعد. ستجد هنا الردود على أسئلتك ونتائج فحوصك.', 'No notifications yet. Replies to your questions and photo checks appear here.')) ?><?php else: ?>
 <form method="post"><?= csrf_field() ?><button class="link" type="submit"><?= e(L('تعليم الكل كمقروء', 'Mark all as read')) ?></button></form>
-<div class="list"><?php foreach ($rows as $n): ?><a class="qcard<?= $n['read_at'] ? '' : ' unread' ?>" href="<?= e(url($n['link'] !== '' ? $n['link'] : '/notifications')) ?>"><div><strong><?= e($n['title']) ?></strong>
-<?php if (trim((string)$n['body']) !== ''): ?><div class="small"><?= e(clip((string)$n['body'], 140)) ?></div><?php endif; ?><div class="muted small"><?= e(ago((int)$n['created_at'])) ?></div></div></a><?php endforeach; ?></div><?php endif; ?>
+<div class="list"><?php foreach (notification_posts($rows) as $n): ?><a class="qcard<?= $n['read_at'] ? '' : ' unread' ?>" href="<?= e(url($n['link'] !== '' ? $n['link'] : '/notifications')) ?>"><div><strong><?= $n['title_html'] ?></strong>
+<?php if (trim((string)$n['body']) !== ''): ?><div class="small"><?= $n['body_html'] ?></div><?php endif; ?><div class="muted small"><?= e(ago((int)$n['created_at'])) ?></div></div></a><?php endforeach; ?></div><?php endif; ?>
 <?php page(L('تنبيهاتي', 'My notifications'), ob_get_clean(), ['noindex' => true]);
 }
 
@@ -136,5 +183,6 @@ function maybe_housekeeping(): void
     if (setting('hk_day') === $today) return;
     set_setting('hk_day', $today);
     clean_photo_drafts();
+    q('DELETE FROM post_translations WHERE updated_at<? OR (translated IS NULL AND lease_until<?)',[now()-90*86400,now()]);
     q("UPDATE listings SET status = 'expired' WHERE status = 'active' AND created_at < ?", [now() - 30 * 86400]);
 }
