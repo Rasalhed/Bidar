@@ -290,4 +290,5 @@ return [
     'general guidance; ask an expert about amounts' => 'عمومی رہنمائی ؛ کسی ماہر سے رقم کے بارے میں پوچھیں',
     'planting positions' => 'پودے لگانے کی جگہیں',
     'seasonal positions' => 'موسمی پوزیشن',
+    'Farm Plan Design' => 'فارم کے نقشے کا ڈیزائن',
 ];

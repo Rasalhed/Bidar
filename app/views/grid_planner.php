@@ -99,6 +99,7 @@ garden_button('Save garden details','حفظ بيانات الحديقة'); ?>
 <label><?= e(L('النوع أو الصنف','Plant type or variety')) ?><input name="name" dir="auto" maxlength="120" placeholder="<?= e(L('مثلاً رمان جبلي','e.g. Mountain pomegranate')) ?>"></label>
 <label><?= e(L('المحصول (اختياري)','Crop (optional)')) ?><select name="crop"><option value=""><?= e(L('حسب اسم النبتة','Use plant name')) ?></option>
 <?php foreach (crops() as $slug=>$names): ?><option value="<?= e($slug) ?>"><?= e(crop_name($slug)) ?></option><?php endforeach; ?></select></label>
+<?= variety_picker() ?>
 <div class="gp-pair">
 <label><?= e(L('العمر','Plant age')) ?><input name="age" dir="auto" maxlength="40" placeholder="<?= e(L('مثلاً ٦ أشهر','e.g. 6 months')) ?>"></label>
 <label><?= e(L('رمز النبتة','Plant ID')) ?><input name="plant_ref" dir="auto" maxlength="60" placeholder="<?= e(L('تلقائي','Automatic')) ?>"></label>

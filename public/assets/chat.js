@@ -93,7 +93,7 @@
             if (!fresh || !fresh.querySelector('#reply')) throw new Error();
             const next = fresh.querySelector('#chat-compose');
             if (next && !next.dataset.textBlock) {
-              for (const name of ['consent','context']) next.elements[name].checked = body.get(name) === '1';
+              next.elements.context.checked = body.get('context') === '1';
             }
             cleanup();
             cleanup = () => {};
@@ -248,10 +248,10 @@
     const mic = form.querySelector('.chat-mic');
     const cancel = form.querySelector('[data-cancel]');
     const audio = form.querySelector('#voice-file');
-    const consent = form.elements.consent;
+    const consent = form.elements.chat_terms;
     const share = () => {
-      if (consent.checked) return true;
-      consent.focus();
+      if (form.dataset.sharing === '1' || consent?.checked) return true;
+      (consent || form.querySelector('a[href*="#ai-chat"]'))?.focus();
       status(form, say('وافق على مشاركة التسجيل مع OpenAI أولاً.', 'Confirm sharing the recording with OpenAI first.'), true);
       return false;
     };
@@ -268,11 +268,13 @@
         const data = new FormData();
         data.set('csrf', form.elements.csrf.value);
         data.set('act', 'voice');
-        data.set('consent', '1');
+        if (consent?.checked) data.set('chat_terms', '1');
         data.set('voice', blob, 'recording');
         const result = await request(form, data, true);
         if (result.error) return status(form, result.error, true);
         if (!result.text) throw new Error();
+        form.dataset.sharing = '1';
+        consent?.closest('[data-chat-permission]')?.remove();
         const message = [input.value.trim(), result.text].filter(Boolean).join(' ');
         if (message.length > input.maxLength) {
           status(form, say('النص أطول من الحد. انسخ الجزء المطلوب من التسجيل.', 'Message too long. Copy the part you need from this transcript.'), true);
@@ -317,7 +319,7 @@
       let stream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (!consent.checked) { stream.getTracks().forEach(t => t.stop()); enable(true); return; }
+        if (!share()) { stream.getTracks().forEach(t => t.stop()); enable(true); return; }
         const type = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
         const recorder = new MediaRecorder(stream, type ? {mimeType: type} : {});
         const chunks = [];

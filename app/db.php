@@ -217,6 +217,15 @@ function schema_sql2(): array
       qty INT NOT NULL DEFAULT 1, irrigation_group VARCHAR(120) NOT NULL DEFAULT '', notes TEXT,
       created_at INT NOT NULL
     )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_varieties (
+      plant_id INT NOT NULL PRIMARY KEY, user_id INT NOT NULL, variety VARCHAR(50) NOT NULL, updated_at INT NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_harvests (
+      id $pk, user_id INT NOT NULL, season_year INT NOT NULL, season VARCHAR(16) NOT NULL,
+      crop VARCHAR(80) NOT NULL, crop_name VARCHAR(120) NOT NULL, plant_id INT NOT NULL DEFAULT 0,
+      plant_ref VARCHAR(60) NOT NULL DEFAULT '', grams BIGINT NOT NULL, updated_at INT NOT NULL,
+      UNIQUE(user_id,season_year,season,crop,plant_id)
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS garden_tasks (
       id $pk, user_id INT NOT NULL, category VARCHAR(20) NOT NULL, plant_ref VARCHAR(180) NOT NULL DEFAULT '',
       due_date VARCHAR(10) NOT NULL, template_key VARCHAR(40) NOT NULL DEFAULT '', title VARCHAR(160) NOT NULL, title_ar VARCHAR(160) NOT NULL DEFAULT '', title_bn VARCHAR(160) NOT NULL DEFAULT '', notes TEXT,
@@ -404,6 +413,7 @@ function schema_current(): bool
         if ((int)($flags['event_calendar_v']??0)<EVENT_CALENDAR_VERSION) return false;
         verify_schema6();
         db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
+        db()->query('SELECT v.variety,v.plant_id,h.grams,h.season_year FROM garden_varieties v,garden_harvests h WHERE 1=0');
         db()->query('SELECT digest,kind,record_id,translated,lease,lease_until,updated_at FROM post_translations WHERE 1=0');
         db()->query('SELECT s.status,d.ends_at,r.user_id,b.edition,b.event_id,b.art,b.country,b.place_ar FROM event_submissions s,event_details d,event_registrations r,event_editions b WHERE 1=0');
         db()->query('SELECT l.website,l.contact_phone,l.contact_email,u.registered_name,u.seller_cr_number,

@@ -10,6 +10,12 @@
 <?php if (!$u['is_admin']): ?><?= view('account_applications',['u'=>$u]) ?><?php endif; ?>
 <?php if ($u['is_admin'] || is_expert($u)): ?><section><h2><?= e(L('عملك', 'Your work')) ?></h2><div class="lc"><?php if ($u['is_admin']) echo $link('/admin', 'shield', t('admin'), $todo); if (is_expert($u)) echo $link('/heal/expert', 'cam', L('بانتظار رأيك', 'Waiting for your opinion'), $review); ?></div></section><?php endif; ?>
 <nav class="lc" aria-label="<?= e(t('nav_account')) ?>"><?= $link('/garden', 'garden', L('نباتاتي', 'My plants')) . $link('/heal/mine', 'cam', L('فحوصي السابقة', 'My past checks')) . $link('/my-listings', 'market', L('إعلاناتي وطلباتي', 'My listings and orders')) . $link('/growers/help','chat',grower_help_title()) . $link('/quotes', 'chat', L('حجوزاتي', 'My bookings')) . $link('/my-groups', 'community', L('مجموعاتي', 'My groups')) . $link('/saved', 'save', L('المحفوظات', 'Saved pages')) ?></nav>
+<details class="card" id="ai-chat">
+<summary><?= e(L('مشاركة البيانات في محادثة الذكاء الاصطناعي','AI chat sharing')) ?></summary>
+<form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="chat_terms">
+<?= view('chat_permission',['enabled'=>chat_terms_enabled((int)$u['id'])]) ?>
+<button class="btn small" type="submit"><?= e(t('save')) ?></button>
+</form></details>
 <section><?= sh(t('my_questions'), '/ask', t('ask_new')) ?>
 <?php if (!$myq): ?><p class="muted"><?= e(L('لم تكتب سؤالاً أو منشوراً بعد.', 'You haven’t posted yet.')) ?></p>
 <?php else: ?><ul class="rows">

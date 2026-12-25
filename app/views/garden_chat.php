@@ -91,7 +91,7 @@ endif; ?>
 <?php endforeach; ?>
 </div>
 <?php endif; ?>
-<form method="post" class="chat-compose" id="chat-compose" enctype="multipart/form-data" action="<?= e($chatUrl) ?>" data-chat-post
+<form method="post" class="chat-compose" id="chat-compose" data-sharing="<?= (int)$permission>0?1:0 ?>" enctype="multipart/form-data" action="<?= e($chatUrl) ?>" data-chat-post
     data-text-block="<?= e($usage['message']) ?>" data-map-block="<?= e($usage['map_message']) ?>">
 <?php garden_hidden('send',['seq'=>count($rows)]); ?>
 <?php if (!$usage['remaining']): ?><p class="small"><?= e(L('ما زالت الإجابات السريعة متاحة مجاناً.','Quick answers are still available for free.')) ?></p><?php endif; ?>
@@ -114,12 +114,16 @@ endif; ?>
 <?php if ($pending): ?><label class="check"><input type="checkbox" name="revise" value="1"><span><?= e(L('عدّل مقترح الخريطة الأخير بناءً على رسالتي.','Revise the latest proposed map using my message.')) ?></span></label><?php endif; ?>
 <label class="check"><input type="checkbox" name="context" value="1"><span><?= e(L('استخدم بيانات حديقتي','Use my garden details')) ?>
 <small><?= e(L('المحاصيل ومواقعها والري والمهام. تشمل النصائح طبيعة المنطقة والارتفاع والطقس المتاح.',
-    'Crops, map positions, watering checks and tasks. Advice also uses terrain, elevation and available weather.')) ?></small></span></label>
+    'Crops, map positions, watering checks and tasks. Advice also uses terrain, elevation and available weather.')) ?> <?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></small></span></label>
 <?php if ($usage['remaining'] && (!empty($draftFresh) || ($rows && $rows[count($rows)-1]['tool']==='quick'))): ?>
 <label class="check"><input type="checkbox" name="fresh" value="1" <?= !empty($draftFresh)?'checked':'' ?>><span><?= e(L('اطلب رداً جديداً من الذكاء الاصطناعي بدلاً من الإجابة السريعة','Use a new AI reply instead of a quick answer')) ?>
 <small><?= e(L('يُحتسب الرد الجديد ضمن حصتك اليومية للذكاء الاصطناعي.','A new AI reply counts toward your daily allowance.')) ?></small></span></label>
 <?php endif; ?>
-<label class="check"><input type="checkbox" name="consent" value="1"><span><?= e(L('أوافق على مشاركة رسالتي والمحادثة الأخيرة والبيانات والملفات والتسجيلات التي أختارها مع OpenAI.','Share my message, recent chat and selected garden data, files or recordings with OpenAI.')) ?></span></label>
+<?php if ($permission===''): ?>
+<?= view('chat_permission') ?>
+<?php elseif ((int)$permission<0): ?>
+<a class="link small" href="<?= e(url('/account#ai-chat')) ?>"><?= e(L('تفعيل مشاركة المحادثة من حسابي','Enable AI chat sharing in My Account')) ?></a>
+<?php endif; ?>
 <div class="chat-meter">
 <?php if (!$usage['privileged'] && $usage['remaining']): ?>
 <span><?= e(sprintf(L('الردود المتبقية اليوم %d من %d','%d of %d replies left today'),$usage['remaining'],$usage['limit'])) ?></span>

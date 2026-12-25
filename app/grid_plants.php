@@ -77,6 +77,7 @@ function grid_plant_write(int $uid): void
         }
 
         $v = grid_plant_fields($plant);
+        $variety = variety_input($v['crop']);
         if (array_key_exists('irrigation_group', $_POST)) {
             $v['irrigation_group'] = farm_form_group($v + $plant, $plant, $v['irrigation_group']);
         }
@@ -94,6 +95,7 @@ function grid_plant_write(int $uid): void
             q("UPDATE garden_plants SET $locale=?,crop=?,age=?,age_band=?,irrigation_group=? WHERE user_id=? AND id=?",
                 [$v[$locale],$v['crop'],$v['age'],$band,$v['irrigation_group'],$uid,$id]);
         }
+        save_plant_variety($uid,$id,$v['crop'],$variety);
         if ($map) {
             q('UPDATE garden_map SET x=?,y=?,zone_id=? WHERE user_id=? AND plant_id=?', [$x,$y,$zone,$uid,$id]);
         } else {

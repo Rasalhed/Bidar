@@ -151,24 +151,10 @@ function h_expert(int $id): void
 
 function h_static(string $which): void
 {
-    if ($which === 'about') {
-        $title = L('عن بيدار', 'About Bidar');
-        page($title, view('about', compact('title')));
-        return;
-    }
-    $key = $which; // terms | privacy
-    ob_start(); ?>
-<article class="stack solo"><h1><?= e(t($key)) ?></h1>
-<p class="notice"><?= e(t('legal_draft')) ?></p>
-<div class="prose"><?= nl2p(t($key . '_body')) ?></div>
-<?php if ($which==='privacy'): ?>
-<section><h2><?= e(L('إجابات سريعة','Quick answers')) ?></h2>
-<p><?= e(L('قد تظهر الردود العامة ضمن الإجابات السريعة. تبقى الاستشارات خاصة، ولا يُشارك سوى سؤال وجواب عامّين منفصلين بعد موافقة الخبير والعميل معاً.',
-    'Quick answers can reuse public replies. A private consultation stays private unless the expert and client both agree to share a separate, general question and answer.')) ?></p></section>
-<?= post_translation_notice() ?>
-<?php endif; ?>
-<?php if (cfg('contact_email')): ?><p class="small"><?= e(t('contact')) ?>: <span dir="ltr"><?= e(cfg('contact_email')) ?></span></p><?php endif; ?></article>
-<?php page(t($key), ob_get_clean());
+    $title = $which === 'about' ? L('عن بيدار', 'About Bidar') : t($which);
+    $locale = is_site_language(lang()) ? lang() : 'en';
+    $sections = (require APP_DIR . '/policies/' . $locale . '.php')[$which];
+    page($title, view($which === 'about' ? 'about' : 'policy', compact('title', 'sections', 'which')));
 }
 
 function h_manifest(): void

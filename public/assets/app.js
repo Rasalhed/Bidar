@@ -5,6 +5,8 @@
   const say = (a, b) => ar ? a : (window.bidarText?.(b) ?? b);
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const chatChoice = $('details#ai-chat');
+  if (chatChoice && location.hash === '#ai-chat') chatChoice.open = true;
   const picker = $('details.language-picker');
   if (picker) {
     document.addEventListener('click', event => {

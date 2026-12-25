@@ -79,10 +79,14 @@ function post_openai(array $body): ?array
 function ask(string $name, string $instruction, array $schema, array $inputs, callable $validate, callable $fixture, ?array $attachment=null): array
 {
     $user=require_login();
-    garden_require(post('consent')==='1',garden_words('Confirm sharing these inputs with OpenAI.','أكّد مشاركة البيانات المحددة مع OpenAI.'));
     $chat=in_array($name,['garden_chat','farm_map'],true);
-    if ($chat) ai_chat_check($user,$name);
-    elseif (!ai_allowed($user)) throw new \DomainException(ai_error_text('limit'));
+    if ($chat) {
+        chat_terms_check((int)$user['id']);
+        ai_chat_check($user,$name);
+    } else {
+        garden_require(post('consent')==='1',garden_words('Confirm sharing these inputs with OpenAI.','أكّد مشاركة البيانات المحددة مع OpenAI.'));
+        if (!ai_allowed($user)) throw new \DomainException(ai_error_text('limit'));
+    }
     $limit='gardenAI:'.$user['id'];
     garden_require(throttle_count($limit,300)<8,garden_words('Try again in five minutes.','حاول مرة أخرى بعد خمس دقائق.'));
     throttle_hit($limit);

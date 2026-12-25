@@ -100,7 +100,7 @@ function irrigation_context(int $uid, array $plan, array $plants, array $records
         $species = $index['species'][$origin['species']??''] ?? [];
         $points[$id]['plants'][] = ['cell'=>$p['cell'],'plant'=>garden_label($r,'name','en'),
             'species'=>garden_label($species,'name','en') ?: farm_first_name($origin,['scientific','species_name','plant_type','type']),
-            'type'=>$p['type'],'age'=>$r['age'] ?: $r['age_band'],'quantity'=>$p['qty'],'group'=>$group,
+            'type'=>$p['type'],'variety'=>plant_variety($r)['name']??null,'age'=>$r['age'] ?: $r['age_band'],'quantity'=>$p['qty'],'group'=>$group,
             'group_source'=>$p['needs']['source'],'zone'=>$zones[$p['zone_id']]??0,
             'irrigation'=>$r['irrigation'],'water'=>$r['water']];
         $local[$id]['cells'][] = $p['cell'];
@@ -248,7 +248,7 @@ function irrigation_write(int $uid): void
         L('المخطط كبير جداً لهذا التحليل.', 'This network is too large for one analysis.'));
     $prompt = 'Design a practical irrigation zoning proposal for this garden. Return 1 to 16 circuits in priority order. '
         .'Assign every point key to a 1-based circuit number. Use each circuit. A point is a single planting position including all co-planted species, or one seasonal batch spanning its listed positions. '
-        .'Keep seasonal beds independently isolatable. Do not irrigate future beds or unoccupied spaces. Consider actual species, age, quantity, recorded needs, shared outlets and slope. Suggested groups are provisional. '
+        .'Keep seasonal beds independently isolatable. Do not irrigate future beds or unoccupied spaces. Consider actual species, selected variety when known, age, quantity, recorded needs, shared outlets and slope. Suggested groups are provisional. '
         .'Keep compatible neighbours together and minimise crossings. Prefer usable existing branches and valves. Compare pressure, flow, automation and pipe routes where supplied. Units L/h, bar, kW, diameter mm, length m. '
         .'Use drawing.cells for present positions and drawing.features for current routes and obstacles. Coordinates [x,y] start at top left, y increases down. Free pipe bends and nodes use @x,y. '
         .'Drawing coordinates and stroke width are schematic, not metres. Fields ending _m are measurements in metres. Drawing features alone never establish an installed connection. '

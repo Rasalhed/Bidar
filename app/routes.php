@@ -85,6 +85,7 @@ function dispatch(): void
         case '/garden/zones': h_garden('zones'); break;
         case '/garden': h_garden(); break;
         case '/garden/profile': h_garden('profile'); break;
+        case '/garden/harvest': h_garden('harvest'); break;
         case '/garden/plants': h_garden('plants'); break;
         case '/garden/watering': h_garden('watering'); break;
         case '/garden/pruning': h_garden('pruning'); break;

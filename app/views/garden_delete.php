@@ -12,7 +12,7 @@
     'This permanently deletes the whole garden, including plants you added by hand. If you plan to re-import, check that your file previews all your plants first.')) ?></p>
 <a class="link" href="<?= e(url('/garden/import')) ?>"><?= e(L('معاينة ملف قبل الحذف','Preview a file before deleting')) ?> <?= icon('forward') ?></a>
 <div class="garden-fields">
-<?php foreach (['garden_plants'=>L('سجلات النباتات','Plant records'),'garden_tasks'=>L('المهام','Tasks'),'garden_zones'=>L('مناطق الري','Irrigation zones')] as $table=>$label): ?>
+<?php foreach (['garden_plants'=>L('سجلات النباتات','Plant records'),'garden_harvests'=>harvest_title(),'garden_tasks'=>L('المهام','Tasks'),'garden_zones'=>L('مناطق الري','Irrigation zones')] as $table=>$label): ?>
 <span class="badge sand"><?= e($label) ?> · <?= (int)($summary[$table][0]??0) ?></span>
 <?php endforeach; ?>
 </div>

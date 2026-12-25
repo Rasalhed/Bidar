@@ -75,7 +75,6 @@ return [
     'Decide whether you want coriander leaves or seed. Leave more space around seed plants and stagger small sowings in cooler weather for a longer supply of leaves.' => 'तय करें कि आपको धनिया के पत्ते चाहिए या बीज। पत्तियों की लंबी आपूर्ति के लिए बीज पौधों के आसपास अधिक जगह छोड़ दें और ठंडे मौसम में छोटी बुवाई करें।',
     'Decline this request?' => 'इस अनुरोध को अस्वीकार करें?',
     'Delete question' => 'प्रश्न हटाएँ',
-    'Design a farm plan' => 'एक कृषि योजना बनाएँ',
     'Diagnosis follow-ups' => 'निदान अनुवर्ती कार्रवाई',
     'Different fungi can affect the hull as it splits and damage nearby fruiting wood.' => 'विभिन्न कवक पतवार को प्रभावित कर सकते हैं क्योंकि यह टूट जाता है और पास की फलती हुई लकड़ी को नुकसान पहुंचाता है।',
     'During four years of UAE measurements, Lulu palms on more saline groundwater intercepted less light and used less water in midsummer. Compare canopy cover at the same time of day alongside water salinity and yield. Palm count alone cannot determine whether two orchards need similar runtimes.' => 'संयुक्त अरब अमीरात के चार वर्षों के मापन के दौरान, अधिक खारे भूजल पर लुलु ताड़ कम प्रकाश को रोकती है और गर्मियों के मध्य में कम पानी का उपयोग करती है। दिन के एक ही समय में चंदवा आवरण की तुलना पानी की लवणता और उपज के साथ करें। अकेले ताड़ की गिनती यह निर्धारित नहीं कर सकती कि क्या दो बगीचों को समान समय की आवश्यकता है।',

@@ -25,8 +25,8 @@ function garden_numeric(string $key,string $label,float $min,float $max,mixed $v
 function garden_plants_menu(int $uid): void
 {
     echo '<label>'.e(garden_words('Plant or group','النبات أو المجموعة')).'<select name="plant_id" required><option value="">—</option>';
-    foreach(all('SELECT * FROM garden_plants WHERE user_id=? ORDER BY plant_ref',[$uid]) as $p)
-        echo '<option value="'.(int)$p['id'].'">'.e($p['plant_ref'].' · '.garden_label($p,'name')).'</option>';
+    foreach(plants_by_type(plants_of($uid)) as $p)
+        echo '<option value="'.(int)$p['id'].'">'.e(implode(' · ',array_filter([$p['plant_ref'],garden_label($p,'name'),plant_variety($p)['name']??'']))).'</option>';
     echo '</select></label>';
 }
 
@@ -51,6 +51,7 @@ function garden_plan_view(int $uid): void
 </div>
 <p class="muted small"><?= e(garden_words('Starts in the selected month. Review the checks before adding them to tasks. Dates are for inspections and reviews only.', 'يبدأ البرنامج في الشهر المحدد. راجع الفحوص قبل إضافتها للمهام. المواعيد للفحص والمراجعة فقط.')) ?></p>
 <button class="btn ghost" name="method" value="guide"><?= e(garden_words('Draft from Daleeluk','مسودة من دليلك')) ?></button>
+<p class="small muted"><?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></p>
 <?php garden_ai_status(); garden_confirm('consent','Share this plant’s crop or name, age, quantity, area type, elevation, any short-term forecast, last moisture and rain check, lab values and guide tags with OpenAI for this draft.','أوافق على إرسال نوع النبات أو اسمه وعمره وعدده ونوع المنطقة والارتفاع والتوقعات القصيرة المدى إن توفرت وآخر رصد للرطوبة والأمطار ونتائج المختبر ووسوم الدليل إلى OpenAI لهذه المسودة.',false); ?>
 <button class="btn" name="method" value="ai"><?= e(garden_words('Personalise with OpenAI','خصّص البرنامج مع OpenAI')) ?></button>
 </form><?php endif; ?></section>
@@ -59,6 +60,7 @@ function garden_plan_view(int $uid): void
     $draft=!$plan['approved_at'];
     $checks=json_decode($plan['items'],true); ?>
 <details class="card garden-detail" <?= $index===0?'open':'' ?>><summary><?= e($plan['plant_ref'].' · '.$plan['first_day'].' · '.$plan['source'].' · '.($draft?garden_words('Draft','مسودة'):garden_words('Approved','معتمد'))) ?></summary>
+<?php if (!empty($input['variety']['key'])) echo variety_tip(['crop'=>$input['species'],'variety'=>$input['variety']['key']]); ?>
 <p class="small"><?= e(garden_words('Based on','استناداً إلى').' '.implode(' · ',array_filter([$input['species'],$input['age'],$input['town']??'',$input['elevation_m']!==null && $input['elevation_m']!==''?(!empty($input['elevation_estimated'])?'≈ ':'').$input['elevation_m'].L(' م',' m'):'',
      garden_words('Last field check','آخر فحص').' '.($input['latest_observation']['observed_date']??'—'),garden_words('Latest lab','آخر تحليل').' '.($input['latest_lab']['date']??'—')]))) ?></p>
 <?php if($plan['crop']): ?><a href="<?= e(url('/care?crop='.$plan['crop'])) ?>"><?= e(garden_words('See monthly crop guide','راجع دليل المحصول الشهري')) ?></a><?php endif; ?>

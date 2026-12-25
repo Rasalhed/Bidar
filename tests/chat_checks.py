@@ -24,10 +24,10 @@ def run_chat_checks(user, other, db):
     data = dict(csrf=token, act='send', message='A private garden question <script>test</script>', seq='0')
     check('CSRF enforced on chat', req(user, path, dict(data, csrf='bad'))[0] == 400)
     check('explicit consent required', req(user, path, data)[0] == 200)
-    data['consent'] = '1'
+    check('a legacy one-shot checkbox grants no ongoing permission', req(user,path,dict(data,consent='1'))[0]==200)
     bad = [('plan', ('plan.png', 'image/png', b'not an image'))]
     check('mislabelled drawing rejected', req(user,path,data,bad)[0]==200)
-    s,_,headers = req(user,path,data)
+    s,_,headers = req(user,path,dict(data,chat_terms='1'))
     check('message creates a conversation',s==302)
     thread = headers['Location'].split('#')[0]
     s,html,_ = req(user, thread)
@@ -38,7 +38,12 @@ def run_chat_checks(user, other, db):
     # Empty PCM container, no generated speech or live transcription.
     empty_wave = bytes.fromhex('524946462400000057415645666d74201000000001000100401f0000803e0000020010006461746100000000')
     clip=[('voice',('sample.wav','audio/wav',empty_wave))]
-    check('voice consent required',req(user,path,dict(data,act='voice',consent=''),clip)[0]==422)
+    check('one-time choice applies across conversations', 'name="chat_terms"' not in html and 'name="chat_terms"' not in req(user,path)[1])
+    check('chat permission is private to the account', 'name="chat_terms"' in req(other,path)[1])
+    setting=dict(csrf=token,act='chat_terms')
+    check('withdraw chat permission in account',req(user,'/account',setting)[0]==302)
+    check('voice respects withdrawal even from a stale form',req(user,path,dict(data,act='voice',chat_terms='1'),clip)[0]==422)
+    check('enable permission for voice and messages',req(user,'/account',dict(setting,chat_terms='1'))[0]==302)
     s,body,_ = req(user,path,dict(data,act='voice'),clip)
     check('transcript is editable before submission', s==200 and bool(json.loads(body)['text']) and
           db.execute('select count(*) from garden_chat_turns').fetchone()[0]==1)

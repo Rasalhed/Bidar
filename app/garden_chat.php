@@ -54,9 +54,13 @@ function chat_context(int $uid): array
     $catalogue=crops();
     $allowed=['age_band'=>ages(),'irrigation'=>irrigations(),'water'=>waters()];
     $inventory=[];
-    foreach (all('SELECT crop,qty,age_band,irrigation,water FROM garden_plants WHERE user_id=? ORDER BY id',[$uid]) as $plant) {
+    foreach (all('SELECT p.crop,p.qty,p.age_band,p.irrigation,p.water,v.variety FROM garden_plants p
+        LEFT JOIN garden_varieties v ON v.plant_id=p.id AND v.user_id=p.user_id WHERE p.user_id=? ORDER BY p.id',[$uid]) as $plant) {
         $crop=isset($catalogue[$plant['crop']]) ? $plant['crop'] : 'other';
         $inventory[$crop] ??= ['crop'=>$crop,'known_qty'=>0];
+        if ($variety=plant_variety($plant)) {
+            $inventory[$crop]['varieties'][$plant['variety']]=['name'=>$variety['name'],'guidance'=>$variety['advice']];
+        }
         if ($plant['qty']>0) $inventory[$crop]['known_qty']+=(int)$plant['qty'];
         else $inventory[$crop]['quantity_incomplete']=true;
         foreach ($allowed as $field=>$choices) {
@@ -224,6 +228,7 @@ function chat_protocol(bool $map,bool $revise=false,array $references=[]): array
         .'Use under 180 words of plain text. Start with a direct answer. Use short paragraphs or separate steps for a plan. '
         .'Read the last exchange before answering. Resolve short follow-ups from it and carry forward the crop and symptoms until the grower changes topic. '
         .'Use new corrections over old reports. Do not repeat questions already answered. Earlier AI suggestions are not evidence. '
+        .'Tailor advice to the supplied varieties and their guidance. When varieties differ, distinguish them or ask which one the grower means. Never infer a cultivar or exact local timing. '
         .'Use only supplied facts. Separate possible causes from confirmed observations and explain what the grower could check to tell them apart. '
         .'Never claim you saved anything, accessed live weather or operated equipment. Do not provide quantities of treatments, recipes, ratios or spray intervals. '
         .'Use only garden data included with this message. Consider terrain, elevation, crop age, water source, irrigation method and seasonal checks where relevant. '
@@ -256,11 +261,15 @@ const CHAT_MAX_TURNS=100;
 
 function chat_generate(int $uid,array $rows,string $question,bool $file,bool $revise,?array $pending): array
 {
-    garden_require(post('consent')==='1',L('وافق على مشاركة الرسالة أولاً.','Confirm sharing your message first.'));
+    chat_terms_check((int)require_login()['id']);
     $map=$file||$revise;
     $inputs=chat_inputs($uid,$rows,$question,$map,post('context')==='1');
     if ($pending && !$file) $inputs['latest_proposed_map']=json_decode($pending['draft'],true);
-    $references = $map ? [] : knowledge_select(knowledge_records(),$question,
+    $varieties=[];
+    foreach ($inputs['garden']['crops']??[] as $item) {
+        foreach ($item['varieties']??[] as $id=>$data) $varieties[]=$id;
+    }
+    $references = $map ? [] : knowledge_select(knowledge_records(),trim($question.' '.implode(' ',$varieties)),
         array_column($inputs['garden']['crops']??[],'crop'),'chat',array_column($inputs['conversation'],'user'));
     if ($references) $inputs['references'] = knowledge_facts($references);
     [$instructions,$format]=chat_protocol($map,$revise,$references);
@@ -293,13 +302,6 @@ function chat_send(int $uid,string $thread,array $rows): string
     if ($quick) {
         $result=['answer'=>chat_quick_reference($quick),'tool'=>'quick','draft'=>''];
     } else {
-        if ($lookup && post('consent')!=='1') {
-            $status=ai_chat_status(require_login());
-            throw new DomainException($status['remaining']
-                ? L('لم نجد إجابة مطابقة. للحصول على رد جديد، وافق على مشاركة سؤالك مع OpenAI.',
-                    'No close match. Allow sharing with OpenAI to request a new reply.')
-                : L('لم نجد إجابة مطابقة.','No close match found.').' '.$status['message']);
-        }
         $result=chat_generate($uid,$rows,$question,$file,$revise,$pending);
     }
     if (!$thread) $thread=bin2hex(random_bytes(12));
@@ -354,7 +356,10 @@ function h_garden_chat(): void
     // The account owns AI usage and voice limits. History, drafts and shared
     // observations belong only to the selected garden.
     $uid=garden_current((int)$user['id']);
-    if(is_post()) csrf_check();
+    if(is_post()) {
+        csrf_check();
+        if (in_array(post('act'),['voice','send'],true)) chat_terms_accept_once((int)$user['id']);
+    }
     if(is_post() && post('act')==='voice') chat_voice($user);
     $thread=qs('thread');
     $error='';
@@ -418,8 +423,9 @@ function h_garden_chat(): void
             WHERE user_id=? GROUP BY thread) recent ON recent.thread=first_turn.thread
         WHERE first_turn.user_id=? AND first_turn.seq=1 ORDER BY recent.last_id DESC',[$uid,$uid]);
     $pending=chat_pending($rows);
+    $permission=pref((int)$user['id'],CHAT_TERMS_KEY);
     $usage=ai_chat_status($user);
-    $html=view('garden_chat',compact('uid','thread','threads','rows','pending','error','usage','draftMessage','draftFresh'));
+    $html=view('garden_chat',compact('uid','permission','thread','threads','rows','pending','error','usage','draftMessage','draftFresh'));
     if ($inline) {
         header('Content-Type: application/json');
         echo garden_json(['location'=>url($location),'chat'=>$html]);

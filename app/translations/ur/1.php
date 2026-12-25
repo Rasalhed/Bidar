@@ -75,7 +75,6 @@ return [
     'Decide whether you want coriander leaves or seed. Leave more space around seed plants and stagger small sowings in cooler weather for a longer supply of leaves.' => 'فیصلہ کریں کہ آپ کو دھنیا کے پتے چاہیے یا بیج۔ پتوں کی طویل فراہمی کے لیے بیج کے پودوں کے ارد گرد زیادہ جگہ چھوڑیں اور ٹھنڈے موسم میں چھوٹی بوائی کو روک دیں۔',
     'Decline this request?' => 'اس درخواست کو مسترد کریں؟',
     'Delete question' => 'سوال حذف کریں',
-    'Design a farm plan' => 'فارم پلان بنائیں',
     'Diagnosis follow-ups' => 'تشخیص کے بعد کی پیروی',
     'Different fungi can affect the hull as it splits and damage nearby fruiting wood.' => 'مختلف فنگیز ہل کو متاثر کر سکتے ہیں کیونکہ یہ پھٹ جاتی ہے اور قریبی پھل دار لکڑی کو نقصان پہنچاتی ہے۔',
     'During four years of UAE measurements, Lulu palms on more saline groundwater intercepted less light and used less water in midsummer. Compare canopy cover at the same time of day alongside water salinity and yield. Palm count alone cannot determine whether two orchards need similar runtimes.' => 'متحدہ عرب امارات کی پیمائش کے چار سالوں کے دوران، زیادہ نمکین زیر زمین پانی پر لولو کھجوروں نے کم روشنی کو روکا اور موسم گرما کے وسط میں کم پانی استعمال کیا۔ پانی کی نمکیات اور پیداوار کے ساتھ دن کے ایک ہی وقت میں چھتری کے احاطے کا موازنہ کریں۔ صرف کھجور کی گنتی سے یہ طے نہیں ہو سکتا کہ آیا دو باغات کو ایک جیسے رن ٹائم کی ضرورت ہے یا نہیں۔',

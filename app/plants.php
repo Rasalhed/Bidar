@@ -49,14 +49,16 @@ function plant_from_care(array $c): int
     return $id;
 }
 
-function plants_of(int $uid): array { return all('SELECT * FROM garden_plants WHERE user_id = ? ORDER BY id', [$uid]); }
+const PLANTS_WITH_VARIETY = "SELECT p.*, COALESCE(v.variety,'') AS variety FROM garden_plants p
+    LEFT JOIN garden_varieties v ON v.plant_id=p.id AND v.user_id=p.user_id WHERE p.user_id=?";
+function plants_of(int $uid): array { return all(PLANTS_WITH_VARIETY.' ORDER BY p.id', [$uid]); }
 /** The crops in this garden, used to put them first in member views. */
 function user_crops(int $uid): array
 {
     static $c = [];
     return $c[$uid] ??= array_column(all("SELECT crop, MIN(id) AS i FROM garden_plants WHERE user_id = ? AND crop <> '' GROUP BY crop ORDER BY i", [$uid]), 'crop');
 }
-function plant_of(int $uid, int $id): ?array { return $id > 0 ? one('SELECT * FROM garden_plants WHERE user_id = ? AND id = ?', [$uid, $id]) : null; }
+function plant_of(int $uid, int $id): ?array { return $id > 0 ? one(PLANTS_WITH_VARIETY.' AND p.id=?', [$uid, $id]) : null; }
 
 /** Match the same names and pictures as Daleeluk, independently of care
  * classifications. An ambiguous translation cannot choose a species. */
@@ -147,6 +149,7 @@ function plant_name(array $p): string
 function plant_facts(array $p): array
 {
     $f = [L('العدد', 'Quantity') => plants_text((int)$p['qty'])];
+    if ($v=plant_variety($p)) $f[L('الصنف','Variety')]=$v['name'];
     $age = $p['age'] !== '' ? $p['age'] : (ages()[$p['age_band']] ?? '');
     if ($age !== '') $f[L('العمر', 'Age')] = $age;
     if (isset(irrigations()[$p['irrigation']])) $f[L('الري', 'Irrigation')] = irrigations()[$p['irrigation']][0];
@@ -265,8 +268,9 @@ function plant_cards(array $plants, int $current = 0): string
     $h = '';
     foreach ($plants as $p) {
         $next = work_for((int)$p['user_id'], $p)['due'][0]['text'] ?? '';
+        $variety = plant_variety($p)['name']??'';
         $ref = $p['plant_ref'] !== plant_name($p) ? '<bdi>' . e($p['plant_ref']) . '</bdi> · ' : '';
-        $h .= '<a class="plantcard" href="' . e(url('/garden/plant/' . $p['id'])) . '"' . ((int)$p['id'] === $current ? ' aria-current="page"' : '') . '><span class="ico">' . plant_art($p) . '</span><span class="grow"><b dir="auto">' . e(plant_name($p)) . '</b><span class="sub">' . $ref . e(implode(' · ', array_filter([plants_text((int)$p['qty']), $p['place']]))) . '</span>'
+        $h .= '<a class="plantcard" href="' . e(url('/garden/plant/' . $p['id'])) . '"' . ((int)$p['id'] === $current ? ' aria-current="page"' : '') . '><span class="ico">' . plant_art($p) . '</span><span class="grow"><b dir="auto">' . e(plant_name($p)) . '</b><span class="sub">' . $ref . e(implode(' · ', array_filter([$variety, plants_text((int)$p['qty']), $p['place']]))) . '</span>'
             . ($next !== '' ? '<span class="next">' . e($next) . '</span>' : '') . '</span></a>';
     }
     return $h;
@@ -350,7 +354,19 @@ function h_my_crops(): void
         $have = array_column(all("SELECT DISTINCT crop FROM garden_plants WHERE user_id = ? AND crop <> ''", [$uid]), 'crop');
         $tg = post('toggle');
         if ($tg !== '') {
-            if (isset(page_crops()[$tg])) in_array($tg, $have, true) ? drop_crop($uid, $tg) : add_plant($uid, ['crop' => $tg, 'qty' => 0]);
+            if (isset(page_crops()[$tg])) {
+                if (in_array($tg,$have,true)) {
+                    if (!isset($_POST['from_guide'])) drop_crop($uid,$tg);
+                } else {
+                    try {
+                        $variety=variety_input($tg);
+                        garden_tx(static function () use ($uid,$tg,$variety) {
+                            $plant=add_plant($uid,['crop'=>$tg,'qty'=>0]);
+                            save_plant_variety($uid,$plant,$tg,$variety);
+                        });
+                    } catch (DomainException $e) { flash('err',$e->getMessage()); }
+                }
+            }
             redirect(safe_next(post('back', '/my-crops')));
         }
         $want = array_values(array_filter((array)($_POST['crops'] ?? []), fn($c) => is_string($c) && isset(crops()[$c]) && $c !== 'other'));
@@ -367,7 +383,7 @@ function drop_crop(int $uid, string $crop): bool
 {
     $ok = true;
     foreach (all('SELECT * FROM garden_plants WHERE user_id = ? AND crop = ?', [$uid, $crop]) as $p) {
-        $used = (int)$p['qty'] !== 0 || (string)$p['notes'] !== '' || count(plant_history($uid, $p, 3)) > 1 || val('SELECT COUNT(*) FROM garden_plans WHERE plant_id = ?', [$p['id']]) || val('SELECT COUNT(*) FROM garden_map WHERE plant_id = ?', [$p['id']]);
+        $used = (int)$p['qty'] !== 0 || val('SELECT 1 FROM garden_varieties WHERE user_id=? AND plant_id=?',[$uid,$p['id']]) || (string)$p['notes'] !== '' || count(plant_history($uid, $p, 3)) > 1 || val('SELECT COUNT(*) FROM garden_plans WHERE plant_id = ?', [$p['id']]) || val('SELECT COUNT(*) FROM garden_map WHERE plant_id = ?', [$p['id']]);
         if ($used) $ok = false; else delete_plant($uid, (int)$p['id']);
     }
     if (!$ok) flash('info', L('لهذا المحصول تفاصيل مسجّلة، فأبقيناه في نباتاتك.', 'This crop has recorded details, so we kept it in your plants.'));
@@ -379,7 +395,7 @@ function delete_plant(int $uid, int $id): void
     // different garden may belong to this same member.
     if (!plant_of($uid, $id)) return;
     $owner = garden_owner_id($uid);
-    foreach (['garden_map', 'garden_plans', 'garden_log'] as $t) q("DELETE FROM $t WHERE user_id = ? AND plant_id = ?", [$uid, $id]);
+    foreach (['garden_varieties', 'garden_map', 'garden_plans', 'garden_log'] as $t) q("DELETE FROM $t WHERE user_id = ? AND plant_id = ?", [$uid, $id]);
     q('UPDATE diagnoses SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$owner, $id]);
     q('UPDATE questions SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$owner, $id]);
     q('DELETE FROM garden_plants WHERE user_id = ? AND id = ?', [$uid, $id]);

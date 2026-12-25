@@ -301,6 +301,9 @@
     plant.name.value = p?.name || '';
     plant.name.placeholder = p?.label || nameHint;
     plant.crop.value = p?.type || '';
+    forms.plant.querySelector('[data-variety-field]')?.dispatchEvent(new CustomEvent('plant-selection', {
+      detail: {crop: plant.crop.value, variety: p?.variety || ''}
+    }));
     plant.irrigation_group.value = p?.needs?.group || '';
     el('needs-hint').textContent = p?.needs?.source === 'suggested'
       ? tr('Suggested from plant type. Edit if needed.', 'اقتراح حسب النوع. يمكنك تعديله.')

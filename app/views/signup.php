@@ -38,6 +38,7 @@
 <?= view('location_picker',['signup'=>true,'err'=>$err,'place'=>oman_place($v['wilayat'],$v['town']) ?? ['wilayat'=>$v['wilayat']]]) ?>
 <?= ferr('wilayat',$err) ?>
 <label class="check"><input type="checkbox" name="terms" value="1" required<?= fattr('terms', $err) ?>><span><?= e(t('agree_terms')) ?> <a href="<?= e(url('/terms')) ?>" target="_blank"><?= e(t('terms')) ?></a><?= ferr('terms', $err) ?></span></label>
+<?= view('chat_permission') ?>
 <button class="btn block" type="submit"><?= e(L('أرسل رمز التحقق إلى بريدي', 'Email me a code')) ?></button><button class="link" type="button" data-prev hidden><?= e(L('رجوع', 'Back')) ?></button></section>
 </form>
 <details class="card application-guide">

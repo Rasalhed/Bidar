@@ -69,6 +69,7 @@ function menu_def(): array
             ['استيراد مخطط المزرعة', 'Import a farm plan', '/garden/import'],
             ['بيانات الحديقة', 'Garden profile', '/garden/profile'],
             ['سجل النباتات', 'Plant inventory', '/garden/plants'],
+            ['الحصاد الموسمي', 'Seasonal harvest', '/garden/harvest'],
             ['ماذا تزرع؟', 'What do you grow?', '/my-crops'],
             ['الري', 'Watering', '/garden/watering'],
             ['التقليم', 'Pruning', '/garden/pruning'],

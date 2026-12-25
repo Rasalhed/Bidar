@@ -97,7 +97,7 @@ function garden_location_labels(array $keys,array $profiles): array
 function garden_destinations(): array
 {
     return ['home'=>'/garden','today'=>'/','care'=>'/care','heal'=>'/heal','crops'=>'/my-crops',
-        'plants'=>'/garden/plants','tasks'=>'/garden/tasks','profile'=>'/garden/profile',
+        'plants'=>'/garden/plants','harvest'=>'/garden/harvest','tasks'=>'/garden/tasks','profile'=>'/garden/profile',
         'chat'=>'/garden/chat','import'=>'/garden/import','plan'=>'/garden/plan',
         'layout'=>'/garden/layout','forecast'=>'/garden/forecast','zones'=>'/garden/zones',
         'lab'=>'/garden/lab','watering'=>'/garden/watering','pruning'=>'/garden/pruning',

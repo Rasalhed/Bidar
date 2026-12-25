@@ -290,4 +290,5 @@ return [
     'general guidance; ask an expert about amounts' => 'সাধারণ নির্দেশনা; একজন বিশেষজ্ঞকে পরিমাণ সম্পর্কে জিজ্ঞাসা করুন',
     'planting positions' => 'রোপণের অবস্থান',
     'seasonal positions' => 'মৌসুমী অবস্থান',
+    'Farm Plan Design' => 'খামারের নকশা',
 ];

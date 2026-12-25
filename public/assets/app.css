@@ -592,8 +592,9 @@ html[dir=rtl] .chat-compose textarea:placeholder-shown{direction:rtl}
   .top .bar .iconbtn{width:38px}
 }
 @media(max-width:349px){
-  .top .bar:has(.expert-mobile):has(.back):has(.av) .brand{flex:0 0 52px}
-  .top .bar:has(.expert-mobile):has(.back):has(.av) .brand img{content:url(img/logo-icon.svg);height:52px}
+  .top .bar:has(.expert-mobile):has(.back):has(.av){gap:0}
+  .top .bar:has(.expert-mobile):has(.back):has(.av) .brand{flex:0 0 46px}
+  .top .bar:has(.expert-mobile):has(.back):has(.av) .brand img{content:url(img/logo-icon.svg);height:46px}
 }
 @media(min-width:1040px){
   .expert-mobile{display:none}
@@ -694,3 +695,11 @@ a.application-card strong{text-decoration:underline;text-underline-offset:4px}
 .quick-actions:not(:has(>*)){display:none}
 .similar:has(.quick-answer){background:transparent;padding:0}
 .chat-pair .quick-answer{max-width:95%}
+
+/* The same variety selector appears on a guide, a plant and a farm plan. */
+.variety-field label{display:grid;gap:6px;min-width:0;font-size:var(--t-sm);font-weight:700}
+.variety-field select{max-width:100%}
+.variety-tip{background:var(--action-soft);padding:var(--s3) var(--s4);border-radius:var(--r-m);line-height:1.6;overflow-wrap:anywhere}
+.variety-field .variety-tip{margin-block-start:var(--s2)}
+.variety-tip strong{color:var(--action-deep)}
+.variety-tip .link{min-height:36px}

@@ -146,6 +146,9 @@ foreach ($expertAssets as $style): ?>
 <?php if (in_array($path,['/signup','/account','/garden/forecast','/garden/profile','/garden/new','/garden/layout','/garden/import'],true)): ?>
 <script src="<?= e(asset('locations.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/locations.js') ?>" defer></script>
 <?php endif; ?>
+<?php if (str_contains($html,'data-variety-field')): ?>
+<script src="<?= e(asset('varieties.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/varieties.js') ?>" defer></script>
+<?php endif; ?>
 <?php if ($path === '/garden/chat'): ?>
 <link rel="stylesheet" href="<?= e(asset('chat.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/chat.css') ?>">
 <?php endif; ?>

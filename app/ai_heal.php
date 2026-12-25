@@ -45,7 +45,7 @@ function heal_validate(array $reply, ?array $slugs=null): array
 }
 
 /** Only re-encoded JPEGs from this session's photo draft may leave the server. */
-function heal_assess(string $crop, string $note): array
+function heal_assess(string $crop, string $note, string $variety = ''): array
 {
     require_login();
     $photos = draft_photos('heal');
@@ -57,7 +57,8 @@ function heal_assess(string $crop, string $note): array
         garden_require($bytes && str_starts_with($bytes, "\xff\xd8"));
         $parts[] = ['type'=>'input_image','image_url'=>'data:image/jpeg;base64,'.base64_encode($bytes),'detail'=>'high'];
     }
-    $references = knowledge_select(knowledge_records(),$note,[$crop],'heal');
+    $selection=crop_varieties($crop)[$variety]??null;
+    $references = knowledge_select(knowledge_records(),trim($note.' '.($selection?$variety:'')),[$crop],'heal');
     $facts = knowledge_facts($references);
     $problems = [];
     foreach ($references as $i=>$entry) {
@@ -67,14 +68,14 @@ function heal_assess(string $crop, string $note): array
     }
     $slugs = cfg('ai_mock') ? ['dubas-bug'] : array_map('strval',array_keys($problems));
     $instruction = ai_system_prompt('garden').knowledge_instructions()
-        . ' Assess only visible evidence in these views of one plant. Use the crop and note as context, never as proof.'
+        . ' Assess only visible evidence in these views of one plant. Use the crop, selected variety and note as context, never as proof.'
         . ' Compare visible signs against relevant reference excerpts. Use a library_slug only if its signs match.'
         . ' Consider normal growth, watering and heat as well as pests or disease. Avoid personal details and all treatment advice.'
         . ' Use retake for unsuitable images, unclear for insufficient evidence, no_visible_issue if no problem is visible,'
         . ' or possible for a tentative cause. Only for possible give a short diagnosis, optional alternative in second,'
         . ' and a matching library_hint if known. Otherwise leave these three fields empty.'
         . ' Explain what is visible and the limits in two short sentences. Give one safe observation or photo to take next.';
-    $result = ask('heal', $instruction, heal_format($slugs), ['crop'=>crop_name($crop),'note'=>$note,'references'=>$facts],
+    $result = ask('heal', $instruction, heal_format($slugs), ['crop'=>crop_name($crop),'note'=>$note,'references'=>$facts] + ($selection ? ['variety'=>$selection['name']] : []),
         static fn($reply)=>heal_validate($reply,$slugs), static fn()=>[
             'outcome'=>'possible','diagnosis'=>'Possible Dubas bug','second'=>'Date mite',
             'confidence'=>'medium','library_hint'=>'dubas-bug',

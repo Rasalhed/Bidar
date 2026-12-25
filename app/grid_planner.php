@@ -8,11 +8,12 @@ function grid_planner_data(int $uid): array
 {
     $plants = [];
     foreach (all('SELECT p.id,p.plant_ref,p.crop,p.name_ar,p.name_en,p.name_bn,p.age,p.age_band,p.qty,p.irrigation_group,
-                      m.x,m.y,m.zone_id FROM garden_plants p LEFT JOIN garden_map m
+                      m.x,m.y,m.zone_id,v.variety FROM garden_plants p
+                      LEFT JOIN garden_varieties v ON v.plant_id=p.id AND v.user_id=p.user_id LEFT JOIN garden_map m
                       ON m.plant_id=p.id AND m.user_id=p.user_id WHERE p.user_id=? ORDER BY p.plant_ref,p.id', [$uid]) as $p) {
         $plants[] = [
             'id'=>(int)$p['id'], 'ref'=>$p['plant_ref'], 'type'=>farm_crop_slug($p), 'label'=>garden_label($p,'name'),
-            'needs'=>farm_group_info($p),
+            'variety'=>$p['variety']??'', 'needs'=>farm_group_info($p),
             'name'=>$p[plant_name_field()], 'age'=>$p['age'], 'band'=>ages()[$p['age_band']] ?? '',
             'qty'=>(int)$p['qty'], 'zone_id'=>(int)$p['zone_id'],
             'cell'=>$p['x'] ? chat_cell((int)$p['x'],(int)$p['y']) : '',

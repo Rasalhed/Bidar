@@ -2,6 +2,7 @@
 <form class="form solo" method="post" action="<?= e(url('/garden/plants')) ?>"><?= csrf_field() ?><input type="hidden" name="act" value="plant"><input type="hidden" name="id" value="<?= $id ?>">
 <h1><?= e($id ? L('تعديل', 'Edit') . ' · ' . plant_name($r) : L('أضف نبتة', 'Add a plant')) ?></h1>
 <?= crop_picker('crop', array_keys(crops()), [$v('crop') !== '' ? $v('crop') : ($id ? 'other' : '')], L('ما النبتة؟', 'Which plant?'), 'radio', true) ?>
+<?= variety_picker($v('crop'),$v('variety')) ?>
 <label><span><?= e(L('الاسم', 'Name')) ?> <span class="optional"><?= e(L('(يلزم لنبتة «أخرى»)', '(needed for “Other”)')) ?></span></span><input name="<?= plant_name_field() ?>" value="<?= e($v(plant_name_field())) ?>" maxlength="120" placeholder="<?= e(L('مثال: نخيل البوابة', 'For example: gate palms')) ?>"></label>
 <label><?= e(L('كم عددها؟', 'How many?')) ?><input type="number" inputmode="numeric" name="qty" value="<?= $id ? (int)$r['qty'] : 1 ?>" min="0" max="100000" required></label>
 <details class="card"<?= $id ? ' open' : '' ?>><summary><?= e(L('تفاصيل أكثر (اختياري)', 'More details (optional)')) ?></summary>

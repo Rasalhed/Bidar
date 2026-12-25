@@ -22,7 +22,10 @@ function garden_plan_inputs(int $uid,array $plant,string $start,int $months): ar
         }
         $monthsData[$m->format('Y-m')]=array_values(array_unique($rules));
     }
+    $plant['variety']=(string)val('SELECT variety FROM garden_varieties WHERE user_id=? AND plant_id=?',[$uid,$plant['id']]);
+    $v=plant_variety($plant);
     return [
+        'variety'=>$v ? ['key'=>$plant['variety'],'name'=>$v['name'],'guidance'=>$v['advice']] : null,
         'species'=>$plant['crop'] ?: garden_label($plant,'name'), 'age'=>$plant['age'] ?: (['young'=>'under 3 years','mid'=>'3-7 years','old'=>'over 7 years'][$plant['age_band']??'']??null),
         'quantity'=>(int)$plant['qty'],'town'=>$town,'elevation_m'=>$elevation,'elevation_estimated'=>is_int($elevation),
         'latest_observation'=>$obs,'latest_lab'=>$lab ? ['date'=>$lab['measured'],'values'=>json_decode($lab['readings'],true)] : null,
@@ -86,7 +89,7 @@ function garden_plan_references(array $inputs): array
 {
     $species = $inputs['species'];
     $crop = isset(page_crops()[$species]) ? [$species] : [];
-    $topics = $species.' irrigation pests pruning';
+    $topics = $species.' '.($inputs['variety']['key']??'').' irrigation pests pruning';
     if (!empty($inputs['town'])) $topics.=' '.$inputs['town'];
     if (($inputs['elevation_m']??null)!==null) $topics.=' elevation';
     if (!empty($inputs['latest_lab'])) $topics.=' soil test salinity';
@@ -119,7 +122,7 @@ function garden_make_plan(array $inputs,bool $ai,?array &$sources=null): array
     ])]]);
     return ask('garden_plan',
         'Plan monthly garden checks in Oman. Return each listed year-month exactly once in order. For each select one to four distinct checks in priority order. '
-        .'Use species, age, area type, elevation, season, dated observations, laboratory data and monthly crop guide tags. Prioritise review_nutrition if a test is missing. '
+        .'Use species, selected variety and its guidance when known, age, area type, elevation, season, dated observations, laboratory data and monthly crop guide tags. Prioritise review_nutrition if a test is missing. '
         .'Use a supplied short-term forecast only to prioritise the first check today. Do not infer dry weather from missing hours or extrapolate to later dates. '
         .'inspect_water means verify soil moisture, not irrigate. review_prune is an assessment only. inspect_pests is a visual check. Do not assume future conditions. '
         .knowledge_instructions().'Use relevant crop and protocol excerpts to prioritise checks. Never schedule treatment.',

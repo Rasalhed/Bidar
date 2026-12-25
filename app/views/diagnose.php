@@ -11,13 +11,14 @@
 </section>
 <section class="group" data-step>
 <h2><?= e(L('ما النبتة؟', 'Which plant is it?')) ?></h2>
-<?php if ($plants): ?><fieldset class="croppick"><legend><?= e(L('من نباتاتي', 'From My plants')) ?></legend><?php foreach ($plants as $p): ?><label><input type="radio" name="what" value="p<?= (int)$p['id'] ?>"<?= $what === 'p' . $p['id'] ? ' checked' : '' ?> required><span class="tile" dir="auto"><?= plant_art($p) ?><?= e(plant_name($p)) ?><?php if ($p['plant_ref'] !== plant_name($p)): ?><bdi><?= e($p['plant_ref']) ?></bdi><?php endif; ?></span></label><?php endforeach; ?><?= crop_more() ?></fieldset><?php endif; ?>
+<?php if ($plants): ?><fieldset class="croppick"><legend><?= e(L('من نباتاتي', 'From My plants')) ?></legend><?php foreach ($plants as $p): ?><label><input type="radio" name="what" value="p<?= (int)$p['id'] ?>"<?= $what === 'p' . $p['id'] ? ' checked' : '' ?> required data-crop="<?= e($p['crop']) ?>" data-variety="<?= e($p['variety']??'') ?>"><span class="tile" dir="auto"><?= plant_art($p) ?><?= e(plant_name($p)) ?><?php if ($p['plant_ref'] !== plant_name($p)): ?><bdi><?= e($p['plant_ref']) ?></bdi><?php endif; ?></span></label><?php endforeach; ?><?= crop_more() ?></fieldset><?php endif; ?>
 <fieldset class="croppick"><legend><?= e($plants ? L('أو نبتة أخرى', 'Or another plant') : L('اختر المحصول', 'Choose the crop')) ?></legend><?php foreach (array_diff(array_keys(crops()), ['bee']) as $k): ?><label><input type="radio" name="what" value="<?= e($k) ?>"<?= $what === $k ? ' checked' : '' ?> required><span class="tile"><?= crop_art($k) ?><?= e(crop_name($k)) ?></span></label><?php endforeach; ?><?= crop_more() ?></fieldset>
+<?= variety_picker($crop, $chosenVariety) ?>
 <label><span><?= e(L('ماذا لاحظت، ومنذ متى؟', 'What did you notice, and since when?')) ?> <span class="optional"><?= e(L('(اختياري)', '(optional)')) ?></span></span><textarea name="note" rows="3" maxlength="1000"><?= e($note) ?></textarea></label>
 <?php if ($canAssess): ?>
 <fieldset class="group">
 <legend><?= e(L('كيف تريد فحص الصورة؟', 'How would you like to check the photo?')) ?></legend>
-<label class="check"><input type="radio" name="consent" value="1" required><span><?= e(L('شارك الصور والمحصول وملاحظتي مع OpenAI للحصول على اقتراح أولي.', 'Share the photos, crop and my note with OpenAI for an AI suggestion.')) ?></span></label>
+<label class="check"><input type="radio" name="consent" value="1" required><span><?= e(L('شارك الصور والمحصول وملاحظتي مع OpenAI للحصول على اقتراح أولي.', 'Share the photos, crop and my note with OpenAI for an AI suggestion.')) ?> <?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></span></label>
 <label class="check"><input type="radio" name="consent" value="0" required><span><?= e(L('أرسل الصور إلى خبراء بيدار للمراجعة فقط.', 'Send the photos to Bidar experts only.')) ?></span></label>
 </fieldset>
 <?php elseif ($u): ?><input type="hidden" name="consent" value="0"><?php endif; ?>

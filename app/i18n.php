@@ -46,7 +46,7 @@ function tr_text(string $english, ?string $locale = null): string
     if ($index === null || $english === '') return $english;
     if ($overrides === null) {
         $overrides = [];
-        foreach (['additional','formats','common','places','interactive','garden','planner','studies','advice','public_sources','review','growers','membership','market','post_reader','applications','seller','event_actions','events','admin_events','lessons','quick'] as $group) {
+        foreach (['additional','formats','common','places','interactive','garden','planner','studies','advice','public_sources','review','growers','membership','market','post_reader','applications','seller','event_actions','events','admin_events','lessons','quick','harvest','personal','varieties'] as $group) {
             $overrides += require __DIR__."/translations/$group.php";
         }
     }

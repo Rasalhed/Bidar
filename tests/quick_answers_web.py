@@ -63,7 +63,7 @@ def run_quick_answers(user, other, db):
 
     follow = dict(csrf=csrf(req(user, thread)[1]), act='send', seq=1, message=query, fresh='1')
     check('a fresh AI reply still requires consent', req(user, thread, follow)[0] == 200 and usage() == before)
-    status, _, headers = req(user, thread, dict(follow, consent='1'))
+    status, _, headers = req(user, thread, dict(follow, chat_terms='1'))
     check('an explicit fresh reply uses one AI credit', status == 302 and headers['Location'] == location
           and usage() == before + 1)
     post(other, question + '/answers/' + aid + '/delete', confirm='1')

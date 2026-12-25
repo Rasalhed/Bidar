@@ -100,6 +100,8 @@ verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT nam
 
 require __DIR__.'/plant_art.php';
 require __DIR__.'/plant_sort.php';
+require __DIR__.'/harvest.php';
+require __DIR__.'/varieties.php';
 require __DIR__.'/event_calendar.php';
 
 $date=one("SELECT * FROM garden_plants WHERE crop='date'");

@@ -80,6 +80,8 @@ function h_verify_email(): void
                         $id = ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,created_at) VALUES (?,?,?,?,?,?,?,?)',
                             [$p['name'], $p['email'], $p['phone'], $p['wilayat'], $choice, $p['lang'], $p['pass_hash'], now()]);
                         set_pref($id,'requested_level',$choice);
+                        if (isset($p['terms_v1'])) set_pref($id,'terms_v1',(string)$p['terms_v1']);
+                        if (!empty($p['chat_terms'])) chat_terms_choice($id,true);
                         if (!empty($p['town'])) set_pref($id,'town',$p['town']);
                         if ($place) garden_store_place($id,array_intersect_key($place,array_flip(['mode','wilayat','town','grid'])),!empty($p['weather']));
                     });

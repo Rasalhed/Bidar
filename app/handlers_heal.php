@@ -18,6 +18,10 @@ function h_heal(): void
     $plant = $u && preg_match('/^p(\d+)$/D', $what, $m) ? plant_of($garden, (int)$m[1]) : null;
     $crop = $plant ? ($plant['crop'] ?: 'other') : $what;
     if (!$plant && !isset(crops()[$crop])) $what = $crop = '';
+    $chosenVariety = $plant['variety'] ?? ($what === ($draft['what'] ?? null) ? ($draft['variety'] ?? '') : '');
+    if (!is_post() && !$plant && qs('crop') !== '') $chosenVariety = qs('variety');
+    if (is_post() && array_key_exists('variety', $_POST)) $chosenVariety = post('variety');
+    if (!isset(crop_varieties($crop)[$chosenVariety])) $chosenVariety = '';
     if (is_post()) {
         csrf_check();
         $who = $u ? 'heal:' . $u['id'] : 'guestphoto:' . client_ip();
@@ -28,7 +32,7 @@ function h_heal(): void
         if (!$err) {
             throttle_hit($who);
             if (!$u) {
-                $_SESSION['heal_draft'] = ['what' => $what, 'note' => clip($note, 1000)];
+                $_SESSION['heal_draft'] = ['what' => $what, 'variety' => $chosenVariety, 'note' => clip($note, 1000)];
                 $_SESSION['next'] = '/heal';
                 flash('info', L('صورتك محفوظة. سجّل الدخول أو أنشئ حساباً مجانياً لفحصها.', 'Your photo is kept. Log in or join for free to have it checked.'));
                 redirect('/login');
@@ -38,7 +42,7 @@ function h_heal(): void
             if (post('consent') === '1') {
                 try {
                     garden_require($canAssess, ai_error_text('not_connected'));
-                    $assessment = heal_assess($crop, $note);
+                    $assessment = heal_assess($crop, $note, $chosenVariety);
                 } catch (DomainException $e) {
                     $err[] = $e->getMessage() . ' ' . L('بقيت صورك هنا ولم تُرسل إلى الخبراء.', 'Your photos are still here. They were not sent to experts.');
                 }
@@ -49,6 +53,10 @@ function h_heal(): void
         if (!$err) {
             $photos = claim_photos('heal');
             unset($_SESSION['heal_draft']);
+            if ($chosenVariety !== '') {
+                $label = crop_varieties($crop)[$chosenVariety]['name'];
+                $note = clip($label . ($note !== '' ? " · " . $note : ''), 1000);
+            }
             $id = ins('INSERT INTO diagnoses (user_id,crop,note,wilayat,result,library_slug,confidence,second_guess,status,plant_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [
                 $u['id'], $crop, $note, $u['wilayat'], $assessment ? garden_json($assessment) : '',
                 $assessment['library_hint'] ?? '', $assessment['confidence'] ?? '', $assessment['second'] ?? '',
@@ -58,7 +66,7 @@ function h_heal(): void
             redirect('/heal/' . $id);
         }
     }
-    page(L('شخّص نبتتك', 'Diagnose a plant'), ($u ? garden_switcher($garden) : '') . view('diagnose', compact('u','canAssess','err','plants','what','note') + ['kept' => draft_photos('heal')]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : '/']);
+    page(L('شخّص نبتتك', 'Diagnose a plant'), ($u ? garden_switcher($garden) : '') . view('diagnose', compact('u','canAssess','err','plants','what','note','crop','chosenVariety') + ['kept' => draft_photos('heal')]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : '/']);
 }
 
 function diagnosis_verified(array $d): bool

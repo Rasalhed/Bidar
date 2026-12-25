@@ -5,9 +5,11 @@
 <?= view('chat_link') ?>
 <div class="stack duo">
 <a class="chat-link" href="<?= e(url('/garden/layout')) ?>"><span class="chat-symbol"><?= icon('pin') ?></span>
-<span class="grow"><b><?= e(L('ارسم مخطط مزرعتك','Design a farm plan')) ?></b><span><?= e(L('حدّد مواقع النباتات وارسم شبكة الري.', 'Place plants and draw your irrigation network.')) ?></span></span><?= icon('forward') ?></a>
+<span class="grow"><b><?= e(L('تصميم مخطط المزرعة','Farm Plan Design')) ?></b><span><?= e(L('حدّد مواقع النباتات وارسم شبكة الري.', 'Place plants and draw your irrigation network.')) ?></span></span><?= icon('forward') ?></a>
 <?= view('farm_link') ?>
 </div>
+<div class="head"><span class="badge"><?= (int)$total ?> <?= e(garden_words('Plants recorded', 'النباتات المسجلة')) ?></span>
+<a class="btn ghost small" href="<?= e(url('/garden/harvest')) ?>"><?= icon('palm') ?><?= e(harvest_title()) ?></a></div>
 <?php foreach ($merges as $c): $same = array_values(array_filter($plants, fn($p) => $p['crop'] === $c['crop'])); ?>
 <form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="merge"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
 <fieldset><legend><?= e(sprintf(L('هل «%s» في تقويم العناية هي نفسها المسجّلة هنا؟', 'Is “%s” in your Care calendar the same as the one listed here?'), crop_name($c['crop']))) ?></legend>
@@ -18,7 +20,6 @@
 <?php endforeach; ?>
 <?php if (!$plants): ?><?= empty_state(L('أضف نبتتك الأولى لتظهر مهامها كل شهر ويُحفظ تاريخها.', 'Add your first plant to see its monthly tasks and keep its history.'), '/garden/plants?add=1', L('أضف نبتة', 'Add a plant'), 'garden-rows') ?>
 <?php else: ?><div class="plantgrid"><?= plant_cards($plants) ?></div><?php endif; ?>
-<p class="muted"><b><?= (int)$total ?></b> <?= e(garden_words('Plants recorded', 'النباتات المسجلة')) ?></p>
 <div class="duo">
 <section class="group"><h2><?= e(L('العناية', 'Care')) ?></h2><div class="lc">
 <a href="<?= e(url('/garden/tasks')) ?>"><?= icon('calendar') ?><span class="grow"><b><?= e(L('كل المهام', 'All tasks')) ?></b><span class="sub"><?= e(sprintf(L('%d مفتوحة · %d متأخرة', '%d open · %d overdue'), $open, $overdue)) ?></span></span><span class="end"><?= icon('chev') ?></span></a>

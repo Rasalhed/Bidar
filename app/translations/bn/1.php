@@ -75,7 +75,6 @@ return [
     'Decide whether you want coriander leaves or seed. Leave more space around seed plants and stagger small sowings in cooler weather for a longer supply of leaves.' => 'আপনি ধনিয়া পাতা চান নাকি বীজ চান তা স্থির করুন। বীজ গাছের চারপাশে আরও জায়গা রাখুন এবং দীর্ঘ সময়ের জন্য শীতল আবহাওয়ায় ছোট ছোট বপন করুন।',
     'Decline this request?' => 'এই অনুরোধটি প্রত্যাখ্যান করুন?',
     'Delete question' => 'প্রশ্ন মুছে ফেলুন',
-    'Design a farm plan' => 'একটি কৃষি পরিকল্পনা তৈরি করুন',
     'Diagnosis follow-ups' => 'রোগ নির্ণয়ের ফলো - আপ',
     'Different fungi can affect the hull as it splits and damage nearby fruiting wood.' => 'বিভিন্ন ছত্রাক কাঠের কাঠকে প্রভাবিত করতে পারে কারণ এটি বিচ্ছিন্ন হয়ে যায় এবং কাছাকাছি ফলদায়ক কাঠের ক্ষতি করে।',
     'During four years of UAE measurements, Lulu palms on more saline groundwater intercepted less light and used less water in midsummer. Compare canopy cover at the same time of day alongside water salinity and yield. Palm count alone cannot determine whether two orchards need similar runtimes.' => 'সংযুক্ত আরব আমিরাতের চার বছরের পরিমাপের সময়, লবণাক্ত ভূগর্ভস্থ জলের উপর লুলু তাল কম আলোকে বাধা দেয় এবং গ্রীষ্মের মাঝামাঝি সময়ে কম জল ব্যবহার করে। জলের লবণাক্ততা এবং উৎপাদনের পাশাপাশি দিনের একই সময়ে চাঁদের আবরণের তুলনা করুন। দুটি বাগানের একই রানটাইমের প্রয়োজন কিনা তা একা তালের গণনা নির্ধারণ করতে পারে না।',

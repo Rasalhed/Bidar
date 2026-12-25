@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/harvest.php';
+
 /* Manage My Garden: private, owner-managed records. No automatic treatments or irrigation. */
 function garden_text(array $v, ?string $language = null): string
 {
@@ -71,6 +73,7 @@ function garden_limit(string $table, int $uid, int $limit, string $tab): void
 function garden_write(int $uid, string $tab): never
 {
     csrf_check();
+    if ($tab==='harvest') harvest_write($uid);
     if (post('act')==='profile' && in_array($tab,['layout','profile'],true)) {
         try { garden_profile_save($uid,$tab==='layout'); }
         catch (DomainException $e) { garden_error($e->getMessage(),$tab); }
@@ -94,18 +97,24 @@ function garden_write(int $uid, string $tab): never
             garden_error(garden_words('Choose a plant or give it a name, and enter a valid quantity.', 'اختر النبتة أو اكتب اسمها، وأدخل عدداً صحيحاً.'), 'plants');
         if ($ref !== '' && one('SELECT id FROM garden_plants WHERE user_id=? AND plant_ref=? AND id<>?', [$uid,$ref,$id]))
             garden_error(garden_words('This plant ID is already in use.', 'رمز النبات مستخدم بالفعل.'), 'plants');
-        if ($id > 0) {
-            $old = plant_of($uid, $id);
-            if (!$old) garden_error(garden_words('Plant not found.','النبات غير موجود.'), 'plants');
-            $v['irrigation_group'] = farm_form_group($v,$old,$v['irrigation_group']);
-            if ($ref === '') $v['plant_ref'] = $old['plant_ref'];
-            q('UPDATE garden_plants SET plant_ref=?,name_en=?,name_ar=?,name_bn=?,crop=?,age=?,qty=?,irrigation_group=?,notes=?,age_band=?,irrigation=?,water=?,place=? WHERE user_id=? AND id=?',[...array_values($v),$uid,$id]);
-            // Tasks point at the plant ID, so they follow a renamed plant.
-            if ($v['plant_ref'] !== $old['plant_ref']) q('UPDATE garden_tasks SET plant_ref=? WHERE user_id=? AND plant_ref=?',[$v['plant_ref'],$uid,$old['plant_ref']]);
-        } else {
-            garden_limit('garden_plants',$uid,1000,'plants');
-            $id = add_plant($uid, $v);
-        }
+        if ($id <= 0) garden_limit('garden_plants',$uid,1000,'plants');
+        try {
+            $variety=variety_input($crop);
+            garden_tx(static function () use ($uid,&$id,$ref,$v,$variety) {
+                if ($id > 0) {
+                    $old = plant_of($uid, $id);
+                    garden_require((bool)$old,garden_words('Plant not found.','النبات غير موجود.'));
+                    $v['irrigation_group'] = farm_form_group($v,$old,$v['irrigation_group']);
+                    if ($ref === '') $v['plant_ref'] = $old['plant_ref'];
+                    q('UPDATE garden_plants SET plant_ref=?,name_en=?,name_ar=?,name_bn=?,crop=?,age=?,qty=?,irrigation_group=?,notes=?,age_band=?,irrigation=?,water=?,place=? WHERE user_id=? AND id=?',[...array_values($v),$uid,$id]);
+                    // Tasks point at the plant ID, so they follow a renamed plant.
+                    if ($v['plant_ref'] !== $old['plant_ref']) q('UPDATE garden_tasks SET plant_ref=? WHERE user_id=? AND plant_ref=?',[$v['plant_ref'],$uid,$old['plant_ref']]);
+                } else {
+                    $id = add_plant($uid, $v);
+                }
+                save_plant_variety($uid,$id,$v['crop'],$variety);
+            });
+        } catch (DomainException $e) { garden_error($e->getMessage(),'plants'); }
         flash('ok', t('saved')); redirect('/garden/plant/'.$id);
     }
     if ($action === 'delete_plant') { delete_plant($uid, $id); garden_saved('plants'); }
@@ -174,7 +183,7 @@ function garden_action(string $action, int $id, string $label, bool $delete=fals
 <?php }
 function garden_nav(string $tab): void
 {
-    $links=['home'=>garden_words('My plants','نباتاتي'),'tasks'=>garden_words('Tasks','المهام'),'plants'=>garden_words('Inventory','السجل'),'profile'=>garden_words('Profile','بيانات الحديقة'),
+    $links=['home'=>garden_words('My plants','نباتاتي'),'tasks'=>garden_words('Tasks','المهام'),'plants'=>garden_words('Inventory','السجل'),'harvest'=>harvest_title(),'profile'=>garden_words('Profile','بيانات الحديقة'),
         'watering'=>garden_words('Watering','الري'),'pruning'=>garden_words('Pruning','التقليم'),'nutrition'=>garden_words('Nutrition & pests','التغذية والآفات')] + garden_tools(); ?>
 <details class="more"><summary><?= e(garden_words('Other garden tools','أدوات الحديقة الأخرى')) ?></summary>
 <nav class="garden-tabs" aria-label="<?= e(garden_words('Garden sections','أقسام الحديقة')) ?>">
@@ -208,11 +217,12 @@ function garden_plant_view(int $uid): void
 {
     $edit=(int)qs('edit'); $rows=plants_of($uid);
     $r=$edit>0?plant_of($uid,$edit):null;
-    if ($r || qs('add')==='1' || !$rows) { echo view('plant_form',['r'=>$r??['crop'=>qs('crop')]]); return; } ?>
+    if ($r || qs('add')==='1' || !$rows) { echo view('plant_form',['r'=>$r??['crop'=>qs('crop'),'variety'=>qs('variety')]]); return; } ?>
 <div class="pagehead"><h1><?= e(garden_words('My plant inventory','سجل نباتاتي')) ?></h1><a class="btn" href="<?= e(url('/garden/plants?add=1')) ?>"><?= icon('plus') ?><?= e(L('أضف نبتة','Add a plant')) ?></a></div>
+<a class="link" href="<?= e(url('/garden/harvest')) ?>"><?= e(harvest_title()) ?></a>
 <section class="card">
 <?php foreach (plants_by_type($rows) as $p): ?><article class="garden-record"><div class="inventory-heading"><span class="ico"><?= plant_art($p) ?></span><h3 dir="auto"><a href="<?= e(url('/garden/plant/'.(int)$p['id'])) ?>"><?= e($p['plant_ref'].' · '.plant_name($p)) ?></a> <span class="badge">×<?= (int)$p['qty'] ?></span></h3></div>
-<p class="small"><?= e(implode(' · ',array_filter([$p['name_en'],$p['name_ar'],$p['name_bn']],fn($v)=>$v!==''))) ?></p>
+<p class="small"><?= e(implode(' · ',array_filter([plant_variety($p)['name']??'',$p['name_en'],$p['name_ar'],$p['name_bn']],fn($v)=>$v!==''))) ?></p>
 <p class="muted small"><?= e(implode(' · ',array_filter([$p['age'] ?: (ages()[$p['age_band']]??''),farm_group_label($p),$p['place']]))) ?></p>
 <?php if ($p['notes']): ?><p dir="auto"><?= e($p['notes']) ?></p><?php endif; ?>
 <div class="garden-actions"><a href="<?= e(url('/garden/plants?edit='.(int)$p['id'])) ?>"><?= e(garden_words('Edit','تعديل')) ?></a>
@@ -300,7 +310,7 @@ function h_garden(string $tab='home'): void
     $uid=garden_current((int)$u['id']); if(is_post()) garden_write($uid,$tab);
     $profile=one('SELECT * FROM garden_profiles WHERE user_id=?',[$uid]);
     if($tab==='home') { page(garden_words('My plants','نباتاتي'),garden_switcher($uid).garden_plants_home($uid,$profile),['noindex'=>true,'back'=>'/']); return; }
-    $names=['tasks'=>garden_words('Tasks','المهام'),'profile'=>garden_words('Garden profile','بيانات الحديقة')]+array_map('garden_text',garden_categories())+garden_tools();
+    $names=['harvest'=>harvest_title(),'tasks'=>garden_words('Tasks','المهام'),'profile'=>garden_words('Garden profile','بيانات الحديقة')]+array_map('garden_text',garden_categories())+garden_tools();
     ob_start(); ?>
 <div class="stack solo garden-page<?= $tab === 'layout' ? ' planner-page' : '' ?>">
 <?= garden_switcher($uid) ?>
@@ -309,6 +319,7 @@ function h_garden(string $tab='home'): void
 <?php elseif(isset($names[$tab])): ?><h1><?= e($names[$tab]) ?></h1><?php endif; ?>
 <?php if($tab==='profile'): garden_profile_form($uid,$profile);
 elseif($tab==='plants'): garden_plant_view($uid);
+elseif($tab==='harvest'): harvest_view($uid);
 elseif(isset(garden_tools()[$tab])): garden_tool_view($uid,$tab);
 else:
     echo garden_local_card($uid,'compact');

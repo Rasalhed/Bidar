@@ -53,6 +53,8 @@ function h_signup(): void
             $pending['phone'] = $phone;
             $pending['lang'] = lang();
             $pending['weather'] = post('consent')==='1';
+            $pending['terms_v1'] = now();
+            $pending['chat_terms'] = post('chat_terms')==='1';
             $pending['pass_hash'] = password_hash($pass, PASSWORD_DEFAULT);
             $error = send_signup_code($pending);
             if ($error === '') redirect('/signup?step=verify');
@@ -189,6 +191,14 @@ function h_account(): void
                 });
                 flash('ok', t('saved'));
             } else flash('err', t('err_phone'));
+        } elseif ($act === 'chat_terms') {
+            garden_tx(static function () use ($u) {
+                $lock=db_driver()==='mysql' ? ' FOR UPDATE' : '';
+                garden_require((bool)val("SELECT id FROM users WHERE id=?$lock",[$u['id']]));
+                chat_terms_choice((int)$u['id'],post('chat_terms')==='1');
+            });
+            flash('ok', t('saved'));
+            redirect('/account#ai-chat');
         } elseif ($act === 'notify_toggle') {
             q('UPDATE users SET notify=? WHERE id=?', [$u['notify'] ? 0 : 1, $u['id']]);
             flash('ok', t('saved'));

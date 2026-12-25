@@ -5,7 +5,7 @@ declare(strict_types=1);
 const GARDEN_OWNER_TABLES = [
     'garden_runs','garden_samples','garden_map','garden_zones','garden_calcs','garden_lab',
     'garden_shifts','garden_sites','garden_plans','garden_tasks','garden_log','garden_care',
-    'garden_observations','care_trees','my_crops','garden_plants','garden_profiles',
+    'garden_observations','garden_harvests','garden_varieties','care_trees','my_crops','garden_plants','garden_profiles',
 ];
 const GARDEN_OPTIONAL_TABLES = ['garden_water_plans','garden_map_options','garden_landmarks','garden_farm_layouts'];
 
@@ -15,7 +15,7 @@ function garden_delete_summary(int $uid): array
     $summary = [];
     foreach ([...GARDEN_OWNER_TABLES,...GARDEN_OPTIONAL_TABLES,'garden_chat_turns'] as $table) {
         $marker = match ($table) {
-            'garden_profiles','garden_care'=>'updated_at', 'garden_sites'=>'enabled_at',
+            'garden_profiles','garden_care','garden_varieties','garden_harvests'=>'updated_at', 'garden_sites'=>'enabled_at',
             'garden_map'=>'plant_id','garden_farm_layouts'=>'created_at','garden_water_plans'=>'revision',
             'garden_map_options','my_crops'=>'user_id',default=>'id',
         };

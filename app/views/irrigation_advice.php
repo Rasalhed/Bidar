@@ -94,6 +94,7 @@ $hasTank = in_array('tank',$network['features'],true) || in_array('tank',array_c
 <p class="muted small"><?= e(L('هذا مقترح للمراجعة الميدانية فقط. لا يتغيّر مخططك أو صماماتك أو جداول الري. تحقّق من التدفق والضغط والرطوبة قبل التنفيذ.',
     'This is a draft for field review. Your drawing, valves and schedules stay unchanged. Verify flow, pressure and root-zone moisture before installation.')) ?></p>
 <form method="post" action="<?= e(url('/garden/layout')) ?>" class="form" id="advice-form">
+<p class="small muted"><?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></p>
 <?php garden_hidden('optimise'); garden_ai_status();
 garden_confirm('consent','Share mapped plant names and types, ages, quantities, groups, seasonal crops, layout, levels, outlets and network specifications with OpenAI for this proposal.',
     'أوافق على مشاركة أسماء النباتات وأنواعها وأعمارها وأعدادها ومجموعاتها والمحاصيل الموسمية والخريطة والمناسيب والمخارج ومواصفات الشبكة مع OpenAI لهذا المقترح.');

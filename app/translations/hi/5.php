@@ -290,4 +290,5 @@ return [
     'general guidance; ask an expert about amounts' => 'सामान्य मार्गदर्शन; किसी विशेषज्ञ से राशि के बारे में पूछें',
     'planting positions' => 'रोपण की स्थिति',
     'seasonal positions' => 'मौसमी स्थिति',
+    'Farm Plan Design' => 'फ़ार्म प्लान डिज़ाइन',
 ];
