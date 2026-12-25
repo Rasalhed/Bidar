@@ -8,7 +8,7 @@
 <span class="grow"><b><?= e(L('تصميم مخطط المزرعة','Farm Plan Design')) ?></b><span><?= e(L('حدّد مواقع النباتات وارسم شبكة الري.', 'Place plants and draw your irrigation network.')) ?></span></span><?= icon('forward') ?></a>
 <?= view('farm_link') ?>
 </div>
-<div class="head"><span class="badge"><?= (int)$total ?> <?= e(garden_words('Plants recorded', 'النباتات المسجلة')) ?></span>
+<div class="head"><span class="badge"><b><?= (int)$total ?></b> <?= e(garden_words('Plants recorded', 'النباتات المسجلة')) ?></span>
 <a class="btn ghost small" href="<?= e(url('/garden/harvest')) ?>"><?= icon('palm') ?><?= e(harvest_title()) ?></a></div>
 <?php foreach ($merges as $c): $same = array_values(array_filter($plants, fn($p) => $p['crop'] === $c['crop'])); ?>
 <form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="merge"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
