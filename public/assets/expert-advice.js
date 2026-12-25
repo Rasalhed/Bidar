@@ -1,4 +1,32 @@
 (() => {
+  const starters = document.querySelector('.ea-starters');
+  const question = document.getElementById('ea-question');
+  if (starters && question) {
+    const buttons = Array.from(starters.querySelectorAll('[data-prompt]'));
+    // Don't replace a question the grower has already started writing.
+    const sync = () => {
+      const custom = question.value.trim() && !buttons.some(b => b.dataset.prompt === question.value);
+      for (const button of buttons) button.disabled = !!custom;
+    };
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        question.value = button.dataset.prompt;
+        question.focus();
+        question.setSelectionRange(question.value.length, question.value.length);
+      });
+    }
+    // Both routes to chat should carry an existing draft without putting it in a URL.
+    question.closest('.ea-ai').querySelector('header a').addEventListener('click', event => {
+      if (!question.value.trim() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      question.form.requestSubmit();
+    });
+    question.addEventListener('input',sync);
+    window.addEventListener('pageshow',sync);
+    sync();
+    starters.hidden = false;
+  }
+
   const library = document.querySelector('[data-reading]');
   if (!library) return;
   const input = library.querySelector('input[type="search"]');

@@ -44,7 +44,7 @@ function chat_voice(array $user): never
     header('Content-Type: application/json');
     try {
         garden_require(post('consent')==='1',L('وافق على مشاركة التسجيل أولاً.','Confirm sharing the recording first.'));
-        garden_require(ai_allowed($user),ai_error_text('limit'));
+        ai_chat_check($user,'garden_chat');
         $file=$_FILES['voice']??[];
         garden_require(($file['error']??null)===UPLOAD_ERR_OK && is_string($tmp=$file['tmp_name']??null)
             && is_uploaded_file($tmp) && filesize($tmp)>0 && filesize($tmp)<=4000000,

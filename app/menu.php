@@ -41,8 +41,9 @@ function menu_def(): array
             ['تأكيد من خبير', 'Expert confirmation', '/heal/expert'],
         ]],
         ['book', 'استشارة الخبراء', 'Expert Advice', [
-            ['الأدلة والمراجع', 'Guides and resources', '/expert-advice'],
-            ['احجز مع خبير', 'Book an expert', '/experts'],
+            ['احجز مع خبير', 'Book an Expert', '/experts'],
+            ['نصائح الذكاء الاصطناعي', 'AI Advice', '/garden/chat'],
+            ['الأدلة والمراجع', 'Guides & Resources', '/expert-advice#guides'],
             ['حجوزاتي', 'My bookings', '/quotes'],
             ['قدّم طلبك كخبير', 'Apply as an expert', '/expert/apply'],
         ]],
@@ -62,7 +63,6 @@ function menu_def(): array
         ]],
         ['garden', 'إدارة حديقتي', 'Manage My Garden', $u ? [
             ['حديقتي', 'My garden', '/garden'],
-            ['مساعد بيدار', 'Bidar Assistant', '/garden/chat'],
             ['استيراد مخطط المزرعة', 'Import a farm plan', '/garden/import'],
             ['بيانات الحديقة', 'Garden profile', '/garden/profile'],
             ['سجل النباتات', 'Plant inventory', '/garden/plants'],
@@ -142,7 +142,7 @@ function tab_nav(string $path): string
 {
     $h = '<nav class="tabs-nav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
     foreach (main_tabs() as [$href, $ic, $label, $pre]) {
-        $on = tab_on($path, $pre);
+        $on = $path !== '/garden/chat' && tab_on($path, $pre);
         $h .= '<a href="' . e(url($href)) . '" class="' . ($href === '/heal' ? 'shoot' : '') . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . '>' . ($href === '/heal' ? '<span>' . icon($ic) . '</span>' : icon($ic)) . e($label) . '</a>';
     }
     return $h . '</nav>';
@@ -154,6 +154,7 @@ function top_nav(string $path): string
     $tabs = main_tabs(); $heal = $tabs[2]; unset($tabs[2]);
     if (current_user()) $tabs[] = ['/crops', 'book', L('دليلك', 'Daleeluk'), ['/crops', '/library', '/research', '/guides', '/soil', '/alerts']];
     $tabs[] = ['/expert-advice', 'book', L('استشارة الخبراء', 'Expert Advice'), ['/expert','/growers','/quotes']];
+    if ($path==='/garden/chat') $path='/expert-advice';
     $tabs[] = $heal;
     $h = '<nav class="topnav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
     foreach ($tabs as [$href, $ic, $label, $pre]) {

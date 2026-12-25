@@ -8,19 +8,27 @@ declare(strict_types=1);
  */
 function ai_enabled(): bool { return (bool)cfg('ai_mock') || (string)cfg('ai_key', '') !== ''; }
 
-/** Monthly limits (launch numbers from the spec: visitors 1, members 5, moderators/experts/admins unlimited). */
+const AI_CHAT_DAILY_DEFAULT = 20;
+
+function ai_privileged(array $user): bool
+{
+    return !empty($user['is_admin']) || !empty($user['expert_level']) || !empty($user['champion']);
+}
+
+/** The monthly allowance covers every tool except text advice. */
 function ai_limit_for(?array $u): int
 {
     if (!$u) return (int)setting('ai_limit_visitor', '1');
-    if ($u['is_admin'] || $u['expert_level'] !== '' || !empty($u['champion'])) return 100000;
-    return (int)setting('ai_limit_member', '5');
+    if (ai_privileged($u)) return 100000;
+    // Read again at save time in case the admin changed the limit during a reply.
+    return max(0,(int)(val("SELECT v FROM settings WHERE k='ai_limit_member'") ?? 5));
 }
 function ai_key_for(?array $u): string { return $u ? 'u' . $u['id'] : 'ip' . substr(hash('sha256', client_ip() . (string)cfg('install_key', 'x')), 0, 16); }
 
 function ai_used_this_month(?array $u): int
 {
     $since = (int)strtotime(date('Y-m-01 00:00:00'));
-    if ($u) return (int)val('SELECT COUNT(*) FROM ai_log WHERE user_id = ? AND ts >= ?', [$u['id'], $since]);
+    if ($u) return (int)val("SELECT COUNT(*) FROM ai_log WHERE user_id = ? AND kind <> 'garden_chat' AND ts >= ?", [$u['id'], $since]);
     return throttle_count('ai:' . ai_key_for(null), 86400 * 31);
 }
 function ai_allowed(?array $u): bool { return ai_used_this_month($u) < ai_limit_for($u); }
@@ -28,6 +36,45 @@ function ai_record(?array $u, string $kind): void
 {
     if ($u) q('INSERT INTO ai_log (user_id, kind, ts) VALUES (?,?,?)', [$u['id'], $kind, now()]);
     else throttle_hit('ai:' . ai_key_for(null));
+}
+
+// bootstrap sets Asia/Muscat. All gardens draw on their owner's allowances.
+// An explicit zero monthly allowance is still the member-wide AI switch.
+function ai_chat_status(array $user): array
+{
+    $privileged=ai_privileged($user);
+    $monthly=ai_limit_for($user);
+    $limit=$privileged ? $monthly : ($monthly===0 ? 0 :
+        max(0,(int)(val("SELECT v FROM settings WHERE k='ai_limit_chat_daily'") ?? AI_CHAT_DAILY_DEFAULT)));
+    $used=(int)val("SELECT COUNT(*) FROM ai_log WHERE user_id=? AND kind='garden_chat' AND ts>=?",
+        [$user['id'],strtotime('today')]);
+    $remaining=max(0,$limit-$used);
+    $map_remaining=max(0,$monthly-ai_used_this_month($user));
+    $message=$remaining ? '' : t($monthly===0 ? 'ai_disabled' : ($limit===0 ? 'ai_chat_disabled' : 'ai_chat_limit'));
+    $map_message=$map_remaining ? '' : t($monthly===0 ? 'ai_disabled' : 'ai_limit');
+    return compact('limit','remaining','privileged','message','map_remaining','map_message');
+}
+
+function ai_chat_check(array $user,string $kind): void
+{
+    garden_require(in_array($kind,['garden_chat','farm_map'],true));
+    $status=ai_chat_status($user);
+    $message=$status[$kind==='farm_map'?'map_message':'message'];
+    garden_require($message==='',$message);
+}
+
+/** Call inside the same transaction as the turn insert, after chat_lock_map().
+ * The owner row serialises different sessions across gardens. No lock is
+ * held while waiting for a provider. A rejected save rolls back both rows.
+ */
+function ai_chat_record(array $user,string $kind): void
+{
+    garden_require(db()->inTransaction());
+    $lock=db_driver()==='mysql'?' FOR UPDATE':'';
+    $owner=one('SELECT id,is_admin,expert_level,champion FROM users WHERE id=? AND banned=0'.$lock,[$user['id']]);
+    garden_require($owner!==null,t('err_403'));
+    ai_chat_check($owner,$kind);
+    ai_record($owner,$kind);
 }
 
 /** Remove anything that looks like a pesticide/chemical dose or mixing rate. */
@@ -93,7 +140,12 @@ function ai_run(?array $u, string $kind, string $prompt, array $images = []): ar
 
 function ai_error_text(string $err): string
 {
-    return match ($err) { 'not_connected' => t('ai_not_connected'), 'limit' => t('ai_limit'), default => t('ai_failed') };
+    if ($err==='limit') {
+        $user=current_user();
+        if (ai_limit_for($user)<=0) return t('ai_disabled');
+        return t($user?'ai_limit':'ai_guest_limit');
+    }
+    return t($err==='not_connected'?'ai_not_connected':'ai_failed');
 }
 
 /** Decode the JSON answer of the 'heal' kind safely. */

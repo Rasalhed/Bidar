@@ -83,7 +83,6 @@ function h_expert_advice(): void
 {
     $title=L('استشارة الخبراء','Expert Advice');
     $groups=expert_reading_groups();
-    $experts=array_slice(expert_directory_rows(),0,3);
     $member=current_user();
-    page($title,view('expert_advice',compact('title','groups','experts','member')),['back'=>'/']);
+    page($title,view('expert_advice',compact('title','groups','member')),['back'=>'/']);
 }

@@ -10,6 +10,17 @@ def run_chat_checks(user, other, db):
     check('chat is private and has voice and map entry points', s == 200 and 'chat-mic' in html and 'chat-plan' in html
           and 'no-store' in headers.get('Cache-Control',''))
     token = csrf(html)
+    hub = req(user, '/expert-advice')[1]
+    check('expert hub includes the AI composer between booking and guides',
+          0 < hub.find('Book an Expert') < hub.find('id="ea-question"') < hub.find('id="guides"'))
+    draft = dict(csrf=token, act='prepare', question='Private draft <seedling>')
+    check('draft handoff requires CSRF', req(user, path, dict(draft, csrf='bad'))[0] == 400)
+    s, _, hd = req(user, path, draft)
+    start = path + '?start=1'
+    check('draft opens in private chat without question in URL', s == 302 and hd.get('Location') == start)
+    prepared = req(user, start)[1]
+    check('draft is escaped, editable, and consumed once',
+          'Private draft &lt;seedling&gt;</textarea>' in prepared and 'Private draft' not in req(user, start)[1])
     data = dict(csrf=token, act='send', message='A private garden question <script>test</script>', seq='0')
     check('CSRF enforced on chat', req(user, path, dict(data, csrf='bad'))[0] == 400)
     check('explicit consent required', req(user, path, data)[0] == 200)
@@ -60,6 +71,15 @@ def run_chat_checks(user, other, db):
     check('reviewed labels appear on map','North grove' in html and 'Well' in html)
     s,_,_=req(user,path,dict(data,message='Map from PDF'),[('plan',('sketch.pdf','application/pdf',b'%PDF-1.5\n%%EOF'))])
     check('PDF attachment path',s==302)
+
+    import lib, urllib.parse, urllib.request
+    follow = dict(data, seq=2, message='What next? <seedling>', inline=1)
+    request = urllib.request.Request(lib.BASE+thread, data=urllib.parse.urlencode(follow).encode(), headers={'X-Bidar':'form'})
+    with user.open(request) as response:
+        result = json.load(response)
+    check('inline chat returns the updated conversation, escaped, with a fresh sequence',
+          result['location'] == thread+'#reply' and 'What next? &lt;seedling&gt;' in result['chat']
+          and 'A private garden question' in result['chat'] and 'name="seq" value="3"' in result['chat'])
     s,_,_=req(user,thread,dict(csrf=token,act='delete'))
     check('delete conversation preserves garden',s==302 and 'A private garden question' not in req(user,path)[1] and counts()[1]==before[1]+1)
 

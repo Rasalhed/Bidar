@@ -80,7 +80,9 @@ function ask(string $name, string $instruction, array $schema, array $inputs, ca
 {
     $user=require_login();
     garden_require(post('consent')==='1',garden_words('Confirm sharing these inputs with OpenAI.','أكّد مشاركة البيانات المحددة مع OpenAI.'));
-    garden_require(ai_allowed($user),ai_error_text('limit'));
+    $chat=in_array($name,['garden_chat','farm_map'],true);
+    if ($chat) ai_chat_check($user,$name);
+    elseif (!ai_allowed($user)) throw new \DomainException(ai_error_text('limit'));
     $limit='gardenAI:'.$user['id'];
     garden_require(throttle_count($limit,300)<8,garden_words('Try again in five minutes.','حاول مرة أخرى بعد خمس دقائق.'));
     throttle_hit($limit);
@@ -93,6 +95,7 @@ function ask(string $name, string $instruction, array $schema, array $inputs, ca
     }
     garden_require(is_array($data),garden_words('OpenAI could not return a complete result. No changes made.', 'لم يكتمل رد OpenAI. لم تجرِ أي تغييرات.'));
     $result=$validate($data);
-    ai_record($user,$name);
+    // The chat handler records these only when it can save the turn.
+    if (!$chat) ai_record($user,$name);
     return $result;
 }

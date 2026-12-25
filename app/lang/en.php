@@ -1,5 +1,12 @@
 <?php
 return [
+'ai_limit' => 'You’ve used this month’s allowance for AI tools, including map drafts. It resets on the first of next month at midnight in Oman.',
+'ai_chat_limit' => 'You’ve used today’s AI chat replies. Your allowance resets at midnight in Oman.',
+'ai_guest_limit' => 'You’ve used your guest AI allowance. Sign in to continue.',
+'ai_disabled' => 'AI tools are currently turned off for this account.',
+'ai_chat_disabled' => 'AI chat is currently turned off for this account.',
+'ai_not_connected' => 'The AI service is currently unavailable. Please try again later.',
+'ai_failed' => 'The AI service couldn’t complete your request. Please try again.',
 'sms_unavailable' => 'SMS verification is currently unavailable. Please use your email address to sign up.',
 'site_name' => 'Bidar', 'tagline' => "The platform for Oman's farmers and gardening lovers",
 'hero_sub' => 'Ask about your plants, share photos, get answers from the community and verified experts, and list plants and farm supplies for free.',

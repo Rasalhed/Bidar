@@ -25,9 +25,9 @@ declare(strict_types=1);
             'advice groups show published guides and pest entries only in '.$locale);
         verify(count($groups['crops']['items'])===count(page_crops()) && in_array('/research?view=papers',$paths,true)
             && in_array('/protocols',$paths,true),'advice includes crops, research and protocols in '.$locale);
-        foreach (['/expert-advice','/experts','/expert/12','/expert/apply','/growers/12/request','/quotes/7'] as $path) {
+        foreach (['/expert-advice','/garden/chat','/experts','/expert/12','/expert/apply','/growers/12/request','/quotes/7'] as $path) {
             $nav=top_nav($path);
-            verify(substr_count($nav,'aria-current="page"')===1 && str_contains($nav,'/expert-advice'),
+            verify(substr_count($nav,'aria-current="page"')===1 && preg_match('~href="[^"]*/expert-advice"[^>]*aria-current="page"~',$nav)===1,
                 $path.' has a single active navigation item in '.$locale);
         }
     }

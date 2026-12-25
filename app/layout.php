@@ -104,6 +104,9 @@ foreach ($expertAssets as $style): ?>
 <?php if (in_array($path,['/signup','/account','/garden/forecast','/garden/profile','/garden/new','/garden/layout','/garden/import'],true)): ?>
 <script src="<?= e(asset('locations.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/locations.js') ?>" defer></script>
 <?php endif; ?>
+<?php if ($path === '/garden/chat'): ?>
+<link rel="stylesheet" href="<?= e(asset('chat.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/chat.css') ?>">
+<?php endif; ?>
 <?php if ($path === '/garden/layout'): ?>
 <link rel="stylesheet" href="<?= e(asset('garden.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.css') ?>">
 <link rel="stylesheet" href="<?= e(asset('scene-tools.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/scene-tools.css') ?>">
@@ -130,7 +133,7 @@ foreach ($expertAssets as $style): ?>
 <?php if ($u): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
 <?php else: ?>
 <?= top_nav($path) ?>
-<a class="expert-mobile" href="<?= e(url('/expert-advice')) ?>"<?= $path==='/expert-advice'?' aria-current="page"':'' ?>><?= e(L('استشارة الخبراء','Expert Advice')) ?></a>
+<a class="expert-mobile" href="<?= e(url('/expert-advice')) ?>"<?= in_array($path,['/expert-advice','/garden/chat'],true)?' aria-current="page"':'' ?>><?= e(L('استشارة الخبراء','Expert Advice')) ?></a>
 <span class="gap"></span>
 <form class="sbox topsearch" role="search" action="<?= e(url('/search')) ?>"><?= icon('search') ?><input type="search" name="s" minlength="2" maxlength="80" required placeholder="<?= e(t('search')) ?>" aria-label="<?= e($prompt) ?>"></form>
 <a class="iconbtn findbtn" href="<?= e(url('/search')) ?>" aria-label="<?= e($prompt) ?>"><?= icon('search') ?></a>

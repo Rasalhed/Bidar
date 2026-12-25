@@ -104,7 +104,9 @@ function admin_extra(string $tab, array $me): void
                 break;
             case 'switches':
                 foreach (['ministry_on', 'voice_on', 'messaging_on'] as $f) set_setting('f_' . $f, post($f) === '1' ? '1' : '0');
-                set_setting('ai_limit_visitor', (string)max(0, (int)post('ai_limit_visitor'))); set_setting('ai_limit_member', (string)max(0, (int)post('ai_limit_member')));
+                foreach (['ai_limit_visitor','ai_limit_member','ai_limit_chat_daily'] as $key) {
+                    if (isset($_POST[$key])) set_setting($key, (string)max(0,(int)post($key)));
+                }
                 set_setting('tip_ar', clip(post('tip_ar'), 400)); set_setting('tip_en', clip(post('tip_en'), 400));
                 set_setting('tagline_ar', clip(post('tagline_ar'), 160)); set_setting('tagline_en', clip(post('tagline_en'), 160));
                 break;
@@ -175,7 +177,14 @@ function admin_extra(string $tab, array $me): void
 <form method="post" class="card form"><?= csrf_field() ?><input type="hidden" name="act" value="switches">
 <h2><?= e(L('مفاتيح الميزات (تُفعَّل عند الجاهزية)', 'Feature switches (turn on when ready)')) ?></h2>
 <?php foreach (['ministry_on' => L('مسار سؤال الوزارة', 'Ask-the-Ministry route'), 'voice_on' => L('الملاحظات الصوتية', 'Voice notes'), 'messaging_on' => L('الرسائل داخل التطبيق', 'In-app messaging')] as $k => $n): ?><label class="check"><input type="checkbox" name="<?= e($k) ?>" value="1" <?= feature($k) ? 'checked' : '' ?>> <span><?= e($n) ?></span></label><?php endforeach; ?>
-<div class="row2"><label><?= e(L('حد المساعد الذكي شهرياً: الزائر', 'AI monthly limit: visitor')) ?><input name="ai_limit_visitor" value="<?= e(setting('ai_limit_visitor', '1')) ?>" inputmode="numeric"></label><label><?= e(L('العضو', 'Member')) ?><input name="ai_limit_member" value="<?= e(setting('ai_limit_member', '5')) ?>" inputmode="numeric"></label></div>
+<h2><?= e(L('حدود الذكاء الاصطناعي','AI allowances')) ?></h2>
+<div class="row2">
+<label><?= e(L('ردود المحادثة لكل عضو يومياً','Daily chat replies per member')) ?><input type="number" min="0" required name="ai_limit_chat_daily" value="<?= e(setting('ai_limit_chat_daily',(string)AI_CHAT_DAILY_DEFAULT)) ?>" inputmode="numeric"></label>
+<label><?= e(L('استخدامات الأدوات الأخرى لكل عضو شهرياً','Monthly uses of other AI tools per member')) ?><input type="number" min="0" required name="ai_limit_member" value="<?= e(setting('ai_limit_member', '5')) ?>" inputmode="numeric"></label>
+</div>
+<p class="hint"><?= e(L('تتجدد حصة المحادثة عند منتصف الليل بتوقيت عُمان. تُحسب مسودات الخرائط من الحصة الشهرية. أدخل صفراً للحصة اليومية لإيقاف المحادثة أو للحصة الشهرية لإيقاف كل أدوات الذكاء الاصطناعي للأعضاء العاديين.',
+    'Chat resets at midnight in Oman. Map drafts count towards the monthly allowance. Set the daily limit to zero to disable chat, or the monthly limit to zero to disable all AI tools for regular members.')) ?></p>
+<label><?= e(L('حد الزائر','Guest AI limit')) ?><input type="number" min="0" required name="ai_limit_visitor" value="<?= e(setting('ai_limit_visitor', '1')) ?>" inputmode="numeric"></label>
 <h2><?= e(L('نصيحة الموسم على الصفحة الرئيسية', 'Seasonal tip on the home page')) ?></h2>
 <label>بالعربية<textarea name="tip_ar" rows="2"><?= e(setting('tip_ar', '')) ?></textarea></label><label>English<textarea name="tip_en" rows="2" dir="ltr"><?= e(setting('tip_en', '')) ?></textarea></label>
 <h2><?= e(L('الشعار النصي (للتوسع لدول أخرى)', 'Tagline (for other countries)')) ?></h2>
