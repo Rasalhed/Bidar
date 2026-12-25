@@ -50,6 +50,8 @@ function dispatch(): void
     if (preg_match('#^/heal/(\d+)$#', $path, $m)) { h_heal_view((int)$m[1]); return; }
     if (preg_match('#^/share/([a-f0-9]{32})$#', $path, $m)) { h_share_view($m[1]); return; }
     if (preg_match('#^/groups/([a-z0-9]+)$#', $path, $m) && $m[1] !== 'new') { h_group($m[1]); return; }
+    if (preg_match('#^/growers/(\d+)/help$#', $path, $m)) { h_grower_help_new((int)$m[1]); return; }
+    if (preg_match('#^/growers/help(?:/(\d+))?$#', $path, $m)) { h_grower_help(isset($m[1]) ? (int)$m[1] : null); return; }
     if (preg_match('#^/growers/(\d+)/request$#', $path, $m)) { h_quote_new((int)$m[1]); return; }
     if (preg_match('#^/quotes/(\d+)$#', $path, $m)) { h_quote((int)$m[1]); return; }
     if (preg_match('#^/orders/new/(\d+)$#', $path, $m)) { h_order_new((int)$m[1]); return; }

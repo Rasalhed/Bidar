@@ -32,7 +32,7 @@ function h_questions(): void
     page(t('nav_questions'), view('questions', ['crop' => $crop, 'w' => $w, 's' => $s, 'tag' => $tag, 'waiting' => $waiting, 'filtered' => $filtered, 'rows' => $rows,
         'quick' => array_slice(array_values(array_unique(array_merge($mine, ['date', 'lemon', 'mango', 'grape', 'sidr', 'bee']))), 0, 8),
         'wait' => $waiting ? [] : all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 AND answers_count = 0 ORDER BY id DESC LIMIT 3"),
-        'experts' => all("SELECT id,name,expert_level,expert_title FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY (expert_level = 'certified') DESC, id LIMIT 3"),
+        'experts' => all("SELECT id,name,expert_level,expert_title FROM users u WHERE ".approved_expert_sql()." ORDER BY (expert_level = 'certified') DESC, id LIMIT 3"),
         'pager' => pager($total, $pg, $per, url('/questions') . '?' . http_build_query(array_filter(['s' => $s, 'crop' => $crop, 'w' => $w, 'tag' => $tag, 'waiting' => $waiting])))]));
 }
 
@@ -104,7 +104,7 @@ function h_ask(): void
 
 function h_question(int $id): void
 {
-    $r = one("SELECT q.*, u.name AS uname, u.expert_level, u.seller_verified FROM questions q JOIN users u ON u.id = q.user_id WHERE q.id = ?", [$id]);
+    $r = one("SELECT q.*, u.name AS uname, u.banned, u.expert_level, u.seller_verified FROM questions q JOIN users u ON u.id = q.user_id WHERE q.id = ?", [$id]);
     $me = current_user();
     if (!$r || ($r['status'] !== 'visible' && !($me && $me['is_admin']))) { not_found(); return; }
     $err = []; $translated = '';
@@ -118,14 +118,14 @@ function h_question(int $id): void
         }
         if ($act === 'helpful') {
             $aid = (int)post('aid');
-            if (val('SELECT COUNT(*) FROM answers WHERE id = ? AND question_id = ?', [$aid, $id]) && !val('SELECT COUNT(*) FROM helpful WHERE answer_id = ? AND user_id = ?', [$aid, $me['id']])) {
+            if (val("SELECT 1 FROM answers WHERE id=? AND question_id=? AND user_id<>? AND status='visible' AND is_ai=0", [$aid,$id,$me['id']]) && !val('SELECT COUNT(*) FROM helpful WHERE answer_id = ? AND user_id = ?', [$aid, $me['id']])) {
                 q('INSERT INTO helpful (answer_id,user_id) VALUES (?,?)', [$aid, $me['id']]); q('UPDATE answers SET helpful_n = helpful_n + 1 WHERE id = ?', [$aid]);
             }
             redirect('/questions/' . $id . '#a' . $aid);
         }
         if ($act === 'best' && (int)$r['user_id'] === (int)$me['id']) {
             $aid = (int)post('aid');
-            if (val('SELECT COUNT(*) FROM answers WHERE id = ? AND question_id = ?', [$aid, $id])) q('UPDATE questions SET best_answer = ? WHERE id = ?', [$aid, $id]);
+            if (val("SELECT 1 FROM answers WHERE id=? AND question_id=? AND user_id<>? AND status='visible' AND is_ai=0", [$aid,$id,$me['id']])) q('UPDATE questions SET best_answer = ? WHERE id = ?', [$aid, $id]);
             redirect('/questions/' . $id . '#a' . $aid);
         }
         if ($act === 'ai' && $r['ai_status'] === '') {
@@ -134,8 +134,8 @@ function h_question(int $id): void
             else flash('info', ai_error_text($res['error']));
             redirect('/questions/' . $id);
         }
-        if ($act === 'aiconfirm' && (is_expert($me) || $me['is_admin']) && $r['ai_status'] === 'ai') {
-            q("UPDATE questions SET ai_status = 'confirmed' WHERE id = ?", [$id]);
+        if ($act === 'aiconfirm' && is_expert($me) && $r['ai_status'] === 'ai') {
+            q("UPDATE questions SET ai_status = 'verified' WHERE id = ?", [$id]);
             notify((int)$r['user_id'], 'replies', ['خبير أكد الإجابة الآلية', 'An expert confirmed the AI answer'], $r['title'], '/questions/' . $id);
             redirect('/questions/' . $id);
         }
@@ -166,9 +166,13 @@ function h_question(int $id): void
             }
         }
     }
-    $ans = all("SELECT a.*, u.name AS uname, u.id AS uid, u.expert_level, u.seller_verified, u.expert_title FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' ORDER BY (a.id = ?) DESC, (u.expert_level <> '') DESC, a.id", [$id, (int)$r['best_answer']]);
+    $ans = all("SELECT a.*, u.name AS uname, u.id AS uid, u.seller_verified,
+        CASE WHEN ".approved_expert_sql()." THEN u.expert_level ELSE '' END AS expert_level,
+        u.expert_level AS approved_level, COALESCE((SELECT v FROM user_prefs WHERE user_id=u.id AND k='founding_expert'),'') AS founding_expert
+        FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' ORDER BY (a.id = ?) DESC, expert_level DESC, a.id", [$id, (int)$r['best_answer']]);
+    $growers = grower_directory(array_merge([(int)$r['user_id']],array_column($ans,'uid')));
     $following = $me && val('SELECT COUNT(*) FROM follows WHERE user_id = ? AND target_type = ? AND target_id = ?', [$me['id'], 'q', $id]);
-    page($r['title'], view('question', ['r' => $r, 'me' => $me, 'ans' => $ans, 'err' => $err, 'body' => $err ? post('body') : '', 'translated' => $translated, 'following' => $following, 'more' => similar_questions($r['title'], $id)]), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150), 'back' => (int)$r['group_id'] ? '/groups' : '/questions']);
+    page($r['title'], view('question', ['growers'=>$growers, 'r' => $r, 'me' => $me, 'ans' => $ans, 'err' => $err, 'body' => $err ? post('body') : '', 'translated' => $translated, 'following' => $following, 'more' => similar_questions($r['title'], $id)]), ['desc' => clip(preg_replace('/\s+/u', ' ', $r['body']) ?? '', 150), 'back' => (int)$r['group_id'] ? '/groups' : '/questions']);
 }
 
 function report_link(string $type, int $id): string

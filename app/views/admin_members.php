@@ -19,6 +19,8 @@
 <?php return; endif; ?>
 <section class="stack">
 <h2><?= e(t('adm_users')) ?> · <?= (int)$total ?></h2>
+<div class="card"><a class="link" href="<?= e(url('/admin?tab=users&status=founding')) ?>"><?= e($states['founding']) ?> · <?= active_founding_experts() ?></a>
+<p class="small muted"><?= e(L('الهدف عند الإطلاق من 30 إلى 50 خبيراً مؤسساً.', 'Launch target of 30–50 founding experts.')) ?></p></div>
 <form class="filters" method="get" action="<?= e(url('/admin')) ?>">
 <input type="hidden" name="tab" value="users">
 <?php $hint=L('الاسم أو البريد أو الهاتف','Name, email or phone'); ?>
@@ -38,14 +40,13 @@
 <small class="muted">#<?= $id ?> · <?= e(L('تاريخ الانضمام','Joined').' '.fmt_date((int)$r['created_at'])) ?></small>
 </div>
 <?php if (!$r['is_admin']): ?>
+<?php if ($r['expert_level']!=='' && pref($id,'expert_approved_level')!==$r['expert_level']): ?>
+<p class="notice"><?= e(L('أكّد مراجعة اللجنة لنشر هذا الملف.', 'Confirm a panel review to publish this profile.')) ?></p>
+<?php endif; ?>
 <details class="more"><summary><?= e(L('صلاحيات الخبير والبائع','Expert and seller permissions')) ?></summary>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="user"><input type="hidden" name="id" value="<?= $id ?>">
-<div class="row2"><label><?= e(t('adm_expert_level')) ?><select name="expert_level">
-<option value=""><?= e(L('بدون صلاحيات خبير','No expert access')) ?></option>
-<option value="field" <?= $r['expert_level']==='field'?'selected':'' ?>><?= e(L('خبير دون شارة','Expert without badge')) ?></option>
-<option value="certified" <?= $r['expert_level']==='certified'?'selected':'' ?>><?= e(L('خبير مع شارة التوثيق','Expert with verified badge')) ?></option>
-</select></label>
-<label><?= e(t('adm_shop_name')) ?><input name="shop_name" maxlength="120" value="<?= e($r['shop_name']) ?>"></label></div>
+<?= view('admin_expert_level',['account'=>$id,'level'=>$r['expert_level'],'application'=>false]) ?>
+<label><?= e(t('adm_shop_name')) ?><input name="shop_name" maxlength="120" value="<?= e($r['shop_name']) ?>"></label>
 <label class="check"><input type="checkbox" name="seller_verified" value="1" <?= $r['seller_verified']?'checked':'' ?>> <span><?= e(t('adm_seller_verified')) ?></span></label>
 <button class="btn small"><?= e(t('save')) ?></button></form></details>
 <div class="cta">

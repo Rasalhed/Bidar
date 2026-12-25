@@ -71,7 +71,7 @@ function h_sell(): void
 
 function h_listing(int $id): void
 {
-    $r = one('SELECT l.*, u.name AS uname, u.phone, u.expert_level, u.seller_verified, u.shop_name FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = ?', [$id]);
+    $r = one('SELECT l.*, u.name AS uname, u.phone, u.banned, u.expert_level, u.seller_verified, u.shop_name FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = ?', [$id]);
     $me = current_user();
     $own = $me && $me['id'] == ($r['user_id'] ?? 0);
     if (!$r || (!in_array($r['status'], ['active', 'sold'], true) && !$own && !($me && $me['is_admin']))) { not_found(); return; }

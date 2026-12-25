@@ -13,7 +13,7 @@ const AI_TOOLS_DAILY_DEFAULT = 5;
 
 function ai_privileged(array $user): bool
 {
-    return !empty($user['is_admin']) || !empty($user['expert_level']) || !empty($user['champion']);
+    return !empty($user['is_admin']) || is_expert($user) || !empty($user['champion']);
 }
 
 /** A saved monthly cap must not become a daily cap. Preserve an explicit
@@ -124,7 +124,7 @@ function ai_system_prompt(string $kind): string
         . "Always say you are an AI suggestion. Say clearly when you are unsure and ask for a clearer photo or more details. "
         . "NEVER give pesticide, fungicide, insecticide or other chemical doses, mixing rates or spray schedules; do not name a product dose. If chemicals might be needed say only the TYPE of treatment and tell the person to ask a verified expert or a licensed shop and to follow the product label. "
         . "Prefer natural, biological and cultural measures first. Never give fertiliser amounts; explain what the result means and refer to a verified expert. "
-        . "Do not discuss politics or disputes. Stay on farming.";
+        . "Never name Oman's agriculture ministry in public replies or claim that a public body or university endorses or partners with Bidar. Do not discuss politics or disputes. Stay on farming.";
     if ($kind === 'heal') $base .= " The user sends photos of a sick plant. Answer ONLY as compact JSON with keys: diagnosis (short name), library_hint (English slug from: red-palm-weevil, dubas-bug, lime-witches-broom, mango-malformation, powdery-mildew, date-mite, citrus-leafminer, fruit-fly, whitefly, salinity-stress, iron-chlorosis, root-rot or empty), confidence (low, medium or high), second (second possibility or empty), explanation (2-4 short sentences), treatment_types (array from: natural, biological, cultural, chemical).";
     if ($kind === 'lab') $base .= ' The user sends a soil or water lab report. Explain salinity, pH and nutrients in plain words: what is high, what is low, why it matters for trees in Oman. No amounts of fertiliser.';
     return $base;

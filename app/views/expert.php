@@ -13,6 +13,7 @@
       </div>
     </div>
   </div>
+  <p class="small muted"><?= e(expert_evidence($x['expert_level'])) ?></p>
   <?php if (trim((string)$x['expert_bio'])!==''): ?><div class="prose" dir="auto"><?= nl2p($x['expert_bio']) ?></div><?php endif; ?>
   <?= expert_booking_chips($x) ?>
   <div class="xb-actions">

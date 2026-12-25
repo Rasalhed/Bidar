@@ -67,20 +67,20 @@ function knowledge_protocols(): array
 {
     return [
         'well-irrigation'=>['تصميم الري لمزرعة تعتمد على الآبار','Planning irrigation for a well-fed farm',
-            'سجّل مصدر المياه وموضع الخزان والمضخة وفروق الارتفاع ومسارات الأنابيب المعروفة. اترك القياسات غير المعروفة فارغة. لطلب دراسة فنية وتصميم هندسي لشبكة الري الحديثة في مزرعة تروى بالآبار راجع خدمة الوزارة.',
-            'Mark the well, tank, pump, changes in level and known pipe routes on your plan. Leave unknown measurements blank. For a technical study or engineering design for a modern irrigation system on a well-fed farm, see the Ministry service.',
+            'سجّل مصدر المياه وموضع الخزان والمضخة وفروق الارتفاع ومسارات الأنابيب المعروفة. اترك القياسات غير المعروفة فارغة. لطلب دراسة فنية وتصميم هندسي لشبكة الري الحديثة في مزرعة تروى بالآبار راجع الخدمة الحكومية.',
+            'Mark the well, tank, pump, changes in level and known pipe routes on your plan. Leave unknown measurements blank. For a technical study or engineering design for a modern irrigation system on a well-fed farm, see the linked public service.',
             'https://gov.om/en/w/implement-modern-irrigation-systems-in-well-irrigated-farms'],
         'falaj-irrigation'=>['تخطيط الري بمياه الفلج','Planning irrigation with falaj water',
-            'حدّد نقطة وصول مياه الفلج وسجّل أوقات الحصص الفعلية وإمكان التخزين. لا تفترض توفر المياه باستمرار. توضح خدمة الوزارة كيفية طلب دراسة شبكات الري الحديثة وإدارة الحقول في القرى التي تروى بالأفلاج.',
-            'Mark where the falaj supplies the plot. Record the actual water turns and any storage. Avoid assuming a continuous supply. The Ministry describes design and field management studies for villages irrigated by aflaj.',
+            'حدّد نقطة وصول مياه الفلج وسجّل أوقات الحصص الفعلية وإمكان التخزين. لا تفترض توفر المياه باستمرار. توضح الخدمة الحكومية كيفية طلب دراسة شبكات الري الحديثة وإدارة الحقول في القرى التي تروى بالأفلاج.',
+            'Mark where the falaj supplies the plot. Record the actual water turns and any storage. Avoid assuming a continuous supply. The linked public service describes design and field management studies for villages irrigated by aflaj.',
             'https://gov.om/en/w/develop-traditional-agricultural-systems-in-al-aflaj-villages'],
         'pest-report'=>['تسجيل الآفات والإبلاغ عنها','Recording and reporting pests',
             'حدّد موقع النبات وتاريخ الملاحظة وعدد النباتات المتأثرة وأرفق صوراً واضحة. اطلب تأكيد المختص قبل اتخاذ قرار العلاج. يعرض البند 13 في دليل سلطنة عُمان جهات الإبلاغ عن الآفات في المناطق الزراعية بحسب الموقع.',
             'Record the location, date and number of affected plants. Include clear photos and ask a specialist to confirm the cause before choosing a treatment. Item 13 in the Oman directory lists local contacts for reporting pests in agricultural areas.',
             'https://gov.om/en/emergency-numbers1'],
         'soil-results'=>['توثيق تحاليل التربة والنبات','Recording soil and plant test results',
-            'اكتب تاريخ التحليل وموقع العينة والوحدات كما تظهر في التقرير واحتفظ بالأصل. لا تعتبر القيم المفقودة صفراً. خدمة الوزارة المرتبطة هنا لتحليل عينات التربة والنبات لأغراض البحث العلمي الزراعي. تحقّق من الأهلية قبل تقديم الطلب.',
-            'Keep the original report. Record the test date, location and units exactly as reported. A missing measurement is unknown. The linked Ministry service covers soil and plant analysis for agricultural research. Check eligibility before applying.',
+            'اكتب تاريخ التحليل وموقع العينة والوحدات كما تظهر في التقرير واحتفظ بالأصل. لا تعتبر القيم المفقودة صفراً. الخدمة الحكومية المرتبطة هنا لتحليل عينات التربة والنبات لأغراض البحث العلمي الزراعي. تحقّق من الأهلية قبل تقديم الطلب.',
+            'Keep the original report. Record the test date, location and units exactly as reported. A missing measurement is unknown. The linked public service covers soil and plant analysis for agricultural research. Check eligibility before applying.',
             'https://gov.om/en/w/analyze-samples-for-agricultural-scientific-research'],
     ];
 }

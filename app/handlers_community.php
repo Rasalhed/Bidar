@@ -99,8 +99,6 @@ function h_events(): void
 <?php page(L('الفعاليات', 'Events'), ob_get_clean());
 }
 
-// Preserve links to the former growers directory.
-function h_growers(): void { h_experts(); }
 
 function h_quote_new(int $eid): void
 {
@@ -304,7 +302,7 @@ function h_verify(): void
 <a class="btn ghost" href="<?= e(url('/expert/apply')) ?>"><?= e(L('تقديم طلب خبير','Apply as an expert')) ?> <?= icon('forward') ?></a>
 <h2><?= e(L('بائع مبيدات مرخص', 'Licensed pesticide seller')) ?></h2>
 <form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?><input type="hidden" name="kind" value="seller">
-<label><?= e(L('بيانات ترخيص الوزارة', 'Ministry licence details')) ?><textarea name="note" rows="4" required maxlength="800"></textarea></label>
+<label><?= e(L('بيانات الترخيص الحكومي', 'Government licence details')) ?><textarea name="note" rows="4" required maxlength="800"></textarea></label>
 <label><?= e(L('مستند داعم (صورة أو PDF، اختياري)', 'Supporting document (photo or PDF, optional)')) ?><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf"></label>
 <div class="notice"><?= e(L('المستندات يراها فريق بيدار فقط ولا تُنشر.', 'Documents are seen by the Bidar team only and never published.')) ?></div>
 <button class="btn" type="submit"><?= e(t('send')) ?></button></form></div>

@@ -55,12 +55,12 @@ function require_admin(): array
     if (!$u['is_admin']) { http_response_code(403); page(t('err_title'), '<div class="card"><p>' . e(t('err_403')) . '</p></div>'); exit; }
     return $u;
 }
-function is_expert(?array $u): bool { return $u && $u['expert_level'] !== ''; }
+require_once __DIR__.'/community_levels.php';
+require_once __DIR__.'/grower_help.php';
 
 function user_badge(array $u): string
 {
-    if ($u['expert_level'] === 'certified') return ' ' . expert_booking_badge($u);
-    if ($u['expert_level'] === 'field') return ' <span class="badge">' . e(L('خبير','Expert')) . '</span>';
+    if (is_expert($u)) return ' ' . expert_booking_badge($u);
     if (!empty($u['seller_verified'])) return ' <span class="badge sand">' . e(t('verified_seller')) . '</span>';
     return '';
 }

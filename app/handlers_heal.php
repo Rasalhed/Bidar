@@ -61,9 +61,17 @@ function h_heal(): void
     page(L('شخّص نبتتك', 'Diagnose a plant'), ($u ? garden_switcher($garden) : '') . view('diagnose', compact('u','canAssess','err','plants','what','note') + ['kept' => draft_photos('heal')]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : '/']);
 }
 
+function diagnosis_verified(array $d): bool
+{
+    return !empty($d['confirmed_by']) && val("SELECT 1 FROM users u WHERE u.id=? AND ".approved_expert_sql(),[$d['confirmed_by']]);
+}
+
 function diag_status_badge(array $d): string
 {
-    $m = ['ai' => trust('ai'), 'confirmed' => trust('expert'), 'corrected' => trust('expert')];
+    if (in_array($d['status'],['confirmed','corrected'],true)) {
+        return trust(diagnosis_verified($d) ? 'expert' : 'editorial');
+    }
+    $m = ['ai' => trust('ai')];
     return $m[$d['status']] ?? '<span class="badge warn">' . e(L('بانتظار خبير', 'Waiting for an expert')) . '</span>';
 }
 function diag_row(array $d): string
@@ -90,7 +98,7 @@ function h_heal_view(int $id): void
 {
     $u = require_login();
     $d = one('SELECT d.*, o.name AS oname FROM diagnoses d JOIN users o ON o.id = d.user_id WHERE d.id = ?', [$id]);
-    $expert = is_expert($u) || $u['is_admin'];
+    $expert = is_expert($u);
     if (!$d || ((int)$d['user_id'] !== (int)$u['id'] && !($expert && in_array($d['status'], ['review', 'confirmed', 'corrected'], true)))) { not_found(); return; }
     $own = (int)$d['user_id'] === (int)$u['id'];
     if (is_post() && $own) {
@@ -119,7 +127,7 @@ function h_heal_treatments(): void
     [L('1. الوقاية والإجراءات الزراعية', '1. Prevention and cultural measures'), L('النظافة، إزالة الأجزاء المصابة، تحسين الصرف وتنظيم الري، التقليم للتهوية، أدوات نظيفة.', 'Hygiene, removing affected parts, better drainage and watering, pruning for airflow, clean tools.')],
     [L('2. العلاجات الطبيعية', '2. Natural measures'), L('المصائد اللاصقة، إزالة الحشرات باليد أو بالماء، المهاد، تحسين التربة بالمادة العضوية.', 'Sticky traps, removing insects by hand or with water, mulch, improving soil with organic matter.')],
     [L('3. العلاجات الحيوية', '3. Biological measures'), L('أعداء طبيعيون ومنتجات حيوية متوفرة في المحلات المرخصة.', 'Natural enemies and biological products sold in licensed shops.')],
-    [L('4. العلاجات الكيميائية', '4. Chemical measures'), L('عبر محل مرخص من الوزارة فقط: يصف المحل المنتج المناسب ويتحمل مسؤولية نصيحته وفق ترخيصه. اتبع ملصق المنتج دائماً. لا تقدم بيدار جرعات ولا تأخذ عمولة على المبيدات.', 'Only through a Ministry-licensed shop: the shop advises the right product and is responsible for its advice under its licence. Always follow the product label. Bidar gives no doses and takes no commission on pesticides.')],
+    [L('4. العلاجات الكيميائية', '4. Chemical measures'), L('عبر محل مرخّص حكومياً فقط. يصف المحل المنتج المناسب ويتحمل مسؤولية نصيحته وفق ترخيصه. اتبع ملصق المنتج دائماً. لا تقدم بيدار جرعات ولا تأخذ عمولة على المبيدات.', 'Use a government-licensed shop. The shop advises the right product and is responsible for its advice under its licence. Always follow the product label. Bidar gives no doses and takes no commission on pesticides.')],
 ] as [$h, $b]): ?><div class="card"><h2><?= e($h) ?></h2><p><?= e($b) ?></p></div><?php endforeach; ?></div>
 <a class="btn" href="<?= e(url('/heal/shops')) ?>"><?= e(L('اسأل محلاً مرخصاً', 'Ask a licensed shop')) ?></a></div>
 <?php page(L('خيارات العلاج', 'Treatment options'), ob_get_clean());
@@ -149,7 +157,7 @@ function h_heal_shops(): void
     $shops = shop_list((string)($u['wilayat'] ?? ''));
     ob_start(); ?>
 <h1><?= e(L('اسأل محلاً مرخصاً', 'Ask a licensed shop')) ?></h1>
-<div class="notice"><?= e(L('محلات مرخصة من الوزارة لبيع المبيدات. يقدّم المحل النصيحة ويبيع المنتج، وتتحمل المحلات مسؤولية نصيحتها وفق ترخيصها. بيدار تربطك بها فقط ولا تأخذ عمولة على المبيدات. محلات ولايتك أولاً، ولا يؤثر الدفع في الترتيب.', 'Shops licensed by the Ministry to sell pesticides. The shop gives the advice and sells the product, and is responsible for its advice under its licence. Bidar only connects you and takes no commission on pesticides. Shops in your wilayat come first; payment never affects the order.')) ?></div>
+<div class="notice"><?= e(L('محلات مرخّصة حكومياً لبيع المبيدات. يقدّم المحل النصيحة ويبيع المنتج، وتتحمل المحلات مسؤولية نصيحتها وفق ترخيصها. بيدار تربطك بها فقط ولا تأخذ عمولة على المبيدات. محلات ولايتك أولاً، ولا يؤثر الدفع في الترتيب.', 'These shops have a government licence to sell pesticides. The shop gives the advice and sells the product, and is responsible for its advice under its licence. Bidar only connects you and takes no commission on pesticides. Shops in your wilayat come first; payment never affects the order.')) ?></div>
 <?= errs($err) ?>
 <?php if (!$shops): ?><div class="card center"><p><?= e(L('لا محلات موثقة بعد.', 'No verified shops yet.')) ?></p></div><?php endif; ?>
 <?php foreach ($shops as $s): ?><div class="card"><div class="head"><div><strong><?= e($s['shop_name'] !== '' ? $s['shop_name'] : $s['name']) ?></strong><div class="muted small"><?= e(wilayat_name((string)$s['wilayat'])) ?></div></div>
@@ -170,7 +178,7 @@ function h_share_view(string $tok): void
     if (!$d) { not_found(); return; }
     $r = json_decode((string)$d['result'], true) ?: [];
     ob_start(); ?>
-<article class="card"><?= in_array($d['status'], ['confirmed', 'corrected'], true) ? trust('expert') : trust('ai', L('ليس تشخيصاً مؤكداً', 'not a confirmed diagnosis')) ?>
+<article class="card"><?= in_array($d['status'], ['confirmed', 'corrected'], true) ? diag_status_badge($d) : trust('ai', L('ليس تشخيصاً مؤكداً', 'not a confirmed diagnosis')) ?>
 <h1><?= e(($r['diagnosis'] ?? '') !== '' ? $r['diagnosis'] : crop_name($d['crop'])) ?></h1>
 <p class="muted"><?= e(crop_name($d['crop'])) ?> · <?= e(wilayat_name((string)$d['wilayat'])) ?> · <?= e(conf_label((string)$d['confidence'])) ?></p><?= gallery('DG', (int)$d['id']) ?>
 <?php if ($d['second_guess'] !== ''): ?><p><?= e(L('احتمال ثانٍ', 'Second possibility')) ?>: <?= e($d['second_guess']) ?></p><?php endif; ?>
@@ -181,7 +189,7 @@ function h_share_view(string $tok): void
 /** Expert confirmation queue (#12, #48). */
 function h_heal_expert(): void
 {
-    $u = require_login(); $expert = is_expert($u) || $u['is_admin'];
+    $u = require_login(); $expert = is_expert($u);
     if ($expert && is_post()) {
         csrf_check();
         $d = one("SELECT * FROM diagnoses WHERE id = ? AND status = 'review'", [(int)post('id')]);

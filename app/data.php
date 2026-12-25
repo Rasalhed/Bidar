@@ -61,7 +61,7 @@ function topic_name(string $slug): string { $c = guide_topics()[$slug] ?? null; 
 
 function expert_levels(): array
 {
-    return ['field' => ['معلّم ميداني', 'Field master'], 'certified' => ['خبير معتمد', 'Certified expert']];
+    return ['field' => ['خبير ميداني', 'Field master'], 'certified' => ['خبير معتمد', 'Certified expert']];
 }
 function expert_level_name(string $slug): string { $c = expert_levels()[$slug] ?? null; return $c ? L($c[0], $c[1]) : ''; }
 

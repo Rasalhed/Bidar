@@ -1,0 +1,108 @@
+<?php
+declare(strict_types=1);
+
+// The admin's panel decision is separate from user-submitted profile data.
+// Old profile labels alone do not demonstrate that a panel reviewed the evidence.
+function approved_expert_sql(string $alias='u'): string
+{
+    return "$alias.banned=0 AND $alias.expert_level IN ('field','certified') AND EXISTS
+        (SELECT 1 FROM user_prefs approval WHERE approval.user_id=$alias.id
+        AND approval.k='expert_approved_level' AND approval.v=$alias.expert_level)";
+}
+
+function is_expert(?array $u): bool
+{
+    if (!$u || !empty($u['banned']) || !isset(expert_levels()[$u['expert_level'] ?? ''])) return false;
+    $id = (int)($u['uid'] ?? $u['user_id'] ?? $u['aid'] ?? $u['id'] ?? 0);
+    return $id > 0 && ($u['approved_level'] ?? pref($id,'expert_approved_level')) === $u['expert_level'];
+}
+
+function expert_evidence(string $level): string
+{
+    return match ($level) {
+        'field' => L('تحققت لجنة بيدار من نتائج هذا الخبير في الميدان.', 'Bidar’s panel verified this grower’s practical results.'),
+        'certified' => L('تحققت لجنة بيدار من المؤهلات المهنية لهذا الخبير.', 'Bidar’s panel verified this expert’s professional credentials.'),
+        default => '',
+    };
+}
+
+// Recognition is derived from current public contributions, including older answers.
+// A member and an answer count at most once each, whatever the number of votes.
+const GROWER_MIN_MEMBERS = 5;
+const GROWER_MIN_ANSWERS = 3;
+
+function grower_directory(?array $ids=null): array
+{
+    $where = '';
+    $args = [];
+    if ($ids !== null) {
+        $args = array_values(array_unique(array_map('intval', $ids)));
+        if (!$args) return [];
+        $where = ' AND u.id IN ('.implode(',',array_fill(0,count($args),'?')).')';
+    }
+    $expert = approved_expert_sql();
+    $people = GROWER_MIN_MEMBERS;
+    $answers = GROWER_MIN_ANSWERS;
+    $rows = all("SELECT u.id,u.name,u.wilayat,COUNT(DISTINCT v.user_id) AS supporters,
+            COUNT(DISTINCT a.id) AS appreciated
+        FROM (
+            SELECT answer_id,user_id FROM helpful
+            UNION ALL
+            SELECT b.best_answer AS answer_id,b.user_id FROM questions b
+            JOIN answers ba ON ba.id=b.best_answer AND ba.question_id=b.id
+        ) v
+        JOIN answers a ON a.id=v.answer_id
+        JOIN questions q ON q.id=a.question_id
+        JOIN users u ON u.id=a.user_id
+        JOIN users voter ON voter.id=v.user_id
+        JOIN users asker ON asker.id=q.user_id
+        WHERE a.status='visible' AND a.is_ai=0 AND q.status='visible' AND q.group_id=0
+            AND u.banned=0 AND voter.banned=0 AND asker.banned=0 AND u.id<>v.user_id AND u.id<>q.user_id
+            AND NOT ($expert) $where
+        GROUP BY u.id,u.name,u.wilayat
+        HAVING COUNT(DISTINCT v.user_id)>=$people AND COUNT(DISTINCT a.id)>=$answers
+        ORDER BY supporters DESC, appreciated DESC, u.name, u.id", $args);
+    return array_column($rows,null,'id');
+}
+
+function experienced_grower(int $uid): bool
+{
+    return $uid>0 && isset(grower_directory([$uid])[$uid]);
+}
+
+function grower_title(): string { return L('مزارعون متمرسون','Experienced growers'); }
+function grower_label(): string { return L('مزارع متمرّس','Experienced grower'); }
+function grower_help_title(): string { return L('المساعدة الفردية','One-to-one help'); }
+
+function grower_rule(): string
+{
+    return sprintf(L('ينال العضو هذه الصفة عندما يقدّر %d أعضاء مختلفين على الأقل %d إجابات علنية له أو أكثر، باختيار «أفادتني» أو «أفضل إجابة».',
+        'Members earn this level when at least %d other members mark at least %d of their public answers as helpful or best.'),
+        GROWER_MIN_MEMBERS, GROWER_MIN_ANSWERS);
+}
+
+function community_badge(array $u, bool $experienced): string
+{
+    if (is_expert($u)) return expert_booking_badge($u);
+    $seller = !empty($u['seller_verified']) ? t('verified_seller') : '';
+    if (!$experienced) return trust('member', $seller);
+    return '<span class="grower-badge">'.icon('leaf').e(grower_label()).'</span>';
+}
+
+function h_growers(): void
+{
+    $people = grower_directory();
+    $uid = (int)(current_user()['id'] ?? 0);
+    page(grower_title(),view('growers',compact('people','uid')),['back'=>'/questions']);
+}
+
+// A signup choice expresses intent only. Public titles always use current evidence.
+function membership_options(): array
+{
+    return [
+        'member' => L('عضو','Member'),
+        'experienced' => grower_label(),
+        'field' => expert_level_name('field'),
+        'certified' => expert_level_name('certified'),
+    ];
+}

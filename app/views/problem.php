@@ -2,7 +2,7 @@
 <div class="stack solo">
 <?= knowledge_source(knowledge_meta('problem',$r['slug'])) ?>
 <div class="group"><p class="eyebrow"><?= e(kind_label($r['kind'])) ?><?= $r['crop'] !== '' ? ' · ' . e(crop_name($r['crop'])) : '' ?></p><h1><?= e(L($r['name_ar'], $r['name_en'])) ?></h1><?php if (lang() === 'ar' && $r['name_en'] !== ''): ?><p class="muted" dir="ltr" lang="en"><?= e($r['name_en']) ?></p><?php endif; ?>
-<?= trust($reviewed ? 'expert' : 'draft', $reviewed && $rev ? $rev['name'] : L('لم يراجعه خبير بعد', 'not yet reviewed')) ?></div>
+<?= trust($reviewed ? 'editorial' : 'draft', $reviewed && $rev ? $rev['name'] : L('لم يراجعه خبير بعد', 'not yet reviewed')) ?></div>
 <?= $photos !== '' ? $photos : '<p class="notice info">' . e(L('لا توجد صورة لهذه المشكلة بعد. قارن بالوصف أدناه، أو صوّر نبتتك لفحصها.', 'There is no photo of this problem yet. Compare with the description below, or photograph your plant to check it.')) . '</p>' ?>
 <section><h2><?= e(L('ما تراه', 'What you see')) ?></h2><div class="prose"><?= guidance_html($r, 'symptoms') ?></div></section>
 <section class="advice"><div><h2><?= icon('check') ?><?= e(L('ما العمل', 'What to do')) ?></h2><?= guidance_html($r, 'treatment') ?></div><div class="avoid"><h2><?= icon('warn') ?><?= e(L('قبل أي مبيد', 'Before any pesticide')) ?></h2><p><?= e(L('تأكد من السبب أولاً، ثم اسأل خبيراً أو محلاً مرخّصاً واتبع ملصق المنتج. بيدار لا يعطي جرعات.', 'Confirm the cause first, then ask an expert or a licensed shop and follow the product label. Bidar gives no doses.')) ?></p></div></section>

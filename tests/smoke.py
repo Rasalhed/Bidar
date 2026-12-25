@@ -129,7 +129,7 @@ s, h, _ = req(u, qurl or '/questions/1', {'csrf': tok, 'act': 'answer', 'body': 
 check('answer posted', s == 302, str(s))
 s, h, _ = req(a, '/admin?tab=users&s=salim'); uid = re.search(r'name="id" value="(\d+)"', h)
 tok = csrf(h)
-s, h, _ = req(a, '/admin?tab=users', {'csrf': tok, 'act': 'user', 'id': uid.group(1), 'expert_level': 'certified', 'seller_verified': '1', 'shop_name': 'Salim Garden'})
+s, h, _ = req(a, '/admin?tab=users', {'csrf': tok, 'act': 'user', 'id': uid.group(1), 'expert_level': 'certified', 'panel_agronomists': '2', 'seller_verified': '1', 'shop_name': 'Salim Garden'})
 s, h, _ = req(a, '/experts'); check('verified expert listed', 'Salim' in h and 'badge ok' in h)
 
 # --- listings

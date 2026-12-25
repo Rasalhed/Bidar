@@ -69,6 +69,7 @@ function admin_member_change(array $me, int $id, string $action): string
 {
     $admin = (int)$me['id'];
     garden_require(!empty($me['is_admin']) && $admin!==$id && $id>0
+        && val('SELECT 1 FROM users WHERE id=? AND is_admin=1 AND banned=0',[$admin])
         && val('SELECT 1 FROM users WHERE id=? AND is_admin=0',[$id])!==null,
         L('اختر حساب عضو عادي.', 'Choose a member account.'));
     if ($action==='delete_member') {
@@ -89,14 +90,32 @@ function admin_member_change(array $me, int $id, string $action): string
         return L('حُذف حساب العضو نهائياً.', 'Member account permanently deleted.');
     }
     if ($action==='user') {
-        $level = isset(expert_levels()[post('expert_level')]) ? post('expert_level') : '';
+        $level = post('expert_level','invalid');
+        garden_require($level==='' || isset(expert_levels()[$level]),L('اختر مستوى الخبير.', 'Choose an expert level.'));
         garden_tx(function () use ($admin,$id,$level) {
             $member = expert_application_lock($id);
-            if ($level!==$member['expert_level'] && expert_application_pending($id)) {
+            $panel = post('panel_agronomists');
+            $change = $level!==$member['expert_level'];
+            $reviewed = $level!=='' && pref($id,'expert_approved_level')===$level;
+            if (($change || ($level!=='' && !$reviewed && $panel!=='')) && expert_application_pending($id)) {
                 garden_require($level==='',L('راجع طلب الخبير المعلّق أولاً.', 'Review the pending expert application first.'));
                 // Revocation invalidates older profile updates and any open approval page.
                 q("UPDATE verif_requests SET status='rejected',decided_by=? WHERE user_id=? AND kind='expert' AND status='open'",
                     [$admin,$id]);
+            }
+            if ($level==='') {
+                // Removing expert access retires its review and founding badge together.
+                q("DELETE FROM user_prefs WHERE user_id=? AND k IN ('founding_expert','expert_panel_review','expert_approved_level')",[$id]);
+            } else {
+                $founding = post('founding_expert')==='1';
+                $promote = $founding && pref($id,'founding_expert')!=='1';
+                if ($promote || $change || $panel!=='') {
+                    garden_require(!$member['banned'],L('الحساب معلّق.', 'This account is suspended.'));
+                }
+                if ($change || $panel!=='' || ($promote && !$reviewed)) {
+                    record_expert_review($id,$admin,$level,$panel);
+                }
+                set_pref($id,'founding_expert',$founding?'1':'0');
             }
             q('UPDATE users SET expert_level=?, seller_verified=?, shop_name=? WHERE id=? AND is_admin=0',
                 [$level,post('seller_verified')==='1'?1:0,clip(post('shop_name'),120),$id]);
@@ -124,7 +143,9 @@ function admin_member_change(array $me, int $id, string $action): string
 function admin_members(array $me): void
 {
     $states = [''=>L('كل الحسابات','All accounts'),'active'=>L('نشط','Active'),
-        'suspended'=>L('معلّق','Suspended'),'admin'=>L('مسؤول','Administrator')];
+        'suspended'=>L('معلّق','Suspended'),'admin'=>L('مسؤول','Administrator'),
+        'panel'=>L('بانتظار تحقّق اللجنة','Awaiting panel verification'),
+        'founding'=>L('الخبراء المؤسسون النشطون','Active founding experts')];
     $status = isset($states[qs('status')]) ? qs('status') : '';
     $search = mb_substr(qs('s'),0,190);
     $base = '/admin?'.http_build_query(['tab'=>'users','s'=>$search,'status'=>$status]);
@@ -147,6 +168,11 @@ function admin_members(array $me): void
         return;
     }
     $where = match ($status) {
+        'panel'=>"is_admin=0 AND expert_level IN ('field','certified')
+            AND NOT EXISTS (SELECT 1 FROM user_prefs p WHERE p.user_id=users.id AND p.k='expert_approved_level' AND p.v=users.expert_level)",
+        'founding'=>"banned=0 AND is_admin=0 AND expert_level IN ('field','certified')
+            AND EXISTS (SELECT 1 FROM user_prefs p WHERE p.user_id=users.id AND p.k='expert_approved_level' AND p.v=users.expert_level)
+            AND id IN (SELECT user_id FROM user_prefs WHERE k='founding_expert' AND v='1')",
         'admin'=>'is_admin=1','suspended'=>'banned=1','active'=>'banned=0 AND is_admin=0',default=>'1=1',
     };
     $args = [];

@@ -31,6 +31,7 @@ function trust(string $kind, string $extra = ''): string
     $m = [
         'ai' => ['spark', L('اقتراح الذكاء الاصطناعي', 'AI suggestion')],
         'member' => ['user', L('عضو', 'Member')],
+        'editorial' => ['note', L('راجعه فريق بيدار','Reviewed by Bidar')],
         'draft' => ['note', L('دليل مسودة', 'Draft guide')],
         'expert' => ['shield', L('راجعه خبير', 'Expert reviewed')],
     ][$kind];
@@ -65,7 +66,7 @@ function q_row(array $r): string
 {
     $id = (int)$r['id']; $n = (int)$r['answers_count'];
     $thumb = first_photo('q', $id);
-    $expert = (int)val("SELECT COUNT(*) FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' AND u.expert_level <> ''", [$id]) > 0;
+    $expert = (int)val("SELECT COUNT(*) FROM answers a JOIN users u ON u.id = a.user_id WHERE a.question_id = ? AND a.status = 'visible' AND " . approved_expert_sql(), [$id]) > 0;
     $meta = array_filter([$r['crop'] ? crop_name((string)$r['crop']) : '', $r['wilayat'] ? wilayat_name((string)$r['wilayat']) : '', ago((int)$r['created_at'])]);
     return '<a class="qrow" href="' . e(url('/questions/' . $id)) . '"><div class="grow"><h3 dir="auto">' . e($r['title']) . '</h3><div class="meta">'
         . ($expert ? '<span class="trust expert">' . icon('shield') . e(L('أجاب خبير', 'Expert answered')) . '</span>' : '')
@@ -99,8 +100,8 @@ function expert_row(array $x): string
 /** The three Community sections. */
 function community_top(string $tab): string
 {
-    $tabs = ['questions' => ['/questions', L('الأسئلة', 'Questions')], 'groups' => ['/groups', L('المجموعات', 'Groups')], 'experts' => ['/experts', L('الخبراء', 'Experts')]];
-    $h = '<div class="pagehead"><h1>' . e(L('المجتمع', 'Community')) . '</h1><a class="btn" href="' . e(url('/ask')) . '">' . icon('plus') . e(L('اسأل سؤالاً', 'Ask a question')) . '</a></div><nav class="seg" aria-label="' . e(L('أقسام المجتمع', 'Community sections')) . '">';
+    $tabs = ['questions' => ['/questions', L('الأسئلة', 'Questions')], 'groups' => ['/groups', L('المجموعات', 'Groups')], 'growers' => ['/growers', grower_title()], 'experts' => ['/experts', L('الخبراء', 'Experts')]];
+    $h = '<div class="pagehead"><h1>' . e(L('المجتمع', 'Community')) . '</h1><a class="btn" href="' . e(url('/ask')) . '">' . icon('plus') . e(L('اسأل سؤالاً', 'Ask a question')) . '</a></div><nav class="seg community-sections" aria-label="' . e(L('أقسام المجتمع', 'Community sections')) . '">';
     foreach ($tabs as $k => [$href, $label]) $h .= '<a href="' . e(url($href)) . '"' . ($k === $tab ? ' class="on" aria-current="page"' : '') . '>' . e($label) . '</a>';
     return $h . '</nav>';
 }

@@ -16,17 +16,36 @@ function sec_names(?string $locale=null): array
         ? ['profile'=>'نبذة عن النبات','planting'=>'الزراعة','watering'=>'الري','pruning'=>'التقليم والتلقيح','feeding'=>'التسميد']
         : array_map(static fn($s) => tr_text($s, $locale), ['profile'=>'Species profile','planting'=>'Planting','watering'=>'Watering','pruning'=>'Pruning & pollination','feeding'=>'Feeding']);
 }
+/** Legacy seed copy remains in existing databases. Preserve source records and links. */
+function public_guidance_text(string $text): string
+{
+    return strtr($text, [
+        'Ministry campaigns' => 'official campaigns',
+        'spraying campaigns announced by the Ministry' => 'official spraying campaigns',
+        'see the Ministry service' => 'see the linked public service',
+        'The Ministry describes' => 'The linked public service describes',
+        'The linked Ministry service' => 'The linked public service',
+        'Ministry research describes' => 'Research in Oman describes',
+        'Ministry research documented' => 'Research in Oman documented',
+        'حملات الوزارة' => 'الحملات الرسمية',
+        'حملات الرش التي تعلنها الوزارة' => 'حملات الرش الرسمية',
+        'خدمة الوزارة' => 'الخدمة الحكومية',
+        'درس باحثو الوزارة' => 'درس باحثون في عُمان',
+        'وثّقت الوزارة' => 'وثّق باحثون في عُمان',
+    ]);
+}
+
 function pick(array $row, string $base): string
 {
     $a = $base . '_' . (lang() === 'ar' ? 'ar' : 'en'); $b = $base . '_' . (lang() === 'ar' ? 'en' : 'ar');
-    return tr_text((string)(($row[$a] ?? '') !== '' ? $row[$a] : ($row[$b] ?? '')));
+    return tr_text(public_guidance_text((string)(($row[$a] ?? '') !== '' ? $row[$a] : ($row[$b] ?? ''))));
 }
 /** Keep the source of longer technical guidance available alongside the translated text. */
 function guidance_html(array $row, string $field): string
 {
     $text = pick($row, $field);
     $html = nl2p($text);
-    $source = (string)($row[$field.'_en'] ?? '');
+    $source = public_guidance_text((string)($row[$field.'_en'] ?? ''));
     if ($text === $source || $source === '' || in_array(lang(), ['en','ar'], true)) return $html;
     return $html.'<details class="small"><summary>'.e(tr_text('Automatic translation · View English text'))
         .'</summary><div lang="en" dir="ltr">'.nl2p($source).'</div></details>';
@@ -65,7 +84,7 @@ function h_crop(string $slug): void
         'work' => $mine ? work_for($garden, ['crop' => $slug, 'plant_ref' => '']) : ['due' => [], 'done' => []], 'tasks' => care_items($slug, (int)date('n')),
         'lib' => all("SELECT id,slug,name_ar,name_en,kind,symptoms_ar,symptoms_en FROM library WHERE published = 1 AND (crop = ? OR crop = '') ORDER BY (crop = ''), id LIMIT 6", [$slug]),
         'qs' => all("SELECT * FROM questions WHERE crop = ? AND group_id = 0 AND status = 'visible' ORDER BY last_activity DESC LIMIT 3", [$slug]),
-        'ex' => all("SELECT id,name,expert_level,expert_title FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY (wilayat = ?) DESC, id LIMIT 2", [$wil]),
+        'ex' => all("SELECT id,name,expert_level,expert_title FROM users u WHERE ".approved_expert_sql()." ORDER BY (wilayat = ?) DESC, id LIMIT 2", [$wil]),
         'ls' => all("SELECT * FROM listings WHERE status = 'active' AND category <> 'chem' AND (title LIKE ? OR title LIKE ?) ORDER BY id DESC LIMIT 3", ['%' . crops()[$slug][0] . '%', '%' . crops()[$slug][1] . '%']),
         'grp' => one('SELECT slug,name_ar,name_en FROM groups_ WHERE crop = ? AND status = ? LIMIT 1', [$slug, 'active'])]));
 }

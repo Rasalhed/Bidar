@@ -19,6 +19,20 @@ declare(strict_types=1);
     rejected(fn()=>erase_member_account($admin),'account erasure cannot delete an admin');
 
     $_POST = ['expert_level'=>'certified','shop_name'=>'Example','seller_verified'=>'1','is_admin'=>'1'];
+    rejected(fn()=>admin_member_change($me,$id,'user'),'member management requires panel verification for a new expert');
+    $_POST['panel_agronomists']='3';
+    $_POST['founding_expert']='1';
+    rejected(fn()=>admin_member_change(['id'=>$keep,'is_admin'=>1],$id,'user'),'a forged admin cannot approve a panel decision');
+    $count = active_founding_experts();
+    admin_member_change($me,$id,'user');
+    verify(active_founding_experts()===$count+1 && pref($id,'founding_expert')==='1','admin can add a verified founder');
+    unset($_POST['founding_expert'],$_POST['panel_agronomists']);
+    admin_member_change($me,$id,'user');
+    verify(active_founding_experts()===$count && pref($id,'founding_expert')==='0','admin can remove a founding badge without changing the role');
+    $_POST['expert_level']='field';
+    rejected(fn()=>admin_member_change($me,$id,'user'),'changing the verification basis requires another panel review');
+    $_POST['expert_level']='certified';
+    $_POST['founding_expert']='1';
     admin_member_change($me,$id,'user');
     $member = session_user($id,'');
     verify($member['expert_level']==='certified' && $member['seller_verified'] && !$member['is_admin'],'expert and seller controls never grant administrator access');
@@ -31,6 +45,7 @@ declare(strict_types=1);
     $run = ins("INSERT INTO garden_runs (user_id,zone_id,sample_id,start_at,seconds,litres,status,created_at,updated_at)
         VALUES (?,?,?,?,10,1,'approved',?,?)",[$id,$zone,$sample,now()+300,now(),now()]);
     admin_member_change($me,$id,'ban');
+    verify(active_founding_experts()===$count,'suspended founders are excluded from the launch count');
     $version = pref($id,'auth_version');
     verify($version!=='' && !session_user($id,$version) && !val('SELECT 1 FROM resets WHERE user_id=?',[$id])
         && val('SELECT status FROM garden_runs WHERE id=?',[$run])==='cancelled','suspension blocks access, invalidates reset links and cancels pending runs');

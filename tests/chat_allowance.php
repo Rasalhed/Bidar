@@ -76,11 +76,14 @@ declare(strict_types=1);
     $status=ai_chat_status($user);
     verify(!$status['remaining'] && !$status['map_remaining'] && $status['message']===t('ai_disabled')
         && $status['map_message']===t('ai_disabled'),'zero daily tool allowance disables both AI paths');
+    verify(!ai_privileged(['expert_level'=>'field']+$user),'an unreviewed title does not unlock the expert allowance');
+    set_pref($id,'expert_approved_level','field');
     foreach (['is_admin'=>1,'expert_level'=>'field','champion'=>1] as $key=>$role) {
         $status=ai_chat_status([$key=>$role]+$user);
         verify($status['privileged'] && $status['remaining'] && $status['map_remaining'],
             'privileged allowance preserved for '.$key);
     }
+    q("DELETE FROM user_prefs WHERE user_id=? AND k='expert_approved_level'",[$id]);
     foreach (array_keys(site_languages()) as $lang) {
         $GLOBALS['LANG']=$lang;
         $labels=load_lang($lang);

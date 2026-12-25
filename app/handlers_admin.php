@@ -80,7 +80,7 @@ function h_admin(): void
         $edit = (int)qs('edit');
         $g = $edit ? one('SELECT * FROM guides WHERE id = ?', [$edit]) : null;
         $g = $g ?: ['id' => 0, 'slug' => '', 'topic' => 'pests', 'title_ar' => '', 'title_en' => '', 'body_ar' => '', 'body_en' => '', 'author_id' => $me['id'], 'published' => 0];
-        $experts = all("SELECT id, name FROM users WHERE expert_level <> '' OR is_admin = 1 ORDER BY name");
+        $experts = all("SELECT id, name FROM users u WHERE (".approved_expert_sql().") OR (u.is_admin = 1 AND u.banned=0) ORDER BY name");
         ?><div class="card"><h2><?= e($g['id'] ? t('adm_edit_guide') : t('adm_new_guide')) ?></h2>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="guide"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>">
 <div class="row2"><label>slug (a-z, 0-9, -)<input name="slug" value="<?= e($g['slug']) ?>" <?= $g['id'] ? 'readonly' : '' ?> dir="ltr" required></label>

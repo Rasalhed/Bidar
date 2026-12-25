@@ -7,7 +7,7 @@
 <?php if ($chem): ?><div class="notice"><strong><?= e(t('f_ministry_reg')) ?>:</strong> <span dir="ltr"><?= e($r['ministry_reg']) ?></span><br><?= e(t('chem_label_note')) ?></div><?php endif; ?>
 </div>
 <aside class="stack">
-<div class="card who"><span class="av"><?= e(initial($seller)) ?></span><div><b><?= e($seller) ?></b><?php if ($r['seller_verified']): ?><span class="badge ok"><?= icon('shield') ?><?= e(L('بائع موثّق', 'Verified seller')) ?></span><?php elseif ($r['expert_level'] !== ''): ?><span class="badge ok"><?= icon('shield') ?><?= e(expert_level_name($r['expert_level'])) ?></span><?php else: ?><small><?= e(L('لم يوثّق بيدار هذا البائع', 'Not verified by Bidar')) ?></small><?php endif; ?></div></div>
+<div class="card who"><span class="av"><?= e(initial($seller)) ?></span><div><b><?= e($seller) ?></b><?php if ($r['seller_verified']): ?><span class="badge ok"><?= icon('shield') ?><?= e(L('بائع موثّق', 'Verified seller')) ?></span><?php elseif (is_expert($r)): ?><span class="badge ok"><?= icon('shield') ?><?= e(expert_level_name($r['expert_level'])) ?></span><?php else: ?><small><?= e(L('لم يوثّق بيدار هذا البائع', 'Not verified by Bidar')) ?></small><?php endif; ?></div></div>
 <div class="contact">
 <?php if ($me && $own): ?><a class="btn" href="<?= e(url('/my-listings')) ?>"><?= e(L('إدارة إعلاني', 'Manage my listing')) ?></a>
 <?php elseif ($me && $r['status'] === 'active' && $r['phone'] === ''): ?><p class="muted"><?= e(L('لم يضف البائع رقم هاتف.', 'The seller hasn’t added a phone number.')) ?></p>

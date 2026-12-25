@@ -119,7 +119,7 @@ function h_search(): void
         $res['q'] = find_rows("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0", 'ORDER BY last_activity DESC', ['title', 'body'], ['title'], $terms, 6);
         $res['g'] = find_rows('SELECT * FROM guides WHERE published = 1', 'ORDER BY id DESC', ['title_ar', 'title_en', 'body_ar', 'body_en'], ['title_ar', 'title_en'], $terms, 6);
         $res['l'] = find_rows("SELECT * FROM listings WHERE status = 'active' AND category <> 'chem'", 'ORDER BY id DESC', ['title', 'description'], ['title'], $terms, 6);
-        $res['x'] = find_rows("SELECT id,name,expert_level,expert_title,expert_specialties FROM users WHERE expert_level <> '' AND banned = 0", 'ORDER BY id', ['name', 'expert_title', 'expert_specialties'], ['name'], $terms, 4);
+        $res['x'] = find_rows("SELECT id,name,expert_level,expert_title,expert_specialties FROM users u WHERE ".approved_expert_sql(), 'ORDER BY id', ['name', 'expert_title', 'expert_specialties'], ['name'], $terms, 4);
     }
     page(t('search'), view('search', ['s' => $s, 'res' => $res, 'total' => array_sum(array_map('count', $res))]), ['noindex' => true]);
 }

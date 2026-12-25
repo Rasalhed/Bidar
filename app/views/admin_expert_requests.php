@@ -5,6 +5,7 @@
     $invalid = false;
     try { $profile = expert_application_read($v); }
     catch (DomainException $e) { $invalid=true; }
+    $requested = $expert ? ($profile['requested_level'] ?? pref((int)$v['user_id'],'requested_level')) : '';
     $kind = $expert
         ? ($v['expert_level']!=='' ? L('تعديل ملف خبير','Expert profile update') : L('طلب خبير','Expert application'))
         : L('بائع مبيدات','Pesticide seller');
@@ -14,6 +15,11 @@
 <div class="small muted"><bdi><?= e($v['email']) ?></bdi>
 <?php if ($v['wilayat']): ?> · <?= e(wilayat_name($v['wilayat'])) ?><?php endif; ?>
  · <?= e(fmt_date((int)$v['created_at'])) ?></div>
+<?php if (isset(expert_levels()[$requested])): ?>
+<p><?= e(L('المستوى المطلوب','Requested level')) ?> · <strong><?= e(expert_level_name($requested)) ?></strong></p>
+<?php elseif (in_array($requested,['member','experienced'],true)): ?>
+<p><?= e(L('المستوى المختار عند التسجيل','Level chosen at signup').' · '.membership_options()[$requested]) ?></p>
+<?php endif; ?>
 <?php if ($invalid): ?>
 <p class="notice"><?= e(L('تعذّرت قراءة الملف. ارفض الطلب ليتمكن العضو من إعادة التقديم.', 'Unreadable profile. Decline this request to let the member resubmit.')) ?></p>
 <?php elseif ($profile): ?>
@@ -29,22 +35,15 @@
 <?php endif; ?>
 <?php if ($v['banned']): ?>
 <p class="notice"><?= e(L('لا يمكن قبول طلب حساب معلّق.', 'Suspended accounts cannot be approved.')) ?></p>
-<?php elseif ($expert && !$invalid): ?>
-<p class="muted small"><?= e(L('تتيح الموافقة الحجز ومراجعة صور النباتات وتأكيد الإجابات. امنح شارة التوثيق فقط بعد التحقّق من المؤهلات.',
-    'Approval enables bookings, plant photo reviews and answer confirmations. Award a verified badge only after checking credentials.')) ?></p>
 <?php endif; ?>
 <form method="post" class="xa-choice"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$v['id'] ?>">
 <?php if (!$invalid && !$v['banned']): ?>
 <?php if ($expert): ?>
-<label class="field"><?= e(L('الصلاحية عند الموافقة','Role on approval')) ?>
-<select name="expert_level">
-<option value="field"><?= e(L('خبير دون شارة','Expert without badge')) ?></option>
-<option value="certified" <?= $v['expert_level']==='certified'?'selected':'' ?>><?= e(L('خبير مع شارة التوثيق','Expert with verified badge')) ?></option>
-</select></label>
+<div class="form"><?= view('admin_expert_level',['account'=>(int)$v['user_id'],'level'=>$v['expert_level'],'application'=>true]) ?></div>
 <?php endif; ?>
 <button class="btn small" name="act" value="verif_ok"><?= e(t('adm_approve')) ?></button>
 <?php endif; ?>
-<button class="btn ghost small danger" name="act" value="verif_no" data-confirm="<?= e(L('رفض هذا الطلب؟','Decline this request?')) ?>"><?= e(L('رفض','Decline')) ?></button>
+<button class="btn ghost small danger" name="act" value="verif_no" formnovalidate data-confirm="<?= e(L('رفض هذا الطلب؟','Decline this request?')) ?>"><?= e(L('رفض','Decline')) ?></button>
 </form>
 </article>
 <?php endforeach; ?>

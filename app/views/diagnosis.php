@@ -10,7 +10,7 @@ $ask = function (bool $strong) use ($own, $d) { if (!$own || $d['status'] !== 'a
 <article class="finding">
 <?php if ($ph): ?><a href="<?= e(photo_url($ph[0]['path'])) ?>" target="_blank" rel="noopener"><img class="shotimg" src="<?= e(photo_url($ph[0]['path'])) ?>" alt="<?= e(L('الصورة التي أُرسلت', 'The photo that was sent')) ?>"></a><?php endif; ?>
 <div class="group">
-<?= $done ? trust('expert') : ($r ? trust('ai') : '<span class="badge warn">' . icon('clock') . e(L('بانتظار خبير', 'Waiting for an expert')) . '</span>') ?>
+<?= $done ? diag_status_badge($d) : ($r ? trust('ai') : '<span class="badge warn">' . icon('clock') . e(L('بانتظار خبير', 'Waiting for an expert')) . '</span>') ?>
 <p class="muted small"><?= e(implode(' · ', array_filter([$plant ? plant_name($plant) : crop_name($d['crop']), wilayat_name((string)$d['wilayat']), ago((int)$d['created_at']), $own ? '' : $d['oname']]))) ?></p>
 <?php if ($name !== ''): ?><p class="eyebrow"><?= e($done ? L('السبب', 'Cause') : L('السبب المحتمل', 'Possible cause')) ?></p><h1 dir="auto"><?= e($name) ?></h1>
 <?php if (!$done && $level): ?><p class="sure"><i class="f"></i><i class="<?= $level > 1 ? 'f' : '' ?>"></i><i class="<?= $level > 2 ? 'f' : '' ?>"></i><strong><?= e(conf_label((string)$d['confidence'])) ?></strong></p><?php endif; ?>
@@ -22,7 +22,7 @@ $ask = function (bool $strong) use ($own, $d) { if (!$own || $d['status'] !== 'a
 }) ?></h1>
 <?php else: ?><h1><?= e(L('صورتك عند الخبراء', 'Your photo is with the experts')) ?></h1><p><?= e(L('سنرسل لك تنبيهاً عندما يراجعها خبير. وحتى ذلك الحين، لا ترش أي مبيد.', 'We will notify you when an expert has reviewed it. Until then, do not spray anything.')) ?></p><?php endif; ?>
 </div></article>
-<?php if ($done): ?><section class="card"><h2><?= e($d['status'] === 'corrected' ? L('صحّح الخبير النتيجة', 'The expert corrected this result') : L('أكّد الخبير النتيجة', 'The expert confirmed this result')) ?></h2><p dir="auto"><?= e((string)$d['confirm_note']) ?></p></section><?php endif; ?>
+<?php if ($done): ?><section class="card"><h2><?= e(!diagnosis_verified($d) ? L('راجعه فريق بيدار','Reviewed by Bidar') : ($d['status'] === 'corrected' ? L('صحّح الخبير النتيجة', 'The expert corrected this result') : L('أكّد الخبير النتيجة', 'The expert confirmed this result'))) ?></h2><p dir="auto"><?= e((string)$d['confirm_note']) ?></p></section><?php endif; ?>
 <?php if ($d['status'] === 'review' && $r): ?><p class="notice info"><?= e(L('طلبت رأي خبير. سنرسل لك تنبيهاً عند وصول رده.', 'You asked for an expert’s opinion. We will notify you when they reply.')) ?></p><?php endif; ?>
 <?php if (($r['explanation'] ?? '') !== '' || $lib): ?><section><h2><?= e(L('قارن بنبتتك', 'Compare with your plant')) ?></h2>
 <?php if (($r['explanation'] ?? '') !== ''): ?><div class="prose" dir="auto"><?= nl2p($r['explanation']) ?></div><?php endif; ?>
@@ -34,7 +34,7 @@ $ask = function (bool $strong) use ($own, $d) { if (!$own || $d['status'] !== 'a
 <section class="advice" aria-label="<?= e(L('الخطوة التالية', 'Next step')) ?>">
 <div><h2><?= icon('check') ?><?= e(L('افعل الآن', 'Do now')) ?></h2><?php if ($lib && pick($lib,'treatment')!==''): ?><p><?= e(pick($lib, 'treatment')) ?></p>
 <?php if (pick($lib,'prevention')!==''): ?><p class="small"><strong><?= e(L('ولمنع انتشارها:', 'To stop it spreading:')) ?></strong> <?= e(pick($lib, 'prevention')) ?></p><?php endif; ?>
-<?= trust((int)$lib['reviewed_by'] > 0 ? 'expert' : 'draft') ?>
+<?= trust((int)$lib['reviewed_by'] > 0 ? 'editorial' : 'draft') ?>
 <?php elseif (!$done && !empty($r['next_step'])): ?><p dir="auto"><?= e($r['next_step']) ?></p>
 <?php else: ?><p><?= e(L('ليس لدينا دليل لهذه المشكلة، لذلك لن نخمّن. اعرض الصورة على خبير، وراقب إن كانت العلامات تنتشر.', 'We have no guide for this problem, so we will not guess. Show the photo to an expert, and watch whether the signs spread.')) ?></p><?php endif; ?></div>
 <div class="avoid"><h2><?= icon('warn') ?><?= e(L('تجنّب', 'Avoid')) ?></h2><ul><li><?= e(L('رش أي مبيد قبل تأكد السبب.', 'Spraying anything before the cause is confirmed.')) ?></li><li><?= e(L('نقل نباتات أو فسائل أو أدوات غير نظيفة إلى مكان آخر.', 'Moving plants, offshoots or uncleaned tools elsewhere.')) ?></li><li><?= e(L('أي جرعة لا يذكرها ملصق المنتج. بيدار لا يعطي جرعات.', 'Any dose that is not on the product label. Bidar gives no doses.')) ?></li></ul></div>

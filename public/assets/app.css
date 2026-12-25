@@ -594,3 +594,32 @@ html[dir=rtl] .chat-compose textarea:placeholder-shown{direction:rtl}
   .bar .findbtn{display:grid}
   .bar .topnav a{padding-inline:7px}
 }
+
+/* Community recognition is distinct from the panel's shield. */
+.seg.community-sections{flex-wrap:wrap}
+.seg.community-sections>a{flex:1 1 8.5rem;white-space:normal;text-align:center;line-height:1.45;padding-block:6px}
+.grower-intro{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s4)}
+.grower-intro>div{flex:1 1 32rem;max-width:72ch}
+.grower-intro p,.grower-card p,.grower-card h3{margin:0}
+.grower-intro p{color:var(--muted)}
+.grower-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr));gap:var(--s4)}
+.grower-card{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.grower-badge,.founding-badge{display:inline-flex;align-items:center;gap:5px;font-size:var(--t-sm);font-weight:700;line-height:1.5;padding:4px 10px;border-radius:var(--round);color:#704714;background:#faf0d4}
+.grower-badge .i,.founding-badge .i,.grower-risk .i{flex:none;width:17px;height:17px}
+.grower-card .grower-risk{display:flex;align-items:flex-start;gap:8px;margin-block-start:auto;padding-block-start:12px;border-block-start:1px solid var(--line);font-size:var(--t-sm);color:var(--ink)}
+.grower-risk .i{margin-block-start:.25em;color:var(--warn)}
+.grower-levels dt{font-weight:800;color:var(--action);margin-block-start:12px}
+.grower-levels dd{margin:0;max-width:72ch}
+
+/* Keep the chosen signup path distinct from the member's occupation. */
+.membership-options{border:0;padding:0;margin:0;min-inline-size:0}
+.membership-options legend{font-weight:750;padding:0}
+.membership-options p{margin:.3rem 0 .8rem}
+.membership-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem}
+.form .membership-choice{display:flex;flex-direction:row;align-items:flex-start;gap:.6rem;padding:.9rem;border:1px solid #cdcabe;border-radius:14px;cursor:pointer;background:#fff}
+.membership-choice small{display:block;font-weight:400;color:#525e53;line-height:1.45;margin-block-start:.25rem}
+.form .membership-choice input[type=radio]{margin:.18rem 0 0;flex-shrink:0;inline-size:1.1rem;block-size:1.1rem;accent-color:#195c38}
+.membership-options .membership-rule{display:none;margin:.65rem 0 0}
+.membership-options:has([value=experienced]:checked) .membership-rule{display:block}
+.form .membership-choice:has(:checked){background:#edf6ed;border-color:#195c38;box-shadow:inset 0 0 0 1px #195c38}
+.membership-choice:focus-within{outline:3px solid #33704b;outline-offset:3px}

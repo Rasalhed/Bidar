@@ -43,7 +43,7 @@ function oman_references(): array
         'phytoplasma' => ['https://mawarid.gov.om/mawarid_assets/files/publications/enewsletter/Plant-Q2-2021.pdf#page=8',
             'مركز موارد · أمراض الفيتوبلازما في عُمان، ٢٠٢١', 'Mawarid · Phytoplasma diseases in Oman, 2021'],
         'garlic' => ['https://journals.squ.edu.om/index.php/jams/article/download/5801/3722#page=80',
-            'باحثو وزارة الزراعة · فيروسات الثوم العماني، جامعة السلطان قابوس', 'Ministry researchers · Omani garlic viruses, Sultan Qaboos University'],
+            'فيروسات الثوم العماني · جامعة السلطان قابوس', 'Omani garlic viruses · Sultan Qaboos University'],
         'leafcurl' => ['https://www.educouncil.gov.om/article.php?id=4165&scrollto=start',
             'مجلس التعليم · بحوث جامعة السلطان قابوس حول التفاف أوراق الطماطم', 'Education Council · Sultan Qaboos University tomato leaf curl project'],
         'lateblight' => [$project('رصد-وتشخيص-سلالات-مرض-اللفحة-المتأخرة'),
@@ -62,8 +62,8 @@ function oman_references(): array
         'blight'=>[50,'اللفحة المبكرة للطماطم','Tomato early blight'],
         'whiterot'=>[54,'العفن الأبيض للثوم','Garlic white rot'],
     ] as $id=>[$page,$ar,$en]) {
-        $sources[$id] = [$research.$page, 'البحوث الزراعية بوزارة الزراعة والثروة السمكية، ٢٠١٦ · '.$ar,
-            'Ministry of Agriculture and Fisheries research, 2016 · '.$en];
+        $sources[$id] = [$research.$page, 'البحوث الزراعية في عُمان، ٢٠١٦ · '.$ar,
+            'Agricultural research in Oman, 2016 · '.$en];
     }
     return $sources;
 }
@@ -225,8 +225,8 @@ function oman_problems(): array
         'date-palm-wilt' => ['palmwilt','date','disease','ذبول نخيل التمر','Date palm wilt',
             ['قد يبهت سعف الفسيلة ثم يجف ويتدلّى. افحص ما إذا كان الذبول في فسيلة واحدة أم في صف كامل.',
              'An offshoot may have pale, dry, drooping fronds. Check whether one offshoot or an entire row is wilting.'],
-            ['درس باحثو الوزارة ذبولاً فطرياً في النخيل. لا يكفي الذبول وحده للتمييز بين المرض وخلل الري.',
-             'Ministry research describes fungal wilt in date palms. Wilting alone cannot distinguish disease from an irrigation problem.'],
+            ['درس باحثون في عُمان ذبولاً فطرياً في النخيل. لا يكفي الذبول وحده للتمييز بين المرض وخلل الري.',
+             'Research in Oman describes fungal wilt in date palms. Wilting alone cannot distinguish disease from an irrigation problem.'],
             ['سجّل مصدر الفسائل وافحص وصول الماء إلى كل واحدة عند متابعة النمو.',
              'Track offshoots by supplier and check water delivery to each palm during routine inspections.'],
             ['اطلب فحصاً زراعياً إذا استمر التدهور وبيّن متى ظهر أول تغير.',
@@ -252,8 +252,8 @@ function oman_problems(): array
         'garlic-white-rot' => ['whiterot','garlic','disease','العفن الأبيض في الثوم','Garlic white rot',
             ['قد تصفر الأوراق ويتعفّن أسفل البصلة مع نمو أبيض قرب الجذور. اذكر موضع العفن بدقة.',
              'Leaves may yellow and the bulb base may rot, with white growth near the roots. Note exactly where the decay starts.'],
-            ['وثّقت الوزارة هذا المرض الفطري في حقول ثوم بالجبل الأخضر. وجوده سابقاً في المنطقة لا يثبت إصابة حوضك.',
-             'Ministry research documented this fungal disease in Al Jabal Al Akhdar garlic fields. Past local records do not establish a current case.'],
+            ['وثّق باحثون في عُمان هذا المرض الفطري في حقول ثوم بالجبل الأخضر. وجوده سابقاً في المنطقة لا يثبت إصابة حوضك.',
+             'Research in Oman documented this fungal disease in Al Jabal Al Akhdar garlic fields. Past local records do not establish a current case.'],
             ['دوّن تاريخ زراعة الثوم والبصل في الحوض واحتفظ بسجل للبقع التي تكرر فيها الذبول.',
              'Log past garlic and onion crops by bed and map patches where wilting recurs.'],
             ['اعرض صور قاعدة البصلة والحوض على مختص قبل نقل مواد الزراعة.',

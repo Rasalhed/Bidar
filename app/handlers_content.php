@@ -54,7 +54,7 @@ function home_visitor(array $alerts, string $tip, int $month): void
     page(t('site_name'), view('welcome', ['alerts' => $alerts, 'tip' => $tip, 'season' => $season, 'points' => $points,
         'fixes' => all("SELECT slug,name_ar,name_en,kind,crop FROM library WHERE published = 1 ORDER BY (kind = 'disorder') DESC, id LIMIT 3"),
         'guides' => (int)val('SELECT COUNT(*) FROM guides WHERE published = 1') > 0,
-        'example' => one("SELECT q.id, q.title, a.body AS answer, u.name AS uname, u.expert_level FROM questions q JOIN answers a ON a.question_id = q.id JOIN users u ON u.id = a.user_id WHERE q.status = 'visible' AND q.group_id = 0 AND a.status = 'visible' AND u.expert_level <> '' AND u.banned = 0 ORDER BY (a.id = q.best_answer) DESC, a.id DESC LIMIT 1"),
+        'example' => one("SELECT q.id, q.title, a.body AS answer, u.id AS uid, u.name AS uname, u.expert_level FROM questions q JOIN answers a ON a.question_id = q.id JOIN users u ON u.id = a.user_id WHERE q.status = 'visible' AND q.group_id = 0 AND a.status = 'visible' AND ".approved_expert_sql()." ORDER BY (a.id = q.best_answer) DESC, a.id DESC LIMIT 1"),
         'problem' => one("SELECT * FROM library WHERE published = 1 ORDER BY (slug = 'citrus-leafminer') DESC, id LIMIT 1")]));
 }
 
@@ -94,7 +94,7 @@ function h_guides(): void
 
 function h_guide(string $slug): void
 {
-    $g = one('SELECT g.*, u.name AS aname, u.id AS aid, u.expert_level FROM guides g LEFT JOIN users u ON u.id = g.author_id WHERE g.slug = ? AND g.published = 1', [$slug]);
+    $g = one('SELECT g.*, u.name AS aname, u.id AS aid, u.banned, u.expert_level FROM guides g LEFT JOIN users u ON u.id = g.author_id WHERE g.slug = ? AND g.published = 1', [$slug]);
     if (!$g) { not_found(); return; }
     page(guide_title($g), view('guide', ['g' => $g]));
 }

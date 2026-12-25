@@ -1,5 +1,8 @@
 <?php
 $approved = is_expert($u);
+$intent = pref((int)$u['id'],'requested_level');
+$requested = $profile['requested_level'] ?? ($approved && !$pending ? $u['expert_level'] : $intent);
+$requestedTitle = L('المستوى المطلوب','Requested level');
 $choices = [
     L('الري','Irrigation'), L('أمراض النباتات','Plant diseases'), L('التربة','Soil'),
     L('النخيل','Date palms'), L('أشجار الفاكهة','Fruit trees'), L('التقليم','Pruning'),
@@ -18,6 +21,7 @@ $choices = [
 <h2><?= icon('clock') ?> <?= e(L('قيد المراجعة','Under review')) ?></h2>
 <p><?= e($approved ? L('سيظلّ ملفك الحالي منشوراً حتى نراجع تعديلاتك.', 'Your existing profile stays public while we review your changes.')
     : L('وصلنا طلبك. سيظهر ملفك للحجز بعد موافقة الإدارة.', 'We received your application. Your profile will be available for bookings once an administrator approves it.')) ?></p>
+<?php if (isset(expert_levels()[$requested])): ?><p><?= e($requestedTitle.' · '.expert_level_name($requested)) ?></p><?php endif; ?>
 <small><?= e(L('تاريخ التقديم','Submitted').' · '.fmt_date((int)$pending['created_at'])) ?></small>
 </section>
 <?php if ($pending['level']===EXPERT_APPLICATION_FORMAT): ?>
@@ -33,7 +37,8 @@ $choices = [
 <?php elseif ($approved): ?>
 <p><?= e(L('تراجع الإدارة التعديلات قبل نشرها. يبقى ملفك الحالي ظاهراً حتى الموافقة.', 'An administrator reviews each change. Your current profile stays visible until the update is approved.')) ?></p>
 <?php else: ?>
-<p><?= e(L('اشرح كيف تساعد المزارعين. تراجع إدارة بيدار كل طلب قبل إتاحة الحجز.', 'Tell growers what you can help them with. A Bidar administrator reviews every application before growers can book you.')) ?></p>
+<p><?= e(L('تضمّ لجنة بيدار عضواً من الفريق المؤسس واثنين أو ثلاثة من المختصين الزراعيين المتطوعين. تراجع اللجنة طلبك ثم يقرّر المسؤول الموافقة على نشر ملفك وإتاحة الحجز.',
+    'A Bidar founding team member and two or three volunteer agronomists review your application. An administrator must approve your profile before it appears in the directory or accepts bookings.')) ?></p>
 <?php endif; ?>
 <?= errs($err) ?>
 <form class="form xa-form" method="post" action="<?= e(url('/expert/apply')) ?>" data-expert-profile>
@@ -55,10 +60,22 @@ $choices = [
 </div>
 </section>
 <section class="card form">
+<?php if (!$approved && in_array($intent,['member','experienced'],true)): ?>
+<p class="small muted"><?= e(L('المستوى المختار عند التسجيل','Level chosen at signup').' · '.membership_options()[$intent]) ?></p>
+<?php endif; ?>
+<fieldset>
+<legend><?= e($requestedTitle) ?></legend>
+<?php foreach ([
+    'field'=>L('اذكر نتيجة عملية يمكن للجنة التحقّق منها.', 'Describe a practical result the panel can check.'),
+    'certified'=>L('اذكر مؤهلاتك المهنية لتتحقّق منها اللجنة.', 'List your professional qualifications for the panel to check.'),
+] as $code=>$help): ?>
+<label class="check"><input type="radio" name="requested_level" value="<?= e($code) ?>" <?= $requested===$code?'checked':'' ?> required>
+<span><strong><?= e(expert_level_name($code)) ?></strong><br><?= e($help) ?></span></label>
+<?php endforeach; ?>
+</fieldset>
 <label><?= e(L('ملاحظات للإدارة (اختياري)','Note for the review team (optional)')) ?>
 <textarea name="note" rows="3" dir="auto" maxlength="800"><?= e($profile['note']) ?></textarea>
-<span class="hint"><?= e(L('يمكنك ذكر مؤهلاتك أو خبرتك لطلب شارة التوثيق. هذه الملاحظة خاصة بالإدارة. موافقة الإدارة على الملف لا تمنح الشارة تلقائياً.',
-    'Mention qualifications or experience for the team to check if you want a verified badge. This note stays private. Administrators award the badge separately from approving a profile.')) ?></span></label>
+<span class="hint"><?= e(L('تبقى هذه الملاحظة خاصة باللجنة والإدارة.', 'Only the panel and administrators can see this note.')) ?></span></label>
 </section>
 <button class="btn" type="submit"><?= e($approved ? L('إرسال التعديلات للمراجعة','Submit changes for review') : L('إرسال الطلب للمراجعة','Submit for review')) ?><?= icon('forward') ?></button>
 </form>

@@ -32,7 +32,11 @@ aid = re.search(r'name="aid" value="(\d+)"', h) or re.search(r'name="aid" value=
 s, h, _ = req(buyer, qurl); s, _, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'helpful', 'aid': aid}); s, _, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'best', 'aid': aid})
 s, h, _ = req(buyer, qurl); check('helpful counted and best answer shown', '(1)' in h and ('Best answer' in h or 'أفضل إجابة' in h))
 s, _, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'ai'}); s, h, _ = req(buyer, qurl); check('AI answer labelled not reviewed', 'not yet reviewed' in h or 'لم يراجعه' in h)
-s, h, _ = req(adm, qurl); s, _, _ = req(adm, qurl, {'csrf': csrf(h), 'act': 'aiconfirm'}); s, h, _ = req(buyer, qurl); check('expert/admin confirms AI answer', 'confirmed by an expert' in h or 'أكّده خبير' in h)
+s, h, _ = req(adm, qurl)
+check('admin without panel approval has no AI confirmation button', s == 200 and 'value="aiconfirm"' not in h)
+req(adm, qurl, {'csrf': csrf(h), 'act': 'aiconfirm'})
+s, h, _ = req(buyer, qurl)
+check('admin rights alone cannot confirm AI answers', 'not yet reviewed' in h or 'لم يراجعه' in h)
 s, h, _ = req(buyer, qurl); s, h2, _ = req(buyer, qurl, {'csrf': csrf(h), 'act': 'translate'}); check('translate works', s == 200 and ('Translation' in h2 or 'الترجمة' in h2))
 
 # --- heal your plant
@@ -62,11 +66,28 @@ s, h, _ = req(farmer, '/my-listings'); check('my listings page lists listing', '
 s, _, _ = req(farmer, '/my-listings', {'csrf': csrf(h), 'id': lid, 'act': 'sold'}); s, h, _ = req(buyer, lurl); check('mark sold', 'Sold' in h or 'تم البيع' in h)
 check('stranger cannot view order', req(signup('x3@example.com', 'Stranger', '99000039'), ourl)[0] == 404)
 
-# --- quotes / experienced growers
+# --- Expert privileges and paid quotes require a matching panel decision.
 import sqlite3
-db = sqlite3.connect(os.path.join(os.path.dirname(__file__), '..', 'data', 'test.sqlite')); db.execute("UPDATE users SET expert_level='certified', expert_title='Agronomist' WHERE email='f3@example.com'"); db.commit()
-s, h, _ = req(buyer, '/growers'); check('growers list expert', 'Farmer Three' in h)
-eid = re.search(r'/expert/(\d+)"><div><strong>Farmer Three', h).group(1)
+db = sqlite3.connect(os.path.join(os.path.dirname(__file__), '..', 'data', 'test.sqlite'))
+eid = db.execute("SELECT id FROM users WHERE email='f3@example.com'").fetchone()[0]
+db.execute("UPDATE users SET expert_level='certified', expert_title='Agronomist' WHERE id=?", (eid,))
+db.commit()
+check('legacy expert title alone does not publish a profile', req(buyer, f'/expert/{eid}')[0] == 404)
+s, h, _ = req(farmer, qurl)
+req(farmer, qurl, {'csrf': csrf(h), 'act': 'aiconfirm'})
+check('legacy title cannot confirm AI answers', db.execute(
+    'SELECT ai_status FROM questions WHERE id=?', (qurl.rsplit('/', 1)[-1],)).fetchone() == ('ai',))
+db.execute("INSERT OR REPLACE INTO user_prefs(user_id,k,v) VALUES (?, 'expert_approved_level', 'certified')", (eid,))
+db.commit()
+s, h, _ = req(buyer, '/experts')
+check('approved expert listed in paid directory', s == 200 and 'Farmer Three' in h)
+s, h, _ = req(buyer, '/growers')
+check('expert separate from experienced growers', s == 200 and 'Farmer Three' not in h)
+s, h, _ = req(farmer, qurl)
+check('approved expert can see AI confirmation button', s == 200 and 'value="aiconfirm"' in h)
+req(farmer, qurl, {'csrf': csrf(h), 'act': 'aiconfirm'})
+s, h, _ = req(buyer, qurl)
+check('approved expert confirms AI answer', 'confirmed by an expert' in h or 'أكّده خبير' in h)
 s, h, _ = req(buyer, f'/growers/{eid}/request'); s, h2, _ = req(buyer, f'/growers/{eid}/request', {'csrf': csrf(h), 'job': 'Please inspect my date farm in Nizwa.'}); check('request needs risk acceptance', 'must accept' in h2 or 'يجب الموافقة' in h2)
 s, _, hd = req(buyer, f'/growers/{eid}/request', {'csrf': csrf(h), 'job': 'Please inspect my date farm in Nizwa.', 'risk': '1'}); qu = (hd.get('Location') or '').replace(BASE, ''); check('quote request created', '/quotes/' in qu, qu)
 s, h, _ = req(farmer, qu); s, _, _ = req(farmer, qu, {'csrf': csrf(h), 'act': 'quote', 'price': 'OMR 30', 'date': 'Monday'})
@@ -74,7 +95,7 @@ s, h, _ = req(buyer, qu); s, _, _ = req(buyer, qu, {'csrf': csrf(h), 'act': 'acc
 for who in (farmer, buyer):
     s, h, _ = req(who, qu); req(who, qu, {'csrf': csrf(h), 'act': 'done'})
 s, h, _ = req(buyer, qu); check('job done after both confirm; review form', ('Review the expert' in h or 'قيّم الخبير' in h))
-s, _, _ = req(buyer, qu, {'csrf': csrf(h), 'act': 'review', 'rating': '5', 'body': 'Great'}); s, h, _ = req(buyer, '/growers'); check('review shows rating', '★ 5.0' in h)
+s, _, _ = req(buyer, qu, {'csrf': csrf(h), 'act': 'review', 'rating': '5', 'body': 'Great'}); s, h, _ = req(buyer, '/experts'); check('review shows rating', '★ 5.0' in h)
 
 # --- notification settings
 s, h, _ = req(farmer, '/notifications/settings'); s, _, _ = req(farmer, '/notifications/settings', {'csrf': csrf(h), 'mute_all': '1', 'quiet_from': '22', 'quiet_to': '6'})
@@ -86,5 +107,7 @@ s, h, _ = req(buyer, '/'); check('alert strip on home', 'Test pest alert' in h o
 s, h, _ = req(buyer, '/alerts'); check('alerts page', 'Test pest alert' in h or 'تنبيه تجريبي' in h)
 from forum_delete import run_forum_delete
 run_forum_delete(farmer, buyer, slug, db)
+from signup_levels import run_signup_levels
+run_signup_levels(db, buyer)
 db.close()
 done()

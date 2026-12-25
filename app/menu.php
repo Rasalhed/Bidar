@@ -49,6 +49,8 @@ function menu_def(): array
         ]],
         ['community', 'المجتمع', 'Community', [
             ['اسأل المجتمع والخبراء', 'Ask the community & experts', '/questions'],
+            ['مزارعون متمرسون', 'Experienced growers', '/growers'],
+            ['المساعدة الفردية','One-to-one help','/growers/help'],
             ['مجموعات المزارعين', "Growers' groups", '/groups', $groupSub],
             ['الفعاليات والورش', 'Events & workshops', '/events'],
         ]],
@@ -128,7 +130,7 @@ function main_tabs(): array
         ['/', $u ? 'calendar' : 'home', $u ? L('اليوم', 'Today') : t('nav_home'), ['/']],
         $u ? ['/garden', 'garden', L('نباتاتي', 'My plants'), array_merge($plants, ['/care'])] : ['/crops', 'book', L('دليلك', 'Daleeluk'), $guides],
         ['/heal', 'cam', L('شخّص', 'Diagnose'), ['/heal']],
-        ['/questions', 'community', L('المجتمع', 'Community'), ['/groups', '/questions', '/ask', '/events', '/my-groups']],
+        ['/questions', 'community', L('المجتمع', 'Community'), ['/groups', '/questions', '/ask', '/events', '/my-groups', '/growers']],
         ['/market', 'market', L('السوق', 'Market'), ['/market', '/sell', '/shops', '/orders', '/my-listings']],
     ];
 }
@@ -144,7 +146,7 @@ function tab_nav(string $path): string
 {
     $h = '<nav class="tabs-nav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
     foreach (main_tabs() as [$href, $ic, $label, $pre]) {
-        $on = $path !== '/garden/chat' && tab_on($path, $pre);
+        $on = $path !== '/garden/chat' && !preg_match('~^/growers/[0-9]+/request$~D',$path) && tab_on($path, $pre);
         $h .= '<a href="' . e(url($href)) . '" class="' . ($href === '/heal' ? 'shoot' : '') . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . '>' . ($href === '/heal' ? '<span>' . icon($ic) . '</span>' : icon($ic)) . e($label) . '</a>';
     }
     return $h . '</nav>';
@@ -155,7 +157,8 @@ function top_nav(string $path): string
 {
     $tabs = main_tabs(); $heal = $tabs[2]; unset($tabs[2]);
     if (current_user()) $tabs[] = ['/crops', 'book', L('دليلك', 'Daleeluk'), ['/crops', '/library', '/research', '/guides', '/soil', '/alerts']];
-    $tabs[] = ['/expert-advice', 'book', L('استشارة الخبراء', 'Expert Advice'), ['/expert','/growers','/quotes']];
+    $tabs[] = ['/expert-advice', 'book', L('استشارة الخبراء', 'Expert Advice'), ['/expert','/quotes']];
+    if (preg_match('~^/growers/[0-9]+/request$~D',$path)) $path='/expert-advice';
     if ($path==='/garden/chat') $path='/expert-advice';
     $tabs[] = $heal;
     $h = '<nav class="topnav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';

@@ -22,7 +22,7 @@
 <?php endif; ?>
 <?php if ($rows): ?>
 <div class="xb-grid"><?php foreach ($rows as $x) echo expert_card($x); ?></div>
-<p class="small muted"><?= e(L('شارة التوثيق يمنحها فريق بيدار. تأتي التقييمات من أصحاب الحجوزات المكتملة فقط.', 'The Bidar team awards the Verified badge. Only clients with completed bookings can rate an expert.')) ?></p>
+<p class="small muted"><?= e(L('تتحقق اللجنة من نتائج الخبراء الميدانيين ومؤهلات الخبراء المعتمدين. تقتصر التقييمات على أصحاب الحجوزات المكتملة.', 'The panel checks field masters’ results and certified experts’ credentials. Only clients with completed bookings can leave ratings.')) ?></p>
 <?php else: ?>
 <section class="card xb-empty">
   <h2><?= e($total ? L('لم نجد خبيراً مطابقاً','No experts match these filters') : L('لا يوجد خبراء متاحون للحجز حالياً','No experts are available to book yet')) ?></h2>

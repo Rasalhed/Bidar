@@ -6,6 +6,8 @@ declare(strict_types=1);
 function expert_directory_rows(?int $id = null): array
 {
     return all("SELECT u.id,u.name,u.wilayat,u.expert_title,u.expert_level,u.expert_specialties,u.expert_bio,
+            u.expert_level AS approved_level,
+            COALESCE((SELECT v FROM user_prefs WHERE user_id=u.id AND k='founding_expert'),'') AS founding_expert,
             scores.rating,COALESCE(scores.nrev,0) AS nrev
         FROM users u LEFT JOIN (
             SELECT r.expert_id,AVG(r.rating) AS rating,COUNT(*) AS nrev
@@ -13,7 +15,7 @@ function expert_directory_rows(?int $id = null): array
             WHERE q.status='done' AND q.client_done=1 AND q.expert_done=1 AND q.user_id<>q.expert_id AND r.rating BETWEEN 1 AND 5
             GROUP BY r.expert_id
         ) scores ON scores.expert_id=u.id
-        WHERE u.banned=0 AND u.expert_level IN ('field','certified')"
+        WHERE ".approved_expert_sql()
         .($id===null ? '' : ' AND u.id=?')
         ." ORDER BY (u.expert_level='certified') DESC,COALESCE(scores.rating,0) DESC,COALESCE(scores.nrev,0) DESC,u.name,u.id",
         $id===null ? [] : [$id]);
@@ -45,8 +47,13 @@ function expert_directory_filter(array $rows,string $query,string $tag,string $w
 
 function expert_booking_badge(array $x): string
 {
-    return $x['expert_level']==='certified'
-        ? '<span class="badge ok">'.icon('shield').e(L('موثّق','Verified')).'</span>' : '';
+    if (!is_expert($x)) return '';
+    $badge = '<span class="badge ok">'.icon('shield').e(expert_level_name($x['expert_level'])).'</span>';
+    $id = (int)($x['uid'] ?? $x['user_id'] ?? $x['aid'] ?? $x['id']);
+    if (($x['founding_expert'] ?? pref($id,'founding_expert'))==='1') {
+        $badge .= ' <span class="founding-badge">'.icon('leaf').e(L('خبير مؤسس','Founding expert')).'</span>';
+    }
+    return $badge;
 }
 
 function expert_booking_rating(array $x): string
@@ -81,6 +88,7 @@ function expert_card(array $x): string
     <a class="xb-name" href="<?= $profile ?>"><div><strong><?= e($x['name']) ?></strong> <?= expert_booking_badge($x) ?></div>
     <?php if ($x['expert_title']!==''): ?><span class="sub" dir="auto"><?= e($x['expert_title']) ?></span><?php endif; ?></a>
   </div>
+  <p class="small muted"><?= e(expert_evidence($x['expert_level'])) ?></p>
   <div class="xb-meta"><?= expert_booking_rating($x) ?>
     <?php if ($x['wilayat']!==''): ?><span class="inline"><?= icon('pin') ?><?= e(wilayat_name($x['wilayat'])) ?></span><?php endif; ?>
   </div>
@@ -97,14 +105,14 @@ function expert_card(array $x): string
 
 function expert_booking_eligible(int $eid,int $uid): bool
 {
-    return $eid!==$uid && (bool)val("SELECT 1 FROM users WHERE id=? AND expert_level IN ('field','certified') AND banned=0",[$eid]);
+    return $eid!==$uid && (bool)val("SELECT 1 FROM users u WHERE u.id=? AND ".approved_expert_sql(),[$eid]);
 }
 
 function expert_booking_request(int $eid,int $uid,string $job,string $wilayat): int
 {
     // Recheck the approved account when writing, even after a stale page load.
     $st=q("INSERT INTO quotes (expert_id,user_id,job,wilayat,status,created_at)
-        SELECT id,?,?,?,'open',? FROM users WHERE id=? AND id<>? AND banned=0 AND expert_level IN ('field','certified')",
+        SELECT id,?,?,?,'open',? FROM users u WHERE u.id=? AND u.id<>? AND ".approved_expert_sql(),
         [$uid,$job,$wilayat,now(),$eid,$uid]);
     return $st->rowCount()===1 ? (int)db()->lastInsertId() : 0;
 }
@@ -118,7 +126,7 @@ function expert_booking_review(int $id,int $uid,string $rating,string $comment):
         return q("INSERT INTO reviews (quote_id,user_id,expert_id,rating,body,created_at)
             SELECT q.id,q.user_id,q.expert_id,?,?,? FROM quotes q JOIN users e ON e.id=q.expert_id
             WHERE q.id=? AND q.user_id=? AND q.expert_id<>q.user_id AND q.status='done'
-            AND q.expert_done=1 AND q.client_done=1 AND e.banned=0 AND e.expert_level IN ('field','certified')",
+            AND q.expert_done=1 AND q.client_done=1 AND ".approved_expert_sql('e'),
             [(int)$rating,clip($comment,500),now(),$id,$uid])->rowCount()===1;
     } catch (PDOException $e) {
         if ((string)$e->getCode()==='23000' && val('SELECT 1 FROM reviews WHERE quote_id=?',[$id])) return false;
@@ -130,7 +138,7 @@ function expert_booking_review(int $id,int $uid,string $rating,string $comment):
 // requests and responses to an expired offer cannot reopen a booking.
 function expert_booking_transition(int $id,int $uid,string $action,string $price='',string $date=''): bool
 {
-    $active=" AND user_id<>expert_id AND expert_id IN (SELECT id FROM users WHERE banned=0 AND expert_level IN ('field','certified'))";
+    $active=" AND user_id<>expert_id AND expert_id IN (SELECT u.id FROM users u WHERE ".approved_expert_sql().")";
     if ($action==='quote') {
         if (trim($price)==='' || trim($date)==='') return false;
         return q("UPDATE quotes SET price_text=?,date_text=?,status='quoted'

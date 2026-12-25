@@ -64,7 +64,7 @@ function admin_extra(string $tab, array $me): void
             case 'verif_ok': case 'verif_no':
                 $approve = $act==='verif_ok';
                 try {
-                    $v = expert_application_decide($me,$id,$approve,post('expert_level','field'));
+                    $v = expert_application_decide($me,$id,$approve,post('expert_level'),post('panel_agronomists'),post('founding_expert')==='1');
                 } catch (DomainException $e) {
                     flash('err',$e->getMessage());
                     redirect('/admin?tab=verify');

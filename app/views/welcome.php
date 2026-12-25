@@ -16,7 +16,7 @@
 <div class="who"><span class="av g"><?= e(initial($example['uname'])) ?></span><div><b><?= e($example['uname']) ?></b><?= user_badge($example) ?></div></div><p dir="auto"><?= e(clip($example['answer'], 220)) ?></p>
 <a class="link" href="<?= e(url('/questions/' . $example['id'])) ?>"><?= e(L('اقرأ السؤال كاملاً', 'Read the full question')) ?></a></section>
 <?php elseif ($problem): ?><section class="example"><p class="eyebrow"><?= e(L('مثال من مكتبة الآفات والأمراض', 'An example from the pest and disease library')) ?></p><h2><?= e(L($problem['name_ar'], $problem['name_en'])) ?></h2><p><strong><?= e(L('ما تراه:', 'What you see:')) ?></strong> <?= e(pick($problem, 'symptoms')) ?></p>
-<?= trust((int)$problem['reviewed_by'] > 0 ? 'expert' : 'draft') ?><a class="link" href="<?= e(url('/library/' . $problem['slug'])) ?>"><?= e(L('ما العمل؟', 'What to do about it')) ?></a></section><?php endif; ?>
+<?= trust((int)$problem['reviewed_by'] > 0 ? 'editorial' : 'draft') ?><a class="link" href="<?= e(url('/library/' . $problem['slug'])) ?>"><?= e(L('ما العمل؟', 'What to do about it')) ?></a></section><?php endif; ?>
 <section class="welcome-reading" id="free" aria-labelledby="reading-title"><h2 id="reading-title"><?= e(L('اقرأ مجاناً دون تسجيل', 'Free to read, no sign-in needed')) ?></h2>
 <div class="reading-list">
 <details><summary><?= icon('palm') ?><?= e(L('هذا الموسم', 'This season')) ?></summary><div><p><?= e(L('ما تفعله الآن لنخيلك وحمضياتك وحديقة منزلك.', 'What to do now for date palms, citrus and your home garden.')) ?></p><?php foreach ($season as [$c, $tx]): ?><a href="<?= e(url('/crops/' . $c)) ?>"><strong><?= e(crop_name($c)) ?></strong> · <?= e($tx) ?></a><?php endforeach; ?></div></details>

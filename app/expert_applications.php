@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 // Each proposal belongs to the existing verification queue. The discriminator
-// keeps older plain-text requests readable. No applicant chooses their level.
+// keeps older plain-text requests readable. Requested levels are private intent
+// only. Neither the profile nor the signup preference can grant a role.
 const EXPERT_APPLICATION_FORMAT = 'profile-v1';
 
 function expert_application_pending(int $uid): ?array
@@ -13,6 +14,12 @@ function expert_application_pending(int $uid): ?array
 function expert_application_fields(array $values): array
 {
     $fields = [];
+    if (array_key_exists('requested_level',$values)) {
+        $intent = $values['requested_level'];
+        garden_require(is_string($intent) && isset(expert_levels()[$intent]),
+            L('اختر مستوى الخبير.', 'Choose an expert level.'));
+        $fields['requested_level'] = $intent;
+    }
     foreach (['expert_title'=>120,'expert_bio'=>360,'expert_specialties'=>255,'note'=>800] as $key=>$limit) {
         $value = $values[$key] ?? '';
         garden_require(is_string($value) && mb_check_encoding($value,'UTF-8') && mb_strlen($value)<=$limit
@@ -65,14 +72,43 @@ function expert_application_submit(int $uid,array $values): void
         $key = 'verif:'.$uid;
         garden_require(throttle_count($key,86400)<3,t('err_toomany'));
         throttle_hit($key);
+        if (isset($profile['requested_level'])) {
+            set_pref($uid,'requested_level',$profile['requested_level']);
+        } else {
+            // Older forms did not send this field. Preserve any existing intent.
+            $intent = pref($uid,'requested_level');
+            if (isset(expert_levels()[$intent])) $profile['requested_level'] = $intent;
+        }
         q("INSERT INTO verif_requests (user_id,kind,level,note,status,created_at) VALUES (?,'expert',?,?,'open',?)",
             [$uid,EXPERT_APPLICATION_FORMAT,garden_json($profile),now()]);
     });
 }
 
+// Called under the member lock by both admin approval paths. The panel decision
+// is attested by the administrator, never by the applicant or a public profile.
+function record_expert_review(int $uid, int $admin, string $level, string $agronomists): void
+{
+    garden_require(isset(expert_levels()[$level]),L('اختر مستوى الخبير.', 'Choose an expert level.'));
+    garden_require(in_array($agronomists,['2','3'],true), L('أكّد مراجعة اللجنة قبل منح صلاحيات الخبير.',
+        'Confirm the panel review before granting expert access.'));
+    set_pref($uid,'expert_approved_level',$level);
+    set_pref($uid,'expert_panel_review',garden_json([
+        'level'=>$level, 'admin'=>$admin, 'at'=>now(), 'agronomists'=>(int)$agronomists,
+        'basis'=>$level==='field'?'results':'credentials',
+    ]));
+}
+
+function active_founding_experts(): int
+{
+    return (int)val("SELECT COUNT(*) FROM users u JOIN user_prefs p ON p.user_id=u.id
+        JOIN user_prefs a ON a.user_id=u.id AND a.k='expert_approved_level' AND a.v=u.expert_level
+        WHERE p.k='founding_expert' AND p.v='1' AND u.banned=0 AND u.is_admin=0
+        AND u.expert_level IN ('field','certified')");
+}
+
 // Both the admin queue and the previous verification route use the same
 // decision. A requested level on a legacy application grants no privileges.
-function expert_application_decide(array $me,int $id,bool $approve,string $level='field'): array
+function expert_application_decide(array $me,int $id,bool $approve,string $level='',string $agronomists='',bool $founding=false): array
 {
     $admin = (int)$me['id'];
     $stale = L('تمت مراجعة هذا الطلب أو لم يعد متاحاً.', 'This request has already been reviewed or is unavailable.');
@@ -80,7 +116,7 @@ function expert_application_decide(array $me,int $id,bool $approve,string $level
     $request = one("SELECT * FROM verif_requests WHERE id=? AND status='open'",[$id]);
     garden_require($request && (int)$request['user_id']!==$admin && in_array($request['kind'],['expert','seller'],true),$stale);
     $uid = (int)$request['user_id'];
-    garden_tx(function () use ($admin,$uid,$request,$approve,$level,$id,$stale) {
+    garden_tx(function () use ($admin,$uid,$request,$approve,$level,$agronomists,$founding,$id,$stale) {
         $user = expert_application_lock($uid);
         garden_require(!$approve || !$user['banned'],L('الحساب معلّق.', 'This account is suspended.'));
         garden_require(q("UPDATE verif_requests SET status=?,decided_by=? WHERE id=? AND user_id=? AND status='open'",
@@ -90,7 +126,8 @@ function expert_application_decide(array $me,int $id,bool $approve,string $level
             q('UPDATE users SET seller_verified=1 WHERE id=?',[$uid]);
             return;
         }
-        garden_require(isset(expert_levels()[$level]),L('اختر مستوى الخبير.', 'Choose an expert level.'));
+        record_expert_review($uid,$admin,$level,$agronomists);
+        if ($founding) set_pref($uid,'founding_expert','1');
         $profile = expert_application_read($request);
         if ($profile) {
             q('UPDATE users SET expert_level=?,expert_title=?,expert_bio=?,expert_specialties=? WHERE id=?',
@@ -120,7 +157,8 @@ function h_expert_apply(): void
     if (is_post()) {
         csrf_check();
         if ($pending) redirect('/expert/apply');
-        foreach ($profile as $key=>$_) $profile[$key]=post($key);
+        foreach (['expert_title','expert_bio','expert_specialties','note'] as $key) $profile[$key]=post($key);
+        if (array_key_exists('requested_level',$_POST)) $profile['requested_level']=post('requested_level');
         try {
             expert_application_submit($uid,$profile);
             redirect('/expert/apply');

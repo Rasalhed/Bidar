@@ -15,10 +15,15 @@ function h_signup(): void
     if ($expertSignup) $_SESSION['next'] = '/expert/apply';
     header('Cache-Control: no-store');
     if (qs('step') === 'verify') { h_verify_email(); return; }
-    $err = []; $v = ['name' => '', 'contact' => '', 'wilayat' => '', 'town'=>'', 'kind' => 'hobbyist'];
+    $default = ($_SESSION['next'] ?? '') === '/expert/apply' ? 'field' : 'member';
+    $err = []; $v = ['requested_level' => $default, 'name' => '', 'contact' => '', 'wilayat' => '', 'town'=>'', 'kind' => 'hobbyist'];
     if (is_post()) {
         csrf_check();
         foreach ($v as $k => $_) $v[$k] = post($k);
+        if (!isset($_POST['requested_level'])) $v['requested_level'] = $default;
+        if (!isset(membership_options()[$v['requested_level']])) {
+            $err['requested_level'] = L('اختر مستوى عضويتك','Choose your membership level');
+        }
         $pass = $_POST['password'] ?? '';
         // Also accept the previous form from browsers that already had signup open.
         $phone = '';
@@ -207,7 +212,7 @@ function h_account(): void
     $myq = all('SELECT id,title,group_id,answers_count,created_at FROM questions WHERE user_id = ? ORDER BY id DESC LIMIT 20', [$u['id']]);
     $n = fn(string $sql) => (int)val($sql);
     page(t('nav_account'), view('account', ['u' => $u, 'myq' => $myq, 'todo' => $u['is_admin'] ? array_sum(array_column(admin_work(), 1)) : 0,
-        'review' => $u['is_admin'] || is_expert($u) ? $n("SELECT COUNT(*) FROM diagnoses WHERE status = 'review'") : 0]), ['noindex' => true]);
+        'review' => is_expert($u) ? $n("SELECT COUNT(*) FROM diagnoses WHERE status = 'review'") : 0]), ['noindex' => true]);
 }
 
 /** Only same-site relative paths are allowed after login (no open redirect). */
