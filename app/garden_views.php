@@ -95,7 +95,7 @@ function garden_forecast_view(int $uid): void
 </form>
 <?php if ($f): ?></details><?php else: ?></section><?php endif; ?>
 <?php if ($f): ?>
-<section class="card"><h2><?= e(L('التوقعات اليومية','Daily outlook')) ?></h2>
+<section class="card"><h2><?= e(L('التوقعات اليومية','Daily outlook')) ?> · <bdi dir="ltr" lang="en">MET Norway</bdi></h2>
 <p><bdi><?= e($f['grid_key']) ?></bdi> · <?= e($f['issued_at'] ? L('صدر في','Issued').' '.date('Y-m-d H:i',$f['issued_at']).' GMT+4' : '—') ?></p>
 <?php if (!$f['days']): ?><p class="notice"><?= e(garden_words('Forecast missing or out of date. Irrigation scheduling is paused.', 'التوقعات قديمة أو غير متوفرة. توقفت جدولة الري مؤقتاً.')) ?></p><?php else: ?>
 <div class="garden-outlook"><?php foreach ($f['days'] as $day=>[$rain,$lo,$hi,$hours]): ?>
@@ -106,7 +106,7 @@ function garden_forecast_view(int $uid): void
 <?php endif; ?>
 <div class="garden-actions"><?php garden_action('refresh',0,garden_words('Refresh forecast','تحديث التوقعات')); garden_action('disconnect',0,garden_words('Disconnect','فصل الخدمة'),true); ?></div>
 <p class="small"><?= e(garden_words('Hourly forecast summarised by Bidar','توقعات ساعية لخّصها بيدار')) ?> · <a href="https://api.met.no/weatherapi/locationforecast/2.0/documentation">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
-<a href="https://met.caa.gov.om/en/weather-map/"><?= e(garden_words('Oman Meteorology · official warnings','الأرصاد العمانية · التحذيرات الرسمية')) ?></a>
+<a rel="noreferrer" href="<?= lang()==='ar' ? 'https://met.caa.gov.om/التحذيرات/' : 'https://met.caa.gov.om/en/warnings/' ?>"><?= e(garden_words('Oman Meteorology · official warnings','الأرصاد العمانية · التحذيرات الرسمية')) ?></a>
 </section>
 <section class="card"><h2><?= e(garden_words('Weather adjustments','تعديلات الطقس')) ?></h2>
 <p><?= e(garden_words('For custom watering tasks on rainy days, review a move to the next fully covered dry day. Moisture checks keep their date.', 'لمهام الري المخصصة في الأيام الممطرة، راجع النقل إلى يوم جاف تغطيه التوقعات بالكامل. تبقى مواعيد فحص الرطوبة كما هي.')) ?></p>

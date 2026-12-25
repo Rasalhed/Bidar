@@ -59,6 +59,21 @@ declare(strict_types=1);
         && str_contains($estimated,'Hourly forecast') && str_contains($estimated,'2.9°C')
         && !str_contains($estimated,'Station reading') && weather_summary($f)['temperature']===2.9,
         'station reading is timed and attributed, forecast stays separate and clearly labelled on fallback');
+    verify(!str_contains($only,'MET Norway') && str_contains($only,'https://met.caa.gov.om/en/weather-map/')
+        && str_contains($estimated,'MET Norway</a></span>') && str_contains($measured,'Station reading · Oman'),
+        'measured conditions, forecast temperature and the external official map have distinct sources');
+    foreach (array_keys(site_languages()) as $locale) {
+        $GLOBALS['LANG']=$locale;
+        $link=$locale==='ar' ? 'https://met.caa.gov.om/خريطة-الطقس/' : 'https://met.caa.gov.om/en/weather-map/';
+        foreach (['compact','brief','full'] as $size) {
+            $f['series'][$hour][4]='';
+            $card=view('local_weather',compact('place','f','observation','size'));
+            verify(substr_count($card,'MET Norway')===1 && str_contains($card,$link)
+                && str_contains($card,'3.0°C') && ($locale==='en' || !str_contains($card,'Oman Meteorology forecast map')),
+                "source and official map visible in $locale $size card without a condition symbol");
+        }
+    }
+    $GLOBALS['LANG']='en';
     garden_store_place($uid,$place,true);
     $input=chat_inputs($uid,[],'Weather?',false,true);
     verify((float)$input['garden']['nearby_station']['temperature_c']===3.0

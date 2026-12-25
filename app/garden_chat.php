@@ -217,7 +217,7 @@ function chat_protocol(bool $map,bool $revise=false,array $references=[]): array
         .'For a work list prioritise immediate checks and upcoming tasks. A due date is a reminder, not proof an action is safe or has happened. '
         .'Check observation dates. A previous report of wet or dry soil needs reconfirmation before a watering decision. '
         .'For time-sensitive plant care, consider the area type and MET Norway forecast in the current garden data only when supplied. '
-        .'Identify it as a forecast. Use only the hours covered, never assume gaps are dry or treat a prior chat forecast as current. '
+        .'When quoting forecast values, explicitly name MET Norway as the forecast source. Use only the hours covered, never assume gaps are dry or treat a prior chat forecast as current. '
         .'Describe humidity in plain words. Check actual rain and root moisture before suggesting changes to watering. '
         .'For current temperature prefer nearby_station when supplied. Name its Oman observation time and describe it as a nearby measurement. '
         .'The forecast is a local estimate. Do not present either source as a garden sensor. '

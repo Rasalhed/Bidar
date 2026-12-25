@@ -4,7 +4,8 @@
 .location-picker .garden-consent input[type=checkbox]{width:20px;min-width:20px;height:20px;min-height:20px;margin:2px 0;accent-color:var(--action)}
 .location-picker .garden-consent span{line-height:1.55}
 .location-picker .hint,.place-credit{color:var(--muted);font-size:var(--t-xs);font-weight:400}
-.place-credit a,.wx-foot small a{text-decoration:underline}
+.place-credit a,.wx-provider{text-decoration:underline}
+.wx-provider{color:inherit;white-space:nowrap;text-underline-offset:3px}
 .place-search{position:relative}
 #place-matches{max-height:min(300px,40vh);overflow:auto;overscroll-behavior:contain;background:var(--surface,#fff);border:1px solid #a1b7a2;border-radius:12px;padding:5px}
 #place-matches [role=option]{padding:9px 10px;display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;color:var(--action-deep);border-radius:8px;cursor:pointer;min-height:44px;font-size:var(--t-sm)}
