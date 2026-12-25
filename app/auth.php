@@ -32,6 +32,10 @@ function current_user(): ?array
 function login_user(int $id, ?string $version = null): void
 {
     session_regenerate_id(true);
+    if (isset($_SESSION['uid']) && (int)$_SESSION['uid']!==$id) {
+        unset($_SESSION['garden_active'],$_SESSION['garden_photos'],$_SESSION['photo_drafts'],
+            $_SESSION['garden_delete'],$_SESSION['farm_preview'],$_SESSION['csrf']);
+    }
     $_SESSION['uid'] = $id;
     // Password sign-ins use the version read with the hash. A concurrent reset
     // must not give that prior credential a valid session on the next request.

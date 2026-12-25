@@ -47,13 +47,21 @@ function erase_member_account(int $id): void
             q("UPDATE $table SET $field=0 WHERE $field=?",[$id]);
         }
         foreach (['resets','user_prefs','group_members','verif_requests','notifications','points','reports','follows',
-                  'helpful','questions','taps','listings','expert_services','diagnoses','ai_log',...GARDEN_OWNER_TABLES] as $table) {
+                  'helpful','questions','taps','listings','expert_services','diagnoses','ai_log'] as $table) {
             q("DELETE FROM $table WHERE user_id=?",[$id]);
         }
+        // The users row is locked above. Retain the key mapping until all of
+        // this member's gardens, including their private chat history, are gone.
+        $keys = garden_keys($id);
+        $marks = implode(',',array_fill(0,count($keys),'?'));
+        foreach (GARDEN_OWNER_TABLES as $table) {
+            q("DELETE FROM $table WHERE user_id IN ($marks)",$keys);
+        }
         foreach ([...GARDEN_OPTIONAL_TABLES,'garden_chat_turns'] as $table) {
-            try { q("DELETE FROM $table WHERE user_id=?",[$id]); }
+            try { q("DELETE FROM $table WHERE user_id IN ($marks)",$keys); }
             catch (PDOException $e) { if (!chat_missing_table($e)) throw $e; }
         }
+        q('DELETE FROM garden_spaces WHERE owner_id=?',[$id]);
     });
     foreach (array_unique($files) as $file) {
         if (!preg_match('~^\d{4}/\d{2}/[a-f0-9]{24}\.(?:jpg|pdf)$~D',$file)) continue;
@@ -106,8 +114,10 @@ function admin_member_change(array $me, int $id, string $action): string
             L('تغيّرت حالة الحساب. أعد تحميل الصفحة.', 'The account status changed. Refresh the page.'));
         if ($suspend) {
             revoke_user_sessions($id);
-            q('UPDATE garden_zones SET secret_hash=NULL WHERE user_id=?',[$id]);
-            q("UPDATE garden_runs SET status='cancelled', updated_at=? WHERE user_id=? AND status='approved'",[now(),$id]);
+            $keys = garden_keys($id);
+            $marks = implode(',',array_fill(0,count($keys),'?'));
+            q("UPDATE garden_zones SET secret_hash=NULL WHERE user_id IN ($marks)",$keys);
+            q("UPDATE garden_runs SET status='cancelled', updated_at=? WHERE user_id IN ($marks) AND status='approved'",[now(),...$keys]);
         }
     });
     return $suspend ? L('عُلّق الحساب وأُلغيت الجلسات واقترانات الأجهزة.', 'Account suspended. Sessions and device pairings revoked.')

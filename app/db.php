@@ -162,6 +162,9 @@ function schema_sql2(): array
     )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS points ( id $pk, user_id INT NOT NULL, delta INT NOT NULL, reason VARCHAR(120) NOT NULL DEFAULT '', created_at INT NOT NULL )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS taps ( id $pk, listing_id INT NOT NULL, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, created_at INT NOT NULL )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS garden_spaces (
+      id $pk, owner_id INT NOT NULL, created_at INT NOT NULL, UNIQUE(owner_id,id)
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS garden_profiles (
       user_id INT NOT NULL PRIMARY KEY, name VARCHAR(120) NOT NULL, location VARCHAR(160) NOT NULL DEFAULT '',
       elevation VARCHAR(40) NOT NULL DEFAULT '', water_source VARCHAR(120) NOT NULL DEFAULT '',
@@ -342,6 +345,7 @@ function schema_current(): bool
         if ($version > SCHEMA_VERSION) return true;
         if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1' || (int)($flags['knowledge_v']??0)<KNOWLEDGE_VERSION) return false;
         verify_schema6();
+        db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
         db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');
         return true;
     } catch (PDOException $e) {

@@ -70,13 +70,13 @@ function h_verify_email(): void
             if (preg_match('/\A[0-9]{6}\z/', $code) && password_verify($code, $challenge['digest'])) {
                 unset($_SESSION['pending_signup'], $_SESSION['signup_code']);
                 try {
-                    $place = !empty($p['weather']) ? oman_place($p['wilayat'],$p['town'] ?? '') : null;
+                    $place = oman_place($p['wilayat'],$p['town'] ?? '');
                     if ($place) scene_storage();
                     garden_tx(function() use ($p,$place,&$id) {
                         $id = ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,created_at) VALUES (?,?,?,?,?,?,?,?)',
                             [$p['name'], $p['email'], $p['phone'], $p['wilayat'], $p['kind'], $p['lang'], $p['pass_hash'], now()]);
                         if (!empty($p['town'])) set_pref($id,'town',$p['town']);
-                        if ($place) garden_store_place($id,array_intersect_key($place,array_flip(['mode','wilayat','town','grid'])),true);
+                        if ($place) garden_store_place($id,array_intersect_key($place,array_flip(['mode','wilayat','town','grid'])),!empty($p['weather']));
                     });
                 } catch (PDOException $ex) {
                     // Another browser could have completed signup with this email first.

@@ -35,7 +35,7 @@ function h_questions(): void
     $total = (int)val("SELECT COUNT(*) FROM questions WHERE $W", $args);
     $rows = all("SELECT * FROM questions WHERE $W ORDER BY last_activity DESC LIMIT $per OFFSET " . (($pg - 1) * $per), $args);
     $filtered = $s || $crop || $w || $tag || $waiting;
-    $me = current_user(); $mine = $me ? user_crops((int)$me['id']) : [];
+    $me = current_user(); $mine = $me ? user_crops(garden_current((int)$me['id'])) : [];
     page(t('nav_questions'), view('questions', ['crop' => $crop, 'w' => $w, 's' => $s, 'tag' => $tag, 'waiting' => $waiting, 'filtered' => $filtered, 'rows' => $rows,
         'quick' => array_slice(array_values(array_unique(array_merge($mine, ['date', 'lemon', 'mango', 'grape', 'sidr', 'bee']))), 0, 8),
         'wait' => $waiting ? [] : all("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 AND answers_count = 0 ORDER BY id DESC LIMIT 3"),
@@ -69,7 +69,8 @@ function similar_questions(string $s, int $not = 0, int $limit = 3): array
 function h_ask(): void
 {
     $u = require_login();
-    $plant = plant_of((int)$u['id'], (int)(is_post() ? post('plant') : qs('plant')));
+    $garden = garden_current((int)$u['id']);
+    $plant = plant_of($garden, (int)(is_post() ? post('plant') : qs('plant')));
     $err = []; $v = ['crop' => qs('crop'), 'title' => '', 'body' => '', 'wilayat' => $u['wilayat'], 'tag' => qs('tag'), 'group' => qs('group')];
     if (is_post()) {
         csrf_check();
@@ -105,7 +106,7 @@ function h_ask(): void
             redirect('/questions/' . $id);
         }
     }
-    page(t('ask_new'), view('ask', ['err' => $err, 'v' => $v, 'plant' => $plant, 'facts' => $plant ? plant_facts($plant) : []]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : ($v['group'] !== '' ? '/groups/' . rawurlencode($v['group']) : '/questions')]);
+    page(t('ask_new'), view('ask', ['garden' => $garden, 'err' => $err, 'v' => $v, 'plant' => $plant, 'facts' => $plant ? plant_facts($plant) : []]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : ($v['group'] !== '' ? '/groups/' . rawurlencode($v['group']) : '/questions')]);
 }
 
 function h_question(int $id): void

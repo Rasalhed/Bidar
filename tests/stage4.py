@@ -77,4 +77,6 @@ from garden_advanced import run_advanced
 run_advanced(u, v, db)
 from chat_checks import run_chat_checks
 run_chat_checks(adm, v, db)
+from garden_spaces_web import run_garden_spaces
+run_garden_spaces(v, adm, db)
 done()

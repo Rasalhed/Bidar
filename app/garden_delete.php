@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Each member has one garden. Never include account data or the shared weather cache here.
+// These tables use the selected garden key. Account data and the shared weather cache stay intact.
 const GARDEN_OWNER_TABLES = [
     'garden_runs','garden_samples','garden_map','garden_zones','garden_calcs','garden_lab',
     'garden_shifts','garden_sites','garden_plans','garden_tasks','garden_log','garden_care',
@@ -49,22 +49,35 @@ function garden_delete_confirm(int $uid): void
     garden_require(($review['uid']??null)===$uid && $review['expires']>now() && $review['summary']
         && hash_equals($review['token'],post('token')), $expired);
 
-    garden_tx(function() use ($uid,$review,$expired) {
+    $owner=garden_owner_id($uid);
+    garden_require($owner>0,$expired);
+    if ($uid<0) chat_storage();
+    garden_tx(function() use ($uid,$owner,$review,$expired) {
         chat_lock_map($uid);
         $summary = garden_delete_summary($uid);
         // Incoming sensor readings can continue while a member reads the warning.
         $watched = static fn(array $s)=>array_diff_key($s,['garden_samples'=>true]);
         garden_require($watched($summary)===$watched($review['summary']),$expired);
         foreach (['questions','diagnoses'] as $table) {
-            q("UPDATE $table SET plant_id=0 WHERE user_id=? AND plant_id<>0",[$uid]);
+            q("UPDATE $table SET plant_id=0 WHERE user_id=? AND plant_id IN
+                (SELECT id FROM garden_plants WHERE user_id=?)",[$owner,$uid]);
         }
-        if (isset($summary['garden_chat_turns'])) {
+        if ($uid<0) {
+            q('DELETE FROM garden_chat_turns WHERE user_id=?',[$uid]);
+            q('DELETE FROM user_prefs WHERE user_id=? AND k=?',[$owner,'care_last:'.(-$uid)]);
+            q('DELETE FROM garden_spaces WHERE id=? AND owner_id=?',[-$uid,$owner]);
+        } elseif (isset($summary['garden_chat_turns'])) {
             q("UPDATE garden_chat_turns SET draft='', applied=0 WHERE user_id=? AND draft<>''",[$uid]);
         }
         foreach ([...GARDEN_OPTIONAL_TABLES,...GARDEN_OWNER_TABLES] as $table) {
             if (isset($summary[$table])) q("DELETE FROM $table WHERE user_id=?",[$uid]);
         }
     });
+    unset($_SESSION['garden_photos'][$uid]);
+    if (($_SESSION['garden_active']['key']??null)===$uid) {
+        unset($_SESSION['photo_drafts']['heal'],$_SESSION['photo_drafts']['ask']);
+        garden_current($owner);
+    }
     if (($_SESSION['farm_preview']['uid']??null)===$uid) unset($_SESSION['farm_preview']);
     unset($_SESSION['garden_extract_'.$uid],$_SESSION['zone_key_'.$uid]);
 }
@@ -72,11 +85,17 @@ function garden_delete_confirm(int $uid): void
 function h_garden_delete(): void
 {
     header('Cache-Control: private, no-store');
-    $uid = (int)require_login()['id'];
+    $owner = (int)require_login()['id'];
+    $uid = garden_current($owner);
+    $more = count(garden_available($owner))>1;
     if (is_post()) {
         csrf_check();
         try {
             garden_delete_confirm($uid);
+            if ($more) {
+                flash('ok', L('حُذفت الحديقة وبقيت حدائقك الأخرى.', 'Garden deleted. Your other gardens are unchanged.'));
+                redirect('/garden');
+            }
             flash('ok', L('حُذفت الحديقة. يمكنك الآن استيراد مخطط جديد.', 'Garden deleted. You can now import a fresh plan.'));
             redirect('/garden/import');
         } catch (DomainException $e) {
@@ -86,7 +105,7 @@ function h_garden_delete(): void
     }
     $review = garden_delete_request($uid);
     $name = val('SELECT name FROM garden_profiles WHERE user_id=?',[$uid]);
-    page(L('حذف الحديقة','Delete garden'),view('garden_delete',$review+['name'=>$name]),
+    page(L('حذف الحديقة','Delete garden'),view('garden_delete',$review+['name'=>$name,'more'=>$more,'secondary'=>$uid<0]),
         ['noindex'=>true,'back'=>'/garden']);
 }
 

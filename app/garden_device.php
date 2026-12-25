@@ -5,7 +5,8 @@ declare(strict_types=1);
 function garden_gateway(string $secret,array $data): array
 {
     garden_require((bool)preg_match('/^[0-9a-f]{64}$/D',$secret));
-    $z=one('SELECT z.* FROM garden_zones z JOIN users u ON u.id=z.user_id WHERE z.secret_hash=? AND u.banned=0',[hash('sha256',$secret)]);
+    $owner = garden_owner_sql('z.user_id');
+    $z=one("SELECT z.* FROM garden_zones z JOIN users u ON u.id=$owner WHERE z.secret_hash=? AND u.banned=0",[hash('sha256',$secret)]);
     garden_require((bool)$z);
     $key='gardenDevice:'.$z['id'];
     garden_require(throttle_count($key,60)<12);

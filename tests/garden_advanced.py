@@ -119,6 +119,6 @@ def run_advanced(u, v, db):
     # Remove only this synthetic CI account, including all of its private garden records.
     status, _, _ = req(u, '/account', dict(act='delete_account', confirm='DELETE', csrf=csrf(req(u, '/account')[1])))
     check('fixture owner deleted',status==302 and not row('SELECT id FROM users WHERE id=?',uid))
-    tables=[t[0] for t in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'garden_%' AND name!='garden_forecasts'")]
+    tables=[t[0] for t in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'garden_%' AND name NOT IN ('garden_forecasts','garden_spaces')")]
     check('no garden records left for deleted owner',len(tables)>=13 and all(
         not row('SELECT 1 FROM '+table+' WHERE user_id=?',uid) for table in tables))

@@ -114,7 +114,7 @@ function scene_snapshot(int $uid, ?array $source=null): array
 
 function scene_change(int $uid, string $expectedVersion): array
 {
-    garden_require($uid>0 && (bool)val('SELECT 1 FROM users WHERE id=?',[$uid]));
+    garden_require((bool)val('SELECT 1 FROM users WHERE id=? AND banned=0',[garden_owner_id($uid)]));
     [$base,$edits] = scene_snapshot($uid);
     garden_require(hash_equals($base['version'],$expectedVersion),
         L('تغيّر المخطط. حدّث الصفحة قبل الحفظ.', 'The map changed. Refresh to review the latest layout before saving.'));

@@ -9,6 +9,7 @@ $chatUrl=url('/garden/chat'.($thread?'?thread='.$thread:''));
 <div class="chat-symbol"><?= icon('spark') ?></div><h1><?= e($title) ?></h1>
 <?php if($rows): ?><a class="btn ghost small" href="<?= e(url('/garden/chat')) ?>"><?= icon('plus') ?><?= e(L('جديد','New chat')) ?></a><?php endif; ?>
 </header>
+<?= garden_switcher($uid) ?>
 <?php if($threads): ?>
 <details class="chat-history"><summary><?= icon('chat') ?><?= e(L('المحادثات السابقة','Chat history')) ?></summary>
 <nav><?php foreach($threads as $past): ?><a <?= $past['thread']===$thread?'aria-current="page"':'' ?> href="<?= e(url('/garden/chat?thread='.$past['thread'].'#reply')) ?>">
@@ -71,7 +72,7 @@ endif; ?>
 </div>
 <p role="status" class="chat-status" aria-live="polite" hidden></p>
 <?php if($pending): ?><label class="check"><input type="checkbox" name="revise" value="1"><span><?= e(L('عدّل مقترح الخريطة الأخير بناءً على رسالتي.','Revise the latest proposed map using my message.')) ?></span></label><?php endif; ?>
-<label class="check"><input type="checkbox" name="context" value="1"><span><?= e(L('استخدم محاصيلي ومواقعها في المخطط وملاحظات الري ومواعيد المهام، وللنصائح أضف نوع المنطقة وتوقعات الطقس المتاحة.','Include my crops, map positions, watering observations and task dates. For advice, include my area type and any available forecast.')) ?></span></label>
+<label class="check"><input type="checkbox" name="context" value="1"><span><?= e(L('استخدم محاصيل هذه الحديقة ومواقعها في المخطط وملاحظات الري ومواعيد المهام، وللنصائح أضف نوع المنطقة وتوقعات الطقس المتاحة.','Include this garden’s crops, map positions, watering observations and task dates. For advice, include its area type and any available forecast.')) ?></span></label>
 <label class="check"><input type="checkbox" name="consent" value="1" required><span><?= e(L('أوافق على مشاركة رسالتي والمحادثة الأخيرة وما أختاره من بيانات وملفات وتسجيلات مع OpenAI.','Share my message, recent chat and selected garden data, files or recordings with OpenAI.')) ?></span></label>
 <p class="muted chat-fine"><?= e(L('تُحفظ المحادثة والمخططات المستخرجة في حسابك حتى تحذفها. لا يحتفظ بيدار بالملف أو الصوت. راجع النص قبل الإرسال.','Chats and draft maps stay in your account until you delete them. Bidar discards the original file and audio. Review dictated text before sending.')) ?></p>
 </form>

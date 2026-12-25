@@ -26,6 +26,8 @@
   root.removeAttribute('data-plan');
   const featureForm = document.getElementById('scene-tools');
   const quick = [...el('quick').querySelectorAll('[data-kind]')];
+  const basic = el('basic'), profile = el('profile');
+  let profileChanged = false;
   let editing = false, inspected = null;
   let mode = 'view', route = [], selected = '', pending = null;
   let moving = false, busy = false, dirty = false;
@@ -66,7 +68,7 @@
     setDirty:markDirty,report});
   function markDirty(flag) {
     dirty = flag;
-    el('discard').hidden = !dirty;
+    el('discard').hidden = !(dirty || profileChanged);
     if (dirty) clearStatus();
   }
   function inspect(hit,reveal=true) {
@@ -90,6 +92,10 @@
     inspected = null;
     scene.focus();
     editing = on;
+    if (basic) {
+      basic.hidden = !on;
+      if (!on) basic.open = false;
+    }
     el('edit').setAttribute('aria-pressed',String(on));
     el('edit').querySelector('span').textContent = on ? tr('Save editing','حفظ التعديلات') : tr('Edit','تعديل');
     board.setAttribute('aria-label',on ? board.dataset.editLabel : viewLabel);
@@ -112,11 +118,30 @@
     } else select('feature');
   }
 
+  // Keep a location edit independent of the current drawing tool. Either
+  // save button commits the map first, then submits the profile once.
+  if (profile) {
+    profile.oninput = profile.onchange = () => {
+      profileChanged = true;
+      el('discard').hidden = false;
+    };
+    profile.onsubmit = event => {
+      if (busy || dirty) {
+        event.preventDefault();
+        profileChanged = true;
+        if (!busy) el('edit').click();
+      } else profileChanged = false;
+    };
+  }
   // Use the same validation and server acknowledgement as the individual
   // forms. An unfinished drawing or a failed save stays open for correction.
   el('edit').onclick = async () => {
     if (busy) return;
     if (!editing) return setEditing(true);
+    if (profileChanged) {
+      basic.open = true;
+      if (!profile.reportValidity()) return;
+    }
     const changed = dirty;
     if (changed) {
       const form = mode==='feature' ? featureForm : forms[mode];
@@ -124,13 +149,22 @@
       const saved = mode==='feature' ? await tools.commit('scene_save') : await save(form,form.elements.act.value);
       if (!saved) return;
     }
+    if (profileChanged) {
+      profile.requestSubmit();
+      return;
+    }
     setEditing(false);
     if (changed) report(tr('Changes saved.','حُفظت التعديلات.'));
     el('edit').focus({preventScroll:true});
     root.scrollIntoView({block:'start'});
   };
   el('discard').onclick = () => {
-    if (editing && canLeave()) {
+    if (editing && !busy && (!(dirty || profileChanged) || confirm(tr('Discard unsaved changes?', 'تجاهل التغييرات غير المحفوظة؟')))) {
+      if (profileChanged) {
+        profile.reset();
+        profile.elements.place_mode.dispatchEvent(new Event('change'));
+        profileChanged = false;
+      }
       setEditing(false);
       el('edit').focus({preventScroll:true});
       root.scrollIntoView({block:'start'});
@@ -193,7 +227,7 @@
     if (drawing) el('title').textContent = draft?.id ? tr('Edit feature','تعديل المعلم') :
       draft ? tr('Draw a feature','رسم معلم') : tr('Removed feature','معلم محذوف');
     el('selected').querySelector('bdi').textContent = [el('title').textContent,draft?.name].filter(Boolean).join(' · ');
-    el('discard').hidden = !dirty;
+    el('discard').hidden = !(dirty || profileChanged);
     el('save').hidden = !dirty || (drawing && !draft);
     for (const b of quick) b.setAttribute('aria-pressed',String(!draft?.id && draft?.kind===b.dataset.kind && (tools.isDrawing() || dirty)));
     const mapped = plan.plants.filter(p=>p.cell);
@@ -529,7 +563,7 @@
   el('unmap').onclick = () => save(forms.plant,'grid_unmap');
   const proposalForm = document.getElementById('advice-form');
   if (proposalForm) proposalForm.addEventListener('submit', event => {
-    if (busy || dirty) {
+    if (busy || dirty || profileChanged) {
       event.preventDefault();
       report(tr('Save your edits before generating a proposal.', 'احفظ تغييراتك قبل إنشاء المقترح.'),true);
       return;
@@ -539,7 +573,7 @@
     submit.textContent = tr('Preparing your proposal…','جارٍ إعداد المقترح…');
   });
   for (const type of ['pipe','node']) el('remove-'+type).onclick = () => save(forms[type],'plan_remove_'+type);
-  window.addEventListener('beforeunload',e=>{ if (dirty) { e.preventDefault(); e.returnValue=''; } });
+  window.addEventListener('beforeunload',e=>{ if (dirty || profileChanged) { e.preventDefault(); e.returnValue=''; } });
   root.hidden = false;
   root.toggleAttribute('data-portrait',board.viewBox.baseVal.height>board.viewBox.baseVal.width);
   setEditing(false);

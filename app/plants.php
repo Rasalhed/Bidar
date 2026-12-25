@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-/* One plant record. garden_plants holds every plant or group a member grows; Today, My plants, the Care calendar,
-   Diagnose and Ask all read from it. */
+/* Garden tables use a garden key. The owner's account ID is used only for
+   membership, diagnoses and questions, whose links use the globally unique plant ID. */
 
 /**
  * Bring the two older lists into garden_plants, once. Nothing is deleted.
@@ -50,7 +50,7 @@ function plant_from_care(array $c): int
 }
 
 function plants_of(int $uid): array { return all('SELECT * FROM garden_plants WHERE user_id = ? ORDER BY id', [$uid]); }
-/** The crops a member grows: used to put their crops first everywhere. */
+/** The crops in this garden, used to put them first in member views. */
 function user_crops(int $uid): array
 {
     static $c = [];
@@ -164,7 +164,7 @@ function care_reason(string $crop, string $type): string
 function h_garden_do(): void
 {
     header('Cache-Control: private, no-store');
-    $uid = (int)require_login()['id'];
+    $uid = garden_current((int)require_login()['id']);
     if (!is_post()) redirect('/');
     csrf_check();
     $act = post('act'); $id = post('id');
@@ -229,11 +229,13 @@ function log_kinds(): array
 /** Everything that happened to one plant, newest first. */
 function plant_history(int $uid, array $p, int $limit = 20): array
 {
+    if ((int)$p['user_id'] !== $uid) return [];
+    $owner = garden_owner_id($uid);
     $h = [];
     foreach (all('SELECT * FROM garden_log WHERE user_id = ? AND plant_id = ? ORDER BY day DESC, id DESC LIMIT 40', [$uid, $p['id']]) as $r) $h[] = [strtotime($r['day']) + min(86399, (int)$r['id']), log_kinds()[$r['kind']] ?? $r['kind'], (string)$r['note'], '', (int)$r['id']];
     foreach (all('SELECT * FROM garden_tasks WHERE user_id = ? AND plant_ref = ? AND completed_at > 0 ORDER BY completed_at DESC LIMIT 20', [$uid, $p['plant_ref']]) as $r) $h[] = [(int)$r['completed_at'], L('مهمة منجزة', 'Task done'), garden_label($r, 'title'), '', 0];
-    foreach (all('SELECT * FROM diagnoses WHERE user_id = ? AND plant_id = ? ORDER BY id DESC LIMIT 20', [$uid, $p['id']]) as $r) $h[] = [(int)$r['created_at'], L('فحص بالصورة', 'Photo check'), (json_decode((string)$r['result'], true)['diagnosis'] ?? '') ?: L('بانتظار خبير', 'Waiting for an expert'), '/heal/' . $r['id'], 0];
-    foreach (all("SELECT * FROM questions WHERE user_id = ? AND plant_id = ? AND status = 'visible' ORDER BY id DESC LIMIT 20", [$uid, $p['id']]) as $r) $h[] = [(int)$r['created_at'], L('سؤال', 'Question'), $r['title'], '/questions/' . $r['id'], 0];
+    foreach (all('SELECT * FROM diagnoses WHERE user_id = ? AND plant_id = ? ORDER BY id DESC LIMIT 20', [$owner, $p['id']]) as $r) $h[] = [(int)$r['created_at'], L('فحص بالصورة', 'Photo check'), (json_decode((string)$r['result'], true)['diagnosis'] ?? '') ?: L('بانتظار خبير', 'Waiting for an expert'), '/heal/' . $r['id'], 0];
+    foreach (all("SELECT * FROM questions WHERE user_id = ? AND plant_id = ? AND status = 'visible' ORDER BY id DESC LIMIT 20", [$owner, $p['id']]) as $r) $h[] = [(int)$r['created_at'], L('سؤال', 'Question'), $r['title'], '/questions/' . $r['id'], 0];
     if ($p['crop'] !== '') foreach (all("SELECT * FROM garden_care WHERE user_id = ? AND crop = ? AND state = 'done' ORDER BY updated_at DESC LIMIT 20", [$uid, $p['crop']]) as $r)
         foreach (care_items($p['crop'], (int)substr($r['ym'], 4)) as $c) if ($c['key'] === $r['task_key']) $h[] = [(int)$r['updated_at'], L('عناية الشهر', 'Monthly care'), $c['text'], '', 0];
     $h[] = [(int)$p['created_at'], L('أُضيفت إلى نباتاتي', 'Added to My plants'), '', '', 0];
@@ -244,7 +246,7 @@ function plant_history(int $uid, array $p, int $limit = 20): array
 function h_plant(int $id): void
 {
     header('Cache-Control: private, no-store');
-    $u = require_login(); $uid = (int)$u['id'];
+    $uid = garden_current((int)require_login()['id']);
     $p = plant_of($uid, $id);
     if (!$p) { not_found(); return; }
     if (is_post()) {
@@ -264,7 +266,7 @@ function h_plant(int $id): void
 /** "What do you grow?" Used right after joining and from All pages. Ticking adds a plant; clearing removes only untouched ones. */
 function h_my_crops(): void
 {
-    $u = require_login(); $uid = (int)$u['id'];
+    $uid = garden_current((int)require_login()['id']);
     if (is_post()) {
         csrf_check();
         $have = array_column(all("SELECT DISTINCT crop FROM garden_plants WHERE user_id = ? AND crop <> ''", [$uid]), 'crop');
@@ -280,7 +282,7 @@ function h_my_crops(): void
         flash('ok', $kept ? L('حفظنا اختيارك. أبقينا النباتات التي سجّلت لها تفاصيل؛ احذفها من صفحتها إن أردت.', 'Saved. We kept plants that already have details; remove them from their own page if you want to.') : t('saved'));
         redirect(safe_next(post('back', '/my-crops')));
     }
-    page(L('ماذا تزرع؟', 'What do you grow?'), view('grow', ['mine' => user_crops($uid), 'back' => '/garden']), ['noindex' => true]);
+    page(L('ماذا تزرع؟', 'What do you grow?'), garden_switcher($uid) . view('grow', ['mine' => user_crops($uid), 'back' => '/garden']), ['noindex' => true]);
 }
 /** Remove a crop only when nothing was recorded for it. */
 function drop_crop(int $uid, string $crop): bool
@@ -295,8 +297,12 @@ function drop_crop(int $uid, string $crop): bool
 }
 function delete_plant(int $uid, int $id): void
 {
+    // Check membership before unlinking account-level records. A plant in a
+    // different garden may belong to this same member.
+    if (!plant_of($uid, $id)) return;
+    $owner = garden_owner_id($uid);
     foreach (['garden_map', 'garden_plans', 'garden_log'] as $t) q("DELETE FROM $t WHERE user_id = ? AND plant_id = ?", [$uid, $id]);
-    q('UPDATE diagnoses SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$uid, $id]);
-    q('UPDATE questions SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$uid, $id]);
+    q('UPDATE diagnoses SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$owner, $id]);
+    q('UPDATE questions SET plant_id = 0 WHERE user_id = ? AND plant_id = ?', [$owner, $id]);
     q('DELETE FROM garden_plants WHERE user_id = ? AND id = ?', [$uid, $id]);
 }

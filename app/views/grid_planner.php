@@ -35,10 +35,22 @@ $path = e(url('/garden/layout'));
 <svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
 <span><?= e(L('تكبير العرض','Expand')) ?></span></button>
-<button type="button" class="btn small" id="gp-edit" aria-pressed="false" aria-controls="gp-inspector">
+<button type="button" class="btn small" id="gp-edit" aria-pressed="false" aria-controls="gp-inspector gp-basic">
 <svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
 <path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5"/></svg><?= icon('check') ?><span><?= e(L('تعديل','Edit')) ?></span></button>
 </div>
+<?php if (isset($uid)): ?>
+<details id="gp-basic" class="card" hidden>
+<summary><?= icon('pin') ?> <?= e(L('اسم الحديقة وموقعها وارتفاعها','Garden name, location and elevation')) ?> <?= icon('chev') ?></summary>
+<form id="gp-profile" class="form" method="post" action="<?= $path ?>">
+<?php garden_hidden('profile');
+garden_input(L('اسم الحديقة','Garden name'),'name',$profile,120,'text',true);
+echo garden_location_fields($uid,false,true);
+garden_input(L('الارتفاع إن عُرف (م)','Elevation, if known (m)'),'elevation',$profile,40);
+garden_button('Save garden details','حفظ بيانات الحديقة'); ?>
+</form>
+</details>
+<?php endif; ?>
 <p id="gp-status" role="status" aria-live="polite" hidden></p>
 <div class="gp-workspace">
 <div class="gp-left">

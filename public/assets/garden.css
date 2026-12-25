@@ -255,3 +255,10 @@ html:has(#gp-wide[open]){overflow:hidden}
 @media(max-width:375px){#gp-edit .i{display:none}#gp-edit{padding-inline:7px}#gp-zoom button,#gp-expand{min-width:34px;padding-inline:5px}#gp-zoom{gap:3px}#gp-edit{font-size:var(--t-xs)}}
 @media(max-height:520px){.gp-bar{position:static}.gp-left{position:static!important}}
 @media print{.gp-bar,#gp-info,#gp-status,.gp-links{display:none}#planner .gp-workspace{display:block!important}.gp-left{position:static!important}}
+
+#gp-basic{padding:10px 16px;min-width:0}
+#gp-basic summary{display:flex;align-items:center;gap:8px;min-height:32px;font-weight:700;color:var(--action)}
+#gp-basic summary svg:last-child{margin-inline-start:auto;transform:rotate(-90deg)}
+#gp-basic[open] summary svg:last-child{transform:rotate(90deg)}
+#gp-profile{max-width:700px;margin-block:14px 6px}
+@media print{#gp-basic{display:none}}

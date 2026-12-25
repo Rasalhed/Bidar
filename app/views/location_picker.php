@@ -10,6 +10,10 @@ foreach (oman_wilayats() as $slug=>$row) $grouped[$row['gov_'.lang()]][$slug]=$r
 ?>
 <div class="location-picker" data-places="<?= e(asset('oman-towns.json').'?v='.filemtime(oman_index_path())) ?>">
 <?php if ($garden): ?>
+<?php if (!empty($mustLocate)): ?>
+<p class="hint"><?= e(L('حدّد موقع هذه الحديقة. يكفي اختيار الولاية. الطقس اختياري، وهو مطلوب فقط عند إدخال الإحداثيات يدوياً.',
+    'Choose this garden’s location. A wilayat is enough. Weather is optional unless you enter coordinates manually.')) ?></p>
+<?php endif; ?>
 <label><?= e(L('موقع الحديقة','Garden location')) ?>
 <select name="place_mode">
 <option value="town"><?= e(L('اختر ولاية أو بلدة','Choose a wilayat or town')) ?></option>
@@ -18,7 +22,7 @@ foreach (oman_wilayats() as $slug=>$row) $grouped[$row['gov_'.lang()]][$slug]=$r
 <?php endif; ?>
 <div class="place-towns">
 <label><?= e(t('f_wilayat')) ?>
-<select name="wilayat" <?= $garden && !$required && empty($place['saved'])?'data-optional':'' ?> <?= isset($err)?fattr('wilayat',$err):'' ?>>
+<select name="wilayat" <?= $garden && !$required && empty($place['saved']) && empty($mustLocate)?'data-optional':'' ?> <?= isset($err)?fattr('wilayat',$err):'' ?>>
 <option value="" <?= $w===''?'selected':'' ?>><?= e(L('اختر الولاية','Select wilayat')) ?></option>
 <?php foreach ($grouped as $gov=>$options): ?>
 <optgroup label="<?= e($gov) ?>"><?php foreach ($options as $slug=>$label): ?>

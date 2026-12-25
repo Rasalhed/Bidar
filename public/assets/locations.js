@@ -7,6 +7,7 @@
   for (const root of document.querySelectorAll('[data-places]')) {
     const get = s=>root.querySelector(s);
     const wilayat = get('[name=wilayat]'), mode=get('[name=place_mode]');
+    const consent=get('[name=consent]'), needsWeather=consent?.required;
     const town=get('[name=town]'), search=get('#place-search'), matches=get('#place-matches');
     const status=get('[data-place-status]'), hint=status.textContent;
     const labels = Object.fromEntries([...wilayat.options].map(o=>[o.value,o.textContent]));
@@ -22,6 +23,7 @@
     function update() {
       close();
       const manual=mode?.value==='manual';
+      if (mode && consent) consent.required=manual || needsWeather;
       get('.place-towns').hidden=manual;
       if (mode) get('.place-coords').hidden=!manual;
       for (const field of root.querySelectorAll('.place-coords input')) {
@@ -32,12 +34,12 @@
       wilayat.disabled=manual;
       search.disabled=manual || !rows.length;
       town.disabled=manual;
-      if (manual) search.setCustomValidity('');
-      else if (search.value.trim() && !town.value) search.setCustomValidity(error);
+      search.setCustomValidity(!manual && search.value.trim() && !town.value ? error : '');
     }
     function choose(row) {
       wilayat.value=row.w;
       town.value=row.center?'':row.id;
+      town.dispatchEvent(new Event('change',{bubbles:true}));
       search.value=row.center?'':row.label;
       search.setCustomValidity('');
       status.textContent=row.center?hint:row.label+' · '+labels[row.w]+' · '+row.grid;

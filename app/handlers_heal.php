@@ -9,12 +9,13 @@ function h_heal(): void
 {
     $u = current_user(); $err = []; $note = post('note');
     $canAssess = $u && heal_ai_available();
-    $plants = $u ? plants_of((int)$u['id']) : [];
+    $garden = $u ? garden_current((int)$u['id']) : 0;
+    $plants = $u ? plants_of($garden) : [];
     // "what" is one of the member's plants (p12) or a crop. Older links use ?crop=, forms may post crop.
     $draft = $_SESSION['heal_draft'] ?? [];
     $what = is_post() ? post('what', post('crop')) : (qs('plant') !== '' ? 'p' . (int)qs('plant') : (qs('crop') !== '' ? qs('crop') : ($draft['what'] ?? '')));
     if (!is_post() && $note === '') $note = $draft['note'] ?? '';
-    $plant = $u && preg_match('/^p(\d+)$/D', $what, $m) ? plant_of((int)$u['id'], (int)$m[1]) : null;
+    $plant = $u && preg_match('/^p(\d+)$/D', $what, $m) ? plant_of($garden, (int)$m[1]) : null;
     $crop = $plant ? ($plant['crop'] ?: 'other') : $what;
     if (!$plant && !isset(crops()[$crop])) $what = $crop = '';
     if (is_post()) {
@@ -57,7 +58,7 @@ function h_heal(): void
             redirect('/heal/' . $id);
         }
     }
-    page(L('شخّص نبتتك', 'Diagnose a plant'), view('diagnose', compact('u','canAssess','err','plants','what','note') + ['kept' => draft_photos('heal')]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : '/']);
+    page(L('شخّص نبتتك', 'Diagnose a plant'), ($u ? garden_switcher($garden) : '') . view('diagnose', compact('u','canAssess','err','plants','what','note') + ['kept' => draft_photos('heal')]), ['noindex' => true, 'back' => $plant ? '/garden/plant/' . $plant['id'] : '/']);
 }
 
 function diag_status_badge(array $d): string
@@ -101,7 +102,7 @@ function h_heal_view(int $id): void
     $r = json_decode((string)$d['result'], true) ?: [];
     page(L('نتيجة الفحص', 'Photo check'), view('diagnosis', ['d' => $d, 'r' => $r, 'own' => $own, 'expert' => $expert,
         'lib' => $d['library_slug'] !== '' ? one('SELECT * FROM library WHERE slug = ? AND published = 1', [$d['library_slug']]) : null,
-        'plant' => $own ? plant_of((int)$u['id'], (int)$d['plant_id']) : null,
+        'plant' => $own ? plant_of(garden_current((int)$u['id']), (int)$d['plant_id']) : null,
         'shops' => array_slice(shop_list((string)$d['wilayat']), 0, 3), 'ph' => photos_of('DG', $id),
         'chem' => in_array('chemical', $r['treatment_types'] ?? [], true) && $d['confidence'] === 'high',
         'buy' => $own ? all("SELECT * FROM listings WHERE status = 'active' AND category = 'supplies' AND (wilayat = ? OR ? = '') ORDER BY id DESC LIMIT 2", [(string)$d['wilayat'], (string)$d['wilayat']]) : []]),

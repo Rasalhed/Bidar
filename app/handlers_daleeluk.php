@@ -37,18 +37,20 @@ function task_label(string $type): string
 function h_crop(string $slug): void
 {
     if (!isset(page_crops()[$slug])) { not_found(); return; }
-    $u = current_user(); $wil = (string)($u['wilayat'] ?? '');
+    $u = current_user();
+    $garden = $u ? garden_current((int)$u['id']) : 0;
+    $wil = $garden ? garden_place($garden)['wilayat'] : '';
     $secs = [];
     $sources = array_column(all(knowledge_meta_sql().' AND k.crop=?',['crop',$slug]),null,'ref');
     foreach (all('SELECT s.*, u.name AS rname FROM crop_sections s LEFT JOIN users u ON u.id = s.reviewed_by WHERE s.crop = ?', [$slug]) as $r) {
         $meta = $sources[$slug.'-'.$r['section']] ?? [];
         if (knowledge_visible($meta)) $secs[$r['section']] = $r + ['meta'=>$meta];
     }
-    $mine = $u && in_array($slug, user_crops((int)$u['id']), true);
-    page(crop_name($slug), view('crop', ['slug' => $slug, 'name' => crop_name($slug), 'secs' => $secs, 'mine' => $mine,
+    $mine = $u && in_array($slug, user_crops($garden), true);
+    page(crop_name($slug), ($garden ? garden_switcher($garden) : '') . view('crop', ['slug' => $slug, 'name' => crop_name($slug), 'secs' => $secs, 'mine' => $mine,
         'reviewed' => $secs && min(array_map(fn($r) => (int)$r['reviewed_by'], $secs)) > 0, 'reviewers' => array_filter(array_column($secs, 'rname')),
         'hasCalendar'=>isset(care_rules()[$slug]),
-        'work' => $mine ? work_for((int)$u['id'], ['crop' => $slug, 'plant_ref' => '']) : ['due' => [], 'done' => []], 'tasks' => care_items($slug, (int)date('n')),
+        'work' => $mine ? work_for($garden, ['crop' => $slug, 'plant_ref' => '']) : ['due' => [], 'done' => []], 'tasks' => care_items($slug, (int)date('n')),
         'lib' => all("SELECT id,slug,name_ar,name_en,kind,symptoms_ar,symptoms_en FROM library WHERE published = 1 AND (crop = ? OR crop = '') ORDER BY (crop = ''), id LIMIT 6", [$slug]),
         'qs' => all("SELECT * FROM questions WHERE crop = ? AND group_id = 0 AND status = 'visible' ORDER BY last_activity DESC LIMIT 3", [$slug]),
         'ex' => all("SELECT id,name,expert_level,expert_title FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY (wilayat = ?) DESC, id LIMIT 2", [$wil]),
@@ -92,23 +94,24 @@ function waters(): array { return ['well' => L('بئر', 'Well'), 'falaj' => L('
 function h_care(): void
 {
     $u = current_user(); $uid = (int)($u['id'] ?? 0);
+    $garden = $u ? garden_current($uid) : 0;
     if ($u && is_post()) {
         csrf_check();
         $a = post('act');
         if ($a === 'add') {
-            // Kept for older open pages: the entry goes into the one plant list.
+            // Kept for older open pages: use the selected garden for additions.
             $c = post('crop'); $qty = max(1, min(5000, (int)post('qty', '1')));
-            if (isset(care_rules()[$c], ages()[post('age')], irrigations()[post('irrigation')], waters()[post('water')])) { add_plant($uid, ['crop' => $c, 'qty' => $qty, 'age_band' => post('age'), 'irrigation' => post('irrigation'), 'water' => post('water')]); flash('ok', t('saved')); }
+            if (isset(care_rules()[$c], ages()[post('age')], irrigations()[post('irrigation')], waters()[post('water')])) { add_plant($garden, ['crop' => $c, 'qty' => $qty, 'age_band' => post('age'), 'irrigation' => post('irrigation'), 'water' => post('water')]); flash('ok', t('saved')); }
         }
         elseif ($a === 'remind') { set_pref($uid, 'care_remind', post('on') === '1' ? '1' : '0'); flash('ok', t('saved')); }
         elseif ($a === 'snooze') { set_pref($uid, 'care_snooze', (string)(now() + 7 * 86400)); flash('ok', L('تم التأجيل أسبوعاً.', 'Snoozed for a week.')); }
         elseif ($a === 'skip') { set_pref($uid, 'care_skip', date('Ym')); flash('ok', L('تم تخطي تذكير هذا الشهر.', 'This month\'s reminder is skipped.')); }
         redirect('/care');
     }
-    $mine = $u ? array_values(array_intersect(user_crops($uid), array_keys(care_rules()))) : [];
+    $mine = $u ? array_values(array_intersect(user_crops($garden), array_keys(care_rules()))) : [];
     $crop = qs('crop'); if (!isset(care_rules()[$crop])) $crop = $mine[0] ?? 'date';
-    page(L('تقويم العناية', 'Care calendar'), view('care', ['u' => $u, 'crop' => $crop, 'mine' => $mine, 'm' => (int)date('n'), 'remind' => $u && pref($uid, 'care_remind', '1') === '1',
-        'plants' => $u ? array_values(array_filter(plants_of($uid), fn($p) => $p['crop'] === $crop && $p['irrigation'] !== '')) : []]));
+    page(L('تقويم العناية', 'Care calendar'), view('care', ['u' => $u, 'garden' => $garden, 'crop' => $crop, 'mine' => $mine, 'm' => (int)date('n'), 'remind' => $u && pref($uid, 'care_remind', '1') === '1',
+        'plants' => $u ? array_values(array_filter(plants_of($garden), fn($p) => $p['crop'] === $crop && $p['irrigation'] !== '')) : []]));
 }
 
 function pref(int $uid, string $k, string $d = ''): string { $v = val('SELECT v FROM user_prefs WHERE user_id = ? AND k = ?', [$uid, $k]); return $v === null ? $d : (string)$v; }

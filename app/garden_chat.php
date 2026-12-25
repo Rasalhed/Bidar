@@ -162,7 +162,9 @@ function chat_send(int $uid,string $thread,array $rows): string
         'conversation'=>array_map(fn($r)=>['user'=>$r['question'],'assistant'=>$r['answer']],array_slice($rows,-6))];
     if (post('context')==='1') {
         $inputs['garden']=chat_context($uid);
-        if (!$map) $inputs['garden']+=weather_context($uid);
+        // An account location is a suggestion until saved for this garden.
+        // weather_context sends the area type and weather, never coordinates.
+        if (!$map && garden_place($uid)['saved']) $inputs['garden']+=weather_context($uid);
         foreach (array_unique(array_column($inputs['garden']['crops'],'crop')) as $slug) {
             if (!isset(page_crops()[$slug])) continue;
             $inputs['seasonal_checks'][$slug]=array_values(array_unique(array_map(
@@ -186,8 +188,15 @@ function chat_send(int $uid,string $thread,array $rows): string
             'items'=>[['kind'=>'plant','label'=>'Palms','crop'=>'date','qty'=>4,'x'=>3,'y'=>2,'uncertain'=>false],
                 ['kind'=>'water','label'=>'Well','crop'=>'','qty'=>0,'x'=>7,'y'=>5,'uncertain'=>true]]],$part);
     if (!$thread) $thread=bin2hex(random_bytes(12));
-    q('INSERT INTO garden_chat_turns (user_id,thread,seq,question,answer,tool,draft,created_at) VALUES (?,?,?,?,?,?,?,?)',
-        [$uid,$thread,count($rows)+1,$question,$result['answer'],$result['tool'],$result['draft'],now()]);
+    // The response may arrive after another session deletes the garden. Hold
+    // the lock only during the final write, never while waiting for the AI.
+    garden_tx(function() use ($uid,$thread,$rows,$question,$result) {
+        chat_lock_map($uid);
+        if ($rows) garden_require((bool)val('SELECT 1 FROM garden_chat_turns WHERE user_id=? AND thread=? AND seq=?',[$uid,$thread,count($rows)]),
+            L('المحادثة غير متاحة.','Conversation unavailable.'));
+        q('INSERT INTO garden_chat_turns (user_id,thread,seq,question,answer,tool,draft,created_at) VALUES (?,?,?,?,?,?,?,?)',
+            [$uid,$thread,count($rows)+1,$question,$result['answer'],$result['tool'],$result['draft'],now()]);
+    });
     return $thread;
 }
 
@@ -196,7 +205,9 @@ function h_garden_chat(): void
     header('Cache-Control: private, no-store');
     header('Referrer-Policy: same-origin');
     $user=require_login();
-    $uid=(int)$user['id'];
+    // The account owns AI usage and voice limits. History, drafts and shared
+    // observations belong only to the selected garden.
+    $uid=garden_current((int)$user['id']);
     if(is_post()) csrf_check();
     if(is_post() && post('act')==='voice') chat_voice($user);
     $thread=qs('thread');

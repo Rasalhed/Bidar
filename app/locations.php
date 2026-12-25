@@ -56,6 +56,11 @@ function garden_place(int $uid): array
 {
     $saved = garden_map_option($uid,'place');
     $grid = (string)val('SELECT grid_key FROM garden_sites WHERE user_id=?',[$uid]);
+    return garden_resolve_place($saved,$grid,$uid);
+}
+
+function garden_resolve_place(array $saved,string $grid,int $uid=0): array
+{
     $place = $saved ? oman_place($saved['wilayat'] ?? '',$saved['town'] ?? '') : null;
     $setting = $saved['setting'] ?? '';
     // Legacy manually connected gardens must never be silently moved to the
@@ -65,7 +70,7 @@ function garden_place(int $uid): array
         $place = ['name'=>$name,'label'=>$name,'grid'=>$grid,'area'=>'','mode'=>'manual',
             'custom'=>$saved['custom']??'','wilayat'=>'','town'=>''];
     }
-    $place ??= account_place($uid) ?? ['wilayat'=>'','town'=>'','grid'=>'','name'=>'','label'=>'','area'=>'','mode'=>'town'];
+    $place ??= ($uid>0 ? account_place($uid) : null) ?? ['wilayat'=>'','town'=>'','grid'=>'','name'=>'','label'=>'','area'=>'','mode'=>'town'];
     if (isset(oman_areas()[$setting])) $place['area']=$setting;
     return ['connected'=>$grid!=='','setting'=>$setting,'saved'=>(bool)$saved || $grid!==''] + $place;
 }
@@ -106,10 +111,10 @@ function garden_store_place(int $uid,array $choice,bool $connect): void
     if ($connect) q('INSERT INTO garden_sites (user_id,grid_key,enabled_at) VALUES (?,?,?)',[$uid,$grid,now()]);
 }
 
-function garden_location_fields(int $uid,bool $required): string
+function garden_location_fields(int $uid,bool $required,bool $mustLocate=false): string
 {
     $place=garden_place($uid);
-    return view('location_picker',['place'=>$place,'garden'=>true,'required'=>$required]);
+    return view('location_picker',['place'=>$place,'garden'=>true,'required'=>$required,'mustLocate'=>$mustLocate]);
 }
 
 function garden_local_card(int $uid,string $size='brief',?array &$summary=null): string

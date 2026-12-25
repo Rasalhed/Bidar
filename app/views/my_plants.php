@@ -1,7 +1,6 @@
 <?php /** My plants: the list first, tools for larger gardens underneath. */ ?>
 <div class="stack garden-page">
-<div class="pagehead"><h1><?= e(L('نباتاتي', 'My plants')) ?></h1><a class="btn" href="<?= e(url('/garden/plants?add=1')) ?>"><?= icon('plus') ?><?= e(L('أضف نبتة', 'Add a plant')) ?></a>
-<?php if ($profile): ?><p dir="auto"><?= e(implode(' · ', array_filter([$profile['name'], $profile['location']]))) ?></p><?php endif; ?></div>
+<div class="pagehead"><h1><?= e(L('نباتاتي', 'My plants')) ?></h1><a class="btn" href="<?= e(url('/garden/plants?add=1')) ?>"><?= icon('plus') ?><?= e(L('أضف نبتة', 'Add a plant')) ?></a></div>
 <?= garden_local_card($uid) ?>
 <?= view('chat_link') ?>
 <div class="stack duo">

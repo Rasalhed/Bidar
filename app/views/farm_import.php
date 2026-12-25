@@ -3,6 +3,7 @@
 <h1><?= e(L('استيراد مخطط المزرعة','Import a farm plan')) ?></h1>
 <p><?= e(L('نظّم نباتاتك ومواقعها في خطوة واحدة. لا يُحفظ شيء قبل موافقتك.','Bring your plant inventory and map together. Nothing is saved until you confirm.')) ?></p>
 </header>
+<?= garden_switcher($uid) ?>
 <?php if ($error !== ''): ?><p class="flash err" role="alert"><?= e($error) ?></p><?php endif; ?>
 <?php if (!$review): ?>
 <?= view('farm_upload') ?>
@@ -74,7 +75,7 @@ foreach ($review['actions'] as $a): foreach ($a['corrections'] as $field=>[$from
 <div><bdi><?= e($a['record']['ref']) ?></bdi> · <?= e($labels[$field]) ?> · <bdi><?= e($from ?: '—') ?></bdi> → <bdi><?= e($to ?: '—') ?></bdi></div>
 <?php endforeach; endforeach; endif; ?>
 <?php elseif ($review['replaceLayout']): ?><p><?= e(L('سيُحدّث الملف الأكثر تفصيلاً المخطط لنفس مواقع الزراعة.', 'The more detailed file will update the diagram for the same planting positions.')) ?></p><?php endif; ?>
-<?php if ($review['createProfile']): ?><p class="muted"><?= e(L('سننشئ ملف الحديقة من بيانات الموقع في الملف.', 'Your garden profile will use the site details in the file.')) ?></p>
+<?php if ($review['createProfile']): ?><p class="muted"><?= e(L('سنستخدم بيانات الملف لإنشاء ملف الحديقة ونحتفظ بأي موقع اخترته لها.', 'We’ll use the file to create your garden profile and keep any location you already selected.')) ?></p>
 <?php elseif ($review['site']): ?><p class="muted"><?= e(L('سيبقى ملف حديقتك الحالي كما هو.', 'Your existing garden profile will stay as it is.')) ?></p>
 <?php elseif (!$review['physical']): ?><p class="muted"><?= e(L('هذه شبكة النباتات فقط. تأكد من إدراج كل الأجزاء أو اختر ملف PDF الرئيسي أو JSON للصفوف والمعالم.', 'This is the plant grid only. Check that all sections are present, or choose the master PDF or JSON for physical rows and features.')) ?></p><?php endif; ?>
 <?php if ($review['conflicts']): ?>
@@ -142,6 +143,7 @@ $ink = $f['kind']==='path' ? '#bb945e' : ($f['kind']==='pipe' ? '#4786a1' : '#45
 <?php if (!$review['conflicts'] && $change): ?>
 <form action="<?= e(url('/garden/import')) ?>" method="post" class="form">
 <?php garden_hidden('apply', ['token'=>$draft['token'],'revision'=>$revision['token'] ?? '']); ?>
+<?php if (!garden_place($uid)['saved']) echo garden_location_fields($uid,false,true); ?>
 <?php if ($revision) garden_confirm('replace_plan','Replace the saved drawing and apply the changes listed above.','استبدال الرسم المحفوظ وتطبيق التغييرات الموضحة أعلاه.'); ?>
 <label class="check"><input type="checkbox" name="reviewed" value="1" required><span><?= e(L('راجعت المخطط وأوافق على حفظه. لن تتغير إعدادات الري.', 'I’ve reviewed this plan and agree to save it. Irrigation settings will stay unchanged.')) ?></span></label>
 <button type="submit" class="btn block"><?= icon('check') ?><?= e(!$hasPlants || $changes ? L('حفظ المخطط','Save drawing') : L('حفظ المخطط والنباتات','Save map and plants')) ?></button>
@@ -154,8 +156,8 @@ $ink = $f['kind']==='path' ? '#bb945e' : ($f['kind']==='pipe' ? '#4786a1' : '#45
 <?php endif; ?>
 <?php if (val('SELECT 1 FROM garden_plants WHERE user_id=? LIMIT 1',[$uid]) || val('SELECT 1 FROM garden_profiles WHERE user_id=?',[$uid])): ?>
 <section class="card stack"><h2><?= e(L('البدء من جديد','Start over')) ?></h2>
-<p><?= e(L('لإضافة النباتات الناقصة، ارفع الملف مجدداً واحتفظ بحديقتك. احذف الحديقة فقط إذا أردت البدء بحديقة فارغة.',
-    'To fill gaps, upload your file again and keep your garden. Delete the garden only if you want to start with an empty one.')) ?></p>
+<p><?= e(L('لإضافة النباتات الناقصة، ارفع الملف مجدداً. لمخطط جديد أضف حديقة أخرى واحتفظ بهذه الحديقة.',
+    'Upload your file again to fill gaps. For a separate plan, add another garden and keep this one.')) ?></p>
 <?= garden_delete_link() ?></section>
 <?php endif; ?>
 </div>

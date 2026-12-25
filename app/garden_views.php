@@ -178,7 +178,8 @@ function garden_layout_view(int $uid): void
     $plan = grid_planner_data($uid);
     $proposal = garden_map_option($uid,'proposal');
     $ctx = irrigation_context($uid,$plan,$plants,$records);
-    echo view('grid_planner',compact('plan'));
+    $profile=one('SELECT * FROM garden_profiles WHERE user_id=?',[$uid])??[];
+    echo view('grid_planner',compact('plan','uid','profile'));
     echo view('irrigation_advice',compact('ctx','proposal','plan'));
     if ($records): ?>
 <details class="card" id="source-layout">

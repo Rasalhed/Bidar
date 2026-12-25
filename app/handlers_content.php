@@ -47,16 +47,19 @@ function h_home(): void
     if (!$u) { home_visitor($alerts, $tip, $month); return; }
     $uid = (int)$u['id'];
     $alerts = pref($uid, 'mute_all') === '1' ? [] : array_values(array_filter($alerts, fn($a) => pref($uid, 'n_' . $a['kind'], '1') !== '0'));
-    $mine = user_crops($uid);
+    $garden = garden_current($uid);
+    $mine = user_crops($garden);
     $answers = [];
     $base = "SELECT * FROM questions WHERE status = 'visible' AND group_id = 0 AND answers_count > 0";
     if ($mine) $answers = all($base . ' AND crop IN (' . implode(',', array_fill(0, count($mine), '?')) . ') ORDER BY last_activity DESC LIMIT 3', $mine);
     $matched = (bool)$answers;
     if (!$answers) $answers = all($base . ' ORDER BY last_activity DESC LIMIT 3');
     $read = one('SELECT slug,name_ar,name_en,crop FROM library WHERE published = 1 ORDER BY (crop = ?) DESC, id LIMIT 1', [$mine[0] ?? '']);
-    page(L('اليوم', 'Today'), view('today', ['u' => $u, 'alerts' => $alerts, 'tip' => $tip, 'plants' => plants_of($uid), 'work' => work_for($uid), 'mine' => $matched, 'answers' => $answers, 'read' => $read,
+    page(L('اليوم', 'Today'), view('today', ['u' => $u, 'alerts' => $alerts, 'tip' => $tip, 'garden' => $garden, 'plants' => plants_of($garden), 'work' => work_for($garden), 'mine' => $matched, 'answers' => $answers, 'read' => $read,
         'news' => all('SELECT * FROM notifications WHERE user_id = ? AND read_at = 0 ORDER BY id DESC LIMIT 4', [$uid]),
-        'checks' => all("SELECT id, crop, created_at FROM diagnoses WHERE user_id = ? AND status = 'review' ORDER BY id DESC LIMIT 3", [$uid])]));
+        'checks' => all("SELECT d.id, d.crop, d.created_at FROM diagnoses d WHERE d.user_id = ? AND d.status = 'review'
+            AND (d.plant_id=0 OR EXISTS (SELECT 1 FROM garden_plants p WHERE p.id=d.plant_id AND p.user_id=?))
+            ORDER BY d.id DESC LIMIT 3", [$uid,$garden])]));
 }
 
 function guide_title(array $g): string { return pick($g, 'title'); }

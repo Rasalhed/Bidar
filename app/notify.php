@@ -47,7 +47,7 @@ function alerts_for(string $wilayat, int $limit = 5): array
 function member_alerts(?array $member,int $limit): array
 {
     $home = (string)($member['wilayat'] ?? '');
-    $site = $member ? garden_map_option((int)$member['id'],'place') : [];
+    $site = $member ? garden_map_option(garden_current((int)$member['id']),'place') : [];
     $garden = $site['wilayat'] ?? '';
     if (!$garden || $garden===$home || !isset(oman_wilayats()[$garden])) return alerts_for($home,$limit);
     return all("SELECT * FROM alerts WHERE starts_at<=? AND (ends_at=0 OR ends_at>=?)

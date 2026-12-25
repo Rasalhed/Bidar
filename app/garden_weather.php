@@ -154,7 +154,8 @@ function garden_fetch_forecast(string $grid,bool $quick=false): void
 // provider outage does not block unrelated garden work or extend stale data.
 function garden_refresh_due(int $uid): void
 {
-    $grid=val('SELECT s.grid_key FROM garden_sites s JOIN users u ON u.id=s.user_id WHERE s.user_id=? AND u.banned=0',[$uid]);
+    $owner = garden_owner_sql('s.user_id');
+    $grid=val("SELECT s.grid_key FROM garden_sites s JOIN users u ON u.id=$owner WHERE s.user_id=? AND u.banned=0",[$uid]);
     if (!$grid) return;
     try { garden_fetch_forecast($grid,true); }
     catch (DomainException $e) { /* The page reports unavailable or expired coverage. */ }

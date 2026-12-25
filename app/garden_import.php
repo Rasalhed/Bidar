@@ -99,7 +99,14 @@ function chat_cell(int $x,int $y): string { return chr(64+$x).$y; }
 // Serialize changes across the two map layers. An existing cell always wins.
 function chat_lock_map(int $uid): void
 {
-    if (db_driver()==='mysql') val('SELECT id FROM users WHERE id=? FOR UPDATE',[$uid]);
+    // Lock the real member and the mapping in one current read. A garden
+    // removed while an upload was being processed must not be recreated.
+    $lock=db_driver()==='mysql'?' FOR UPDATE':'';
+    $sql=$uid<0
+        ? 'SELECT u.id FROM users u JOIN garden_spaces s ON s.owner_id=u.id WHERE s.id=? AND u.banned=0'
+        : 'SELECT id FROM users WHERE id=? AND banned=0';
+    garden_require((bool)val($sql.$lock,[abs($uid)]),
+        L('الحديقة غير متاحة. حدّث الصفحة.', 'This garden is unavailable. Refresh the page.'));
 }
 
 function chat_apply(int $uid,array $rows): void

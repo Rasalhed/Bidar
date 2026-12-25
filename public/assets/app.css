@@ -499,3 +499,29 @@ html[dir=rtl] .chat-compose textarea:placeholder-shown{direction:rtl}
   .chat-heading .chat-symbol{width:38px;height:38px}
   .chat-actions .btn .i{display:none}
 }
+
+/* Selected garden and private garden list */
+.garden-choice{display:flex;gap:var(--s3);align-items:flex-start;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);color:var(--ink);min-width:0}
+#content>.garden-choice{margin-block-end:var(--s4)}
+.garden-list{flex:1;min-width:0}
+.garden-list summary,.garden-list button,.garden-choice-actions,.garden-count,.garden-mark{display:flex;align-items:center;gap:var(--s3)}
+.garden-list summary{font-weight:800;line-height:1.45;min-height:46px}
+.garden-list summary .grow{flex:1;min-width:0}
+.garden-list bdi,.garden-list small{display:block}
+.garden-list small{font-weight:400;font-size:var(--t-xs);color:var(--muted)}
+.garden-mark{background:var(--action-soft);border-radius:50%;color:var(--action);width:38px;height:38px;justify-content:center;flex:none}
+.garden-count{color:var(--action);gap:6px;font-size:var(--t-sm);white-space:nowrap}
+.garden-count svg{width:18px;transform:rotate(-90deg)}
+.garden-list[open] .garden-count svg{transform:rotate(90deg)}
+.garden-list form{display:grid;gap:4px;margin-block-start:10px;padding-block-start:10px;border-top:1px solid var(--line);max-height:45vh;overflow:auto}
+.garden-list button{width:100%;justify-content:space-between;padding:8px 12px;border:0;border-radius:var(--r-s);background:none;font:inherit;text-align:start;color:var(--action-deep);font-weight:700}
+.garden-list button[disabled]{opacity:1;background:var(--action-soft);cursor:default}
+.garden-list button:enabled:hover{background:var(--page)}
+.garden-choice-actions{min-height:46px;padding-inline-start:14px;border-inline-start:1px solid var(--line);font-size:var(--t-sm)}
+@media(max-width:650px){
+ .garden-choice{display:block;padding:10px 12px}
+ .garden-list summary{gap:8px}
+ .garden-count{font-size:var(--t-xs)}
+ .garden-choice-actions{border:0;border-top:1px solid var(--line);padding:8px 0 0;margin-block-start:8px;justify-content:space-between}
+}
+@media print{.garden-choice{display:none}}

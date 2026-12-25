@@ -2,7 +2,7 @@
 <div class="solo stack">
 <div class="pagehead"><h1><?= e($v['group'] !== '' ? L('منشور جديد', 'New post') : L('اسأل سؤالاً', 'Ask a question')) ?></h1></div>
 <?= errs($err) ?>
-<form method="post" enctype="multipart/form-data" class="form" action="<?= e(url('/ask')) ?>" data-send data-draft="ask"><?= csrf_field() ?>
+<form method="post" enctype="multipart/form-data" class="form" action="<?= e(url('/ask')) ?>" data-send data-draft="ask-<?= (int)$garden ?>-<?= (int)($plant['id'] ?? 0) ?>"><?= csrf_field() ?>
 <?php if ($v['group'] !== ''): ?><input type="hidden" name="group" value="<?= e($v['group']) ?>"><?php endif; ?><input type="hidden" name="plant" value="<?= (int)($plant['id'] ?? 0) ?>">
 <div class="field"><span><?= e(L('صورة تساعد من يجيبك', 'A photo helps people answer')) ?></span><?= photo_picker('ask', 4) ?></div>
 <label><?= e(L('سؤالك في جملة واحدة', 'Your question in one sentence')) ?><input name="title"<?= fattr('title', $err) ?> value="<?= e($v['title']) ?>" required minlength="5" maxlength="160" data-similar="<?= e(url('/ask/similar')) ?>" placeholder="<?= e(L('مثال: لماذا تصفرّ أوراق الليمون؟', 'For example: why are my lime leaves turning yellow?')) ?>"><?= ferr('title', $err) ?></label>

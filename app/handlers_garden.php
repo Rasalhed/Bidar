@@ -70,6 +70,11 @@ function garden_limit(string $table, int $uid, int $limit, string $tab): void
 function garden_write(int $uid, string $tab): never
 {
     csrf_check();
+    if (post('act')==='profile' && in_array($tab,['layout','profile'],true)) {
+        try { garden_profile_save($uid,$tab==='layout'); }
+        catch (DomainException $e) { garden_error($e->getMessage(),$tab); }
+        garden_saved($tab);
+    }
     if ($tab === 'layout' && in_array(post('act'), ['grid_plant','grid_unmap','scene_save','scene_remove','scene_restore','scene_move','plan_node','plan_pipe','plan_remove_node','plan_remove_pipe'],true)) {
         grid_planner_save($uid);
     }
@@ -77,30 +82,6 @@ function garden_write(int $uid, string $tab): never
     $action = post('act');
     $id = (int)post('id');
     if ($action === 'merge') garden_merge($uid);
-    if ($action === 'profile') {
-        $name = garden_value('name', 120);
-        if ($name === '') garden_error(garden_words('Enter a garden name.', 'أدخل اسم الحديقة.'), 'profile');
-        $a = [$name, garden_value('location',160), garden_value('elevation',40), garden_value('water_source',120),
-            garden_value('soil',2000), garden_value('irrigation',2000), garden_value('visit_schedule',120), now()];
-        try {
-            $connect=post('consent')==='1';
-            $blank = !$connect && post('place_mode')==='town' && post('wilayat')==='' && post('town')===''
-                && !garden_place($uid)['saved'];
-            $choice=isset($_POST['place_mode']) && !$blank ? garden_place_input($connect) : null;
-            if ($choice) scene_storage();
-            garden_tx(function() use($uid,$a,$choice,$connect) {
-                if ($choice) garden_store_place($uid,$choice,$connect);
-                // Portable update/insert without destructive replacement; primary key prevents duplicates.
-                if (one('SELECT user_id FROM garden_profiles WHERE user_id=?', [$uid])) {
-                    q('UPDATE garden_profiles SET name=?,location=?,elevation=?,water_source=?,soil=?,irrigation=?,visit_schedule=?,updated_at=? WHERE user_id=?', [...$a,$uid]);
-                } else {
-                    q('INSERT INTO garden_profiles (name,location,elevation,water_source,soil,irrigation,visit_schedule,updated_at,user_id) VALUES (?,?,?,?,?,?,?,?,?)', [...$a,$uid]);
-                }
-            });
-            if ($choice && $connect) garden_refresh_due($uid);
-        } catch (DomainException $e) { garden_error($e->getMessage(),'profile'); }
-        garden_saved('profile');
-    }
     if ($action === 'plant') {
         $ref = garden_value('plant_ref',60);
         $qty = filter_var(post('qty','1'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>0,'max_range'=>100000]]);
@@ -209,7 +190,7 @@ function garden_profile_form(int $uid,?array $profile): void
 {
     $r=$profile ?? []; ?>
 <form class="card form" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="profile"><?php garden_input(garden_words('Garden name','اسم الحديقة'),'name',$r,120,'text',true);
-echo garden_location_fields($uid,false);
+echo garden_location_fields($uid,false,true);
 garden_input(garden_words('Location notes (optional)','ملاحظات الموقع (اختياري)'),'location',$r,160);
 garden_input(garden_words('Elevation, if known (m)','الارتفاع إن عُرف (م)'),'elevation',$r,40);
 garden_input(garden_words('Water source / test status','مصدر المياه وحالة التحليل'),'water_source',$r,120);
@@ -312,12 +293,13 @@ function h_garden(string $tab='home'): void
     header('Cache-Control: private, no-store');
     $u=require_login();
     $title=garden_words('Manage My Garden','إدارة حديقتي');
-    $uid=(int)$u['id']; if(is_post()) garden_write($uid,$tab);
+    $uid=garden_current((int)$u['id']); if(is_post()) garden_write($uid,$tab);
     $profile=one('SELECT * FROM garden_profiles WHERE user_id=?',[$uid]);
-    if($tab==='home') { page(garden_words('My plants','نباتاتي'),garden_plants_home($uid,$profile),['noindex'=>true,'back'=>'/']); return; }
+    if($tab==='home') { page(garden_words('My plants','نباتاتي'),garden_switcher($uid).garden_plants_home($uid,$profile),['noindex'=>true,'back'=>'/']); return; }
     $names=['tasks'=>garden_words('Tasks','المهام'),'profile'=>garden_words('Garden profile','بيانات الحديقة')]+array_map('garden_text',garden_categories())+garden_tools();
     ob_start(); ?>
 <div class="stack solo garden-page<?= $tab === 'layout' ? ' planner-page' : '' ?>">
+<?= garden_switcher($uid) ?>
 <?php if ($tab==='layout'): ?>
 <noscript><h1><?= e($names[$tab]) ?></h1></noscript>
 <?php elseif(isset($names[$tab])): ?><h1><?= e($names[$tab]) ?></h1><?php endif; ?>
@@ -340,7 +322,7 @@ garden_nav($tab); ?>
 function h_garden_sheet(): void
 {
     header('Cache-Control: private, no-store');
-    $uid=(int)require_login()['id']; $language=qs('language','en');
+    $uid=garden_current((int)require_login()['id']); $language=qs('language','en');
     if(!in_array($language,['en','ar','bn'],true)) $language='en';
     $from=qs('from',date('Y-m-d'));$to=qs('to',date('Y-m-d',strtotime('+6 days')));
     $w=fn(string $en,string $ar,string $bn):string=>garden_words($en,$ar,$bn,$language);

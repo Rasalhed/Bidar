@@ -1,7 +1,7 @@
 <?php /** Care calendar: this month open, the rest of the year underneath. */ ?>
 <div class="stack solo">
 <div class="pagehead"><h1><?= e(L('تقويم العناية', 'Care calendar')) ?></h1><p><?= e(L('ما يحتاجه كل محصول شهراً بشهر.', 'What each crop needs, month by month.')) ?></p></div>
-<?php $conditions=[]; if ($u) echo garden_local_card((int)$u['id'],'compact',$conditions); ?>
+<?php $conditions=[]; if ($u) echo garden_switcher($garden), garden_local_card($garden,'compact',$conditions); ?>
 <nav class="pills" aria-label="<?= e(t('f_crop')) ?>"><?php foreach (array_unique(array_merge($mine, array_keys(care_rules()))) as $c): ?><a class="<?= $c === $crop ? 'on' : '' ?>" href="<?= e(url('/care?crop=' . $c)) ?>"><?= e(crop_name($c)) ?></a><?php endforeach; ?></nav>
 <?php foreach ($plants as $p): $rh = water_rhythm($p['irrigation'], $m);
     $check = weather_watering_note($conditions,$p['irrigation']); ?><p class="card"><strong dir="auto"><?= e(plant_name($p) . ' × ' . (int)$p['qty']) ?></strong><br><?= e($check ?: L('الري هذا الشهر', 'Watering this month').' · '.$rh[lang() === 'ar' ? 0 : 1]) ?></p><?php endforeach; ?>

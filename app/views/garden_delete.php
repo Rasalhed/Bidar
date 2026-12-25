@@ -23,7 +23,12 @@
 </ul>
 <?php if (isset($summary['garden_zones'])): ?><p class="notice"><?= e(L('يُلغى ربط الأجهزة ببيدار. تحقّق من وحدات التحكم محلياً، فالحذف لا يوقف الري الجاري أو الجداول المحفوظة على الجهاز.',
     'Bidar will disconnect paired devices. Check your controllers locally. Deletion cannot stop irrigation already running or schedules stored on a device.')) ?></p><?php endif; ?>
+<?php if (!empty($secondary)): ?>
+<p class="muted"><?= e(L('سيُحذف سجل المساعد لهذه الحديقة. سيبقى حسابك وحدائقك الأخرى ومنشوراتك وإعلاناتك ونتائج فحص النباتات.',
+    'This garden’s chat history will be deleted. Your account, other gardens, community posts, listings and photo diagnoses will stay.')) ?></p>
+<?php else: ?>
 <p class="muted"><?= e(L('سيبقى حسابك ورسائل المساعد ومنشورات المجتمع والإعلانات ونتائج فحص النباتات.', 'Your account, chat messages, community posts, listings and photo diagnoses will stay.')) ?></p>
+<?php endif; ?>
 </section>
 <form method="post" action="<?= e(url('/garden/delete')) ?>" class="card form">
 <?php garden_hidden('delete_garden',['token'=>$token]); ?>
@@ -33,7 +38,11 @@
 <button type="submit" class="btn danger"><?= icon('trash') ?><?= e(L('حذف الحديقة نهائياً','Permanently delete garden')) ?></button>
 <a class="btn ghost" href="<?= e(url('/garden')) ?>"><?= e(L('إلغاء','Cancel')) ?></a>
 </div>
+<?php if (!empty($more)): ?>
+<p class="hint"><?= e(L('لن تتأثر حدائقك الأخرى. ستنتقل إلى حديقة أخرى بعد الحذف.', 'Your other gardens will stay intact. Bidar will open another garden after deletion.')) ?></p>
+<?php else: ?>
 <p class="hint"><?= e(L('بعد الحذف ستنتقل مباشرة إلى صفحة الاستيراد.', 'After deletion, you’ll go straight to the import page.')) ?></p>
+<?php endif; ?>
 </form>
 <?php endif; ?>
 </div>

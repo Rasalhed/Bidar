@@ -203,20 +203,28 @@ function farm_review(int $uid, array $records, bool $physicalPdf = false): array
     return compact('actions','new','filled','unchanged','conflicts','kept','site','createProfile','physical','saveLayout','replaceLayout','revision');
 }
 
-function farm_apply(int $uid, array $records, ?string $revisionToken = null, ?bool $physicalPdf = null): void
+function farm_apply(int $uid, array $records, ?string $revisionToken = null, ?bool $physicalPdf = null, ?array $newPlace = null): void
 {
+    if ($newPlace) scene_storage();
     if (array_diff(array_column($records, 'kind'), ['plant']) || array_column($records,'x')) farm_storage();
-    garden_tx(function() use ($uid, $records, $revisionToken, $physicalPdf) {
+    garden_tx(function() use ($uid, $records, $revisionToken, $physicalPdf, $newPlace) {
         chat_lock_map($uid);
         $review = farm_review($uid, $records, $physicalPdf ?? ($revisionToken !== null));
         garden_require(hash_equals($review['revision']['token'] ?? '',$revisionToken ?? ''),
             L('تغيّر المخطط. راجع الملف مجدداً قبل الحفظ.', 'The plan changed. Preview the file again before saving.'));
         garden_require(!$review['conflicts'], L('تغيّرت الخريطة. راجع التعارضات قبل الحفظ.', 'The map changed. Review conflicts before saving.'));
         $records = $review['layout'] ?? $records;
+        if ($newPlace && !garden_place($uid)['saved']) {
+            garden_store_place($uid,$newPlace['choice'],$newPlace['connect']);
+        }
         if ($review['createProfile']) {
             $site = $review['site'];
+            // A weather location may have been selected before the first
+            // profile was created. Never substitute the imported locality.
+            $place = garden_place($uid);
+            $location = $place['saved'] ? $place['label'] : ($site['locality'] ?? '');
             q("INSERT INTO garden_profiles (user_id,name,location,elevation,soil,irrigation,updated_at) VALUES (?,?,?,?,'','',?)",
-                [$uid,$site['name'],$site['locality'] ?? '',(string)($site['elevation_m'] ?? ''),now()]);
+                [$uid,$site['name'],mb_substr($location,0,160),(string)($site['elevation_m'] ?? ''),now()]);
         }
         foreach ($review['actions'] as $action) {
             $p = $action['record'];
@@ -252,13 +260,16 @@ function farm_apply(int $uid, array $records, ?string $revisionToken = null, ?bo
 function h_farm_import(): void
 {
     header('Cache-Control: private, no-store');
-    $uid = (int)require_login()['id'];
+    $uid = garden_current((int)require_login()['id']);
     if (is_post()) csrf_check();
     $draft = $_SESSION['farm_preview'] ?? [];
-    if ($draft && ($draft['uid'] !== $uid || $draft['expires'] <= now())) {
+    if ($draft && $draft['expires'] <= now()) {
         unset($_SESSION['farm_preview']);
         $draft = [];
     }
+    // Keep one bounded, expiring upload. Visiting another garden cannot
+    // disclose, apply or cancel the original garden's preview.
+    if (($draft['uid'] ?? null) !== $uid) $draft = [];
     $error = '';
     $review = null;
     $records = [];
@@ -296,7 +307,12 @@ function h_farm_import(): void
             $revisionToken = post('revision');
             garden_require(!$revisionToken || post('replace_plan')==='1',
                 L('أكّد استبدال المخطط الميداني.', 'Confirm replacement of the saved physical plan.'));
-            farm_apply($uid, $draft['records'], $revisionToken, !empty($draft['physicalPdf']));
+            $newPlace=null;
+            if (!garden_place($uid)['saved']) {
+                $connect=post('consent')==='1';
+                $newPlace=['choice'=>garden_place_input($connect),'connect'=>$connect];
+            }
+            farm_apply($uid, $draft['records'], $revisionToken, !empty($draft['physicalPdf']),$newPlace);
             unset($_SESSION['farm_preview']);
             flash('ok',L('حُفظ المخطط في خريطة حديقتك.', 'Plan saved to your garden map.'));
             redirect('/garden/layout');
@@ -308,6 +324,10 @@ function h_farm_import(): void
         }
     } catch (DomainException $e) {
         $error = $e->getMessage();
+        if ($draft && post('act')==='apply' && hash_equals($draft['token'],post('token'))) {
+            flash('err',$error);
+            redirect('/garden/import?review=1');
+        }
     } catch (PDOException $e) {
         if (!in_array((string)$e->getCode(), ['23000','23505'], true)) throw $e;
         $error = L('تغيّرت الخريطة. أعد المعاينة.', 'Your map changed. Preview the files again.');

@@ -2,10 +2,11 @@
 $greet = (int)date('G') < 12 ? L('صباح الخير، %s', 'Good morning, %s') : L('مساء الخير، %s', 'Good evening, %s'); ?>
 <div class="stack solo">
 <div class="pagehead"><h1><?= e(sprintf($greet, first_name((string)$u['name']))) ?></h1><p><?= e(fmt_date(now())) ?></p></div>
+<?= garden_switcher($garden) ?>
 <?php foreach (array_slice($alerts, 0, 2) as $a): ?>
 <a class="alertcard" href="<?= e(url('/alerts')) ?>"><span class="k"><?= icon($a['kind'] === 'weather' ? 'warn' : 'megaphone') ?><?= e(($a['kind'] === 'weather' ? L('تنبيه طقس', 'Weather alert') : L('تنبيه رسمي', 'Official alert')) . ($a['wilayat'] !== '' ? ' · ' . wilayat_name($a['wilayat']) : '')) ?></span><strong><?= e(pick($a, 'title')) ?></strong><?php if (pick($a, 'body') !== ''): ?><span><?= e(clip(pick($a, 'body'), 160)) ?></span><?php endif; ?></a>
 <?php endforeach; ?>
-<?= garden_local_card((int)$u['id']) ?>
+<?= garden_local_card($garden) ?>
 <?= view('chat_link') ?>
 <?php if (!$plants): ?>
 <?= view('grow', ['mine' => [], 'back' => '/']) ?>

@@ -36,6 +36,8 @@ function csrf_token(): string
 function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">'; }
 function csrf_check(): void
 {
+    // Resolve a garden removed in another session before accepting a stale form.
+    if (isset($_SESSION['garden_active'],$_SESSION['uid'])) garden_current((int)$_SESSION['uid']);
     if (!$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) { http_response_code(413); page(t('err_title'), '<div class="card"><p>' . e(t('err_photo_big')) . '</p></div>'); exit; }
     $ok = isset($_POST['csrf'], $_SESSION['csrf']) && is_string($_POST['csrf']) && hash_equals($_SESSION['csrf'], $_POST['csrf']);
     if (!$ok) { http_response_code(400); page(t('err_title'), '<div class="card"><p>' . e(t('err_csrf')) . '</p></div>'); exit; }

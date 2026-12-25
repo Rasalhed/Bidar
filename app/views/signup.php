@@ -10,6 +10,8 @@
 <label><?= e(L('كلمة المرور', 'Password')) ?><input type="password" name="password"<?= fattr('password', $err) ?> required minlength="8" autocomplete="new-password"><span class="strength" data-minlength="8" data-for="f-password"><?= e(L('8 أحرف على الأقل', 'At least 8 characters')) ?></span><?= ferr('password', $err) ?></label>
 <button class="btn block" type="button" data-next hidden><?= e(L('التالي', 'Next')) ?></button></section>
 <section class="form" data-step aria-label="<?= e(L('عنك', 'About you')) ?>">
+<p class="hint"><?= e(L('سيكون هذا موقع حديقتك الأولى أيضاً. يمكنك تعديله لاحقاً بشكل مستقل عن حسابك.',
+    'This will also be your first garden’s location. You can edit it separately from your account later.')) ?></p>
 <?= view('location_picker',['signup'=>true,'err'=>$err,'place'=>oman_place($v['wilayat'],$v['town']) ?? ['wilayat'=>$v['wilayat']]]) ?>
 <?= ferr('wilayat',$err) ?>
 <fieldset class="chips"><legend><?= e(t('f_kind')) ?></legend><?php foreach (kinds() as $k => $n): ?><label class="chipopt"><input type="radio" name="kind" value="<?= e($k) ?>" <?= $v['kind'] === $k ? 'checked' : '' ?>><span><?= e(L($n[0], $n[1])) ?></span></label><?php endforeach; ?></fieldset>

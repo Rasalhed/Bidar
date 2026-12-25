@@ -2,6 +2,7 @@
 <div class="split lead-aside">
 <aside class="deskonly"><div class="list"><?= plant_cards($plants, $id) ?><a class="btn ghost" href="<?= e(url('/garden/plants?add=1')) ?>"><?= icon('plus') ?><?= e(L('أضف نبتة', 'Add a plant')) ?></a></div></aside>
 <div class="stack garden-page">
+<?= garden_switcher((int)$p['user_id']) ?>
 <div class="planthead"><span class="disc"><?= crop_art($p['crop']) ?></span><div><h1 dir="auto"><?= e(plant_name($p)) ?></h1><p class="muted"><?= e(implode(' · ', array_filter([$p['crop'] !== '' && plant_name($p) !== crop_name($p['crop']) ? crop_name($p['crop']) : '', plants_text((int)$p['qty']), $p['place']]))) ?></p></div></div>
 <nav class="three" aria-label="<?= e(L('إجراءات', 'Actions')) ?>"><a href="<?= e(url('/heal?plant=' . $id)) ?>"><?= icon('cam') ?><?= e(L('افحص مشكلة', 'Check a problem')) ?></a><a href="#record"><?= icon('note') ?><?= e(L('سجّل عملاً', 'Record something')) ?></a><a href="<?= e(url('/ask?plant=' . $id)) ?>"><?= icon('chat') ?><?= e(L('اسأل سؤالاً', 'Ask a question')) ?></a></nav>
 <?= garden_local_card((int)$p['user_id'],'compact',$conditions) ?>
