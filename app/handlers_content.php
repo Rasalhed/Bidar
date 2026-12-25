@@ -60,7 +60,7 @@ function home_visitor(array $alerts, string $tip, int $month): void
 
 function h_home(): void
 {
-    $u = current_user(); $tip = setting('tip_' . lang(), ''); $month = (int)date('n');
+    $u = current_user(); $tip = tr_text(setting('tip_' . lang(), '') ?: (lang() !== 'ar' ? setting('tip_en', '') : '')); $month = (int)date('n');
     $alerts = member_alerts($u, 3);
     if (!$u) { home_visitor($alerts, $tip, $month); return; }
     $uid = (int)$u['id'];
@@ -150,9 +150,10 @@ function h_static(string $which): void
 function h_manifest(): void
 {
     header('Content-Type: application/manifest+json; charset=utf-8');
+    header('Cache-Control: private, no-cache');
     $b = base_path();
     echo json_encode([
-        'name' => 'بيدار · Bidar', 'short_name' => 'بيدار', 'lang' => 'ar', 'dir' => 'rtl',
+        'name' => 'بيدار · Bidar', 'short_name' => t('site_name'), 'lang' => lang(), 'dir' => dir_attr(),
         'start_url' => $b . '/', 'scope' => $b . '/', 'display' => 'standalone',
         'background_color' => '#F5F0E6', 'theme_color' => '#1E5B3A',
         'icons' => [
@@ -205,8 +206,17 @@ self.addEventListener('fetch', e => {
 JS;
 }
 
-/** Stored on the device when Bidar is first opened, so it shows both languages. */
+/** One offline response is cached for every language, even if the member switches later. */
 function h_offline(): void
 {
-    page(t('offline_title'), '<div class="stack solo"><div class="empty" lang="ar" dir="rtl"><h1>لا يوجد اتصال</h1><p>تحقق من الإنترنت ثم حاول مرة أخرى. ما كتبته في النماذج محفوظ على هذا الجهاز.</p></div><div class="empty" lang="en" dir="ltr"><h2>No connection</h2><p>Check your internet and try again. Text you typed into forms is kept on this device.</p></div><a class="btn block" href="' . e(url('/')) . '">حاول مرة أخرى · Try again</a></div>', ['noindex' => true, 'back' => false]);
+    $html = '<div class="stack solo">';
+    foreach ([lang()=>site_languages()[lang()]] + site_languages() as $code=>$name) {
+        $tag = $code === lang() ? 'h1' : 'h2';
+        $title = $code === 'ar' ? 'لا يوجد اتصال' : tr_text('No connection', $code);
+        $body = $code === 'ar' ? 'تحقق من الإنترنت ثم حاول مرة أخرى. ما كتبته في النماذج محفوظ على هذا الجهاز.'
+            : tr_text('Check your internet and try again. Text you typed into forms is kept on this device.', $code);
+        $html .= '<div class="empty" lang="'.e($code).'" dir="'.dir_attr($code).'"><'.$tag.'>'.e($title).'</'.$tag.'><p>'.e($body).'</p>'
+            .'<a class="link" href="'.e(url('/')).'">'.e($code === 'ar' ? 'حاول مرة أخرى' : tr_text('Try again',$code)).'</a></div>';
+    }
+    page(t('offline_title'), $html.'</div>', ['noindex' => true, 'back' => false]);
 }

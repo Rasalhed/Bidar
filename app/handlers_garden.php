@@ -4,11 +4,12 @@ declare(strict_types=1);
 /* Manage My Garden: private, owner-managed records. No automatic treatments or irrigation. */
 function garden_text(array $v, ?string $language = null): string
 {
-    return $v[$language ?? lang()] ?? $v['en'];
+    $language ??= lang();
+    return ($v[$language] ?? '') !== '' ? $v[$language] : tr_text($v['en'], $language);
 }
 function garden_words(string $en, string $ar, string $bn = '', ?string $language = null): string
 {
-    return garden_text(['en'=>$en, 'ar'=>$ar, 'bn'=>$bn ?: $en], $language);
+    return garden_text(['en'=>$en, 'ar'=>$ar, 'bn'=>$bn], $language);
 }
 function garden_categories(): array
 {
@@ -153,9 +154,13 @@ function garden_write(int $uid, string $tab): never
 function garden_label(array $item, string $prefix, ?string $language = null): string
 {
     $language = $language ?? lang();
+    if ($prefix === 'title' && !empty($item['template_key'])) {
+        $template = garden_templates()[$item['template_key']][1] ?? null;
+        if ($template && $template['en'] === ($item['title'] ?? '')) return garden_text($template, $language);
+    }
     $keys = [$prefix.'_'.$language, $prefix.'_en', $prefix, $prefix.'_ar', $prefix.'_bn'];
     foreach ($keys as $key) if (($item[$key] ?? '') !== '') return (string)$item[$key];
-    if ($prefix === 'name' && isset(crops()[$item['crop'] ?? ''])) return crops()[$item['crop']][$language === 'ar' ? 0 : 1];
+    if ($prefix === 'name' && isset(crops()[$item['crop'] ?? ''])) return $language === 'ar' ? crops()[$item['crop']][0] : tr_text(crops()[$item['crop']][1], $language);
     return '';
 }
 function garden_input(string $label, string $key, array $row, int $max, string $type='text', bool $required=false): void { ?>
@@ -244,7 +249,7 @@ function garden_task_form(int $uid,string $tab): void
 {
     $edit=(int)qs('edit'); $r=$edit>0 ? (one('SELECT * FROM garden_tasks WHERE user_id=? AND id=?',[$uid,$edit]) ?? []) : [];
     $cat=$r['category']??(isset(garden_categories()[$tab])?$tab:'watering');
-    $mine=lang()==='ar'?'title_ar':'title'; $names=['title'=>'Task title (English)','title_ar'=>'عنوان المهمة (العربية)','title_bn'=>'কাজের শিরোনাম (বাংলা)']; ?>
+    $mine=match(lang()){'ar'=>'title_ar','bn'=>'title_bn',default=>'title'}; $names=['title'=>'Task title (English)','title_ar'=>'عنوان المهمة (العربية)','title_bn'=>'কাজের শিরোনাম (বাংলা)']; ?>
 <details class="card" id="task-form" <?= $r||qs('add')==='1'?'open':'' ?>><summary><?= e($r?garden_words('Edit task','تعديل المهمة'):garden_words('Add a task','أضف مهمة')) ?></summary>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="task"><input type="hidden" name="id" value="<?= (int)($r['id']??0) ?>">
 <label><?= e(garden_words('What needs doing?','ما المطلوب؟')) ?><input name="<?= $mine ?>" value="<?= e($r[$mine]??'') ?>" maxlength="160"></label>
@@ -283,7 +288,7 @@ function garden_sheet_links(): void { ?>
 <form class="form" method="get" action="<?= e(url('/garden/sheet')) ?>">
 <div class="garden-fields"><label><?= e(garden_words('From','من')) ?><input name="from" type="date" required value="<?= e(date('Y-m-d')) ?>"></label>
 <label><?= e(garden_words('To','إلى')) ?><input name="to" type="date" required value="<?= e(date('Y-m-d',strtotime('+6 days'))) ?>"></label></div>
-<label><?= e(garden_words('Sheet language','لغة الورقة')) ?><select name="language"><option value="en">English</option><option value="ar">العربية</option><option value="bn">বাংলা</option></select></label>
+<label><?= e(garden_words('Sheet language','لغة الورقة')) ?><select name="language"><?php foreach (site_languages() as $code=>$label): ?><option value="<?= e($code) ?>" <?= $code === lang() ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
 <button class="btn" type="submit"><?= e(garden_words('Open printable task sheet','فتح ورقة مهام قابلة للطباعة')) ?></button></form>
 </details>
 <?php }
@@ -321,8 +326,8 @@ garden_nav($tab); ?>
 function h_garden_sheet(): void
 {
     header('Cache-Control: private, no-store');
-    $uid=garden_current((int)require_login()['id']); $language=qs('language','en');
-    if(!in_array($language,['en','ar','bn'],true)) $language='en';
+    $uid=garden_current((int)require_login()['id']); $language=qs('language',lang());
+    if(!is_site_language($language)) $language=lang();
     $from=qs('from',date('Y-m-d'));$to=qs('to',date('Y-m-d',strtotime('+6 days')));
     $w=fn(string $en,string $ar,string $bn):string=>garden_words($en,$ar,$bn,$language);
     if(!garden_date_ok($from)||!garden_date_ok($to)||$to<$from){
@@ -334,7 +339,7 @@ function h_garden_sheet(): void
     foreach(all('SELECT plant_ref,name_en,name_ar,name_bn,crop FROM garden_plants WHERE user_id=?',[$uid]) as $p) $plants[$p['plant_ref']]=$p;
     $title=$w('Gardener task sheet','ورقة مهام عامل الحديقة','মালির কাজের তালিকা');
     ob_start(); ?>
-<div class="card garden-print" lang="<?= e($language) ?>" dir="<?= $language==='ar'?'rtl':'ltr' ?>">
+<div class="card garden-print" lang="<?= e($language) ?>" dir="<?= dir_attr($language) ?>">
 <h1><?= e($title) ?></h1><p><?= e($profile['name']??$w('My garden','حديقتي','আমার বাগান')) ?> · <bdi><?= e($from.' — '.$to) ?></bdi></p>
 <p class="print-help"><?= e($w('Use your browser’s Print command to print or save as PDF.','استخدم أمر الطباعة في المتصفح للطباعة أو الحفظ بصيغة PDF.','প্রিন্ট করতে বা PDF হিসেবে সংরক্ষণ করতে ব্রাউজারের Print কমান্ড ব্যবহার করুন।')) ?></p>
 <p class="muted"><?= e($w('Check overdue open tasks in the full calendar. Verify weather and local conditions before work. Untranslated owner notes are shown as entered; ask the owner if unclear.','راجع المهام المتأخرة المفتوحة في التقويم الكامل. تحقق من الطقس والظروف المحلية قبل العمل. تعرض ملاحظات المالك غير المترجمة كما أدخلت؛ اسأل المالك إذا لم تكن واضحة.','পূর্ণ ক্যালেন্ডারে বকেয়া খোলা কাজ দেখুন। কাজের আগে আবহাওয়া ও স্থানীয় পরিস্থিতি নিশ্চিত করুন। মালিকের অনূদিত নয় এমন নোট হুবহু দেখানো হয়েছে; অস্পষ্ট হলে মালিককে জিজ্ঞাসা করুন।')) ?></p>

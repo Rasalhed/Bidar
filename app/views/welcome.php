@@ -5,7 +5,7 @@
 <div class="welcome-copy">
 <p class="welcome-kicker"><?= e(L('أهلاً بك في بيدار', 'Welcome to Bidar')) ?></p>
 <h1 id="welcome-title"><?= e(L('ازرع بثقة.', 'Grow with confidence.')) ?></h1>
-<p class="welcome-tag"><?= e(setting('tagline_' . lang(), '') ?: L('منصة المزارعين ومحبي الزراعة في عُمان.', 'The platform for Oman’s farmers and gardening lovers.')) ?></p>
+<p class="welcome-tag"><?= e(tr_text(setting('tagline_' . lang(), '') ?: (lang() !== 'ar' ? setting('tagline_en', '') : '')) ?: L('منصة المزارعين ومحبي الزراعة في عُمان.', 'The platform for Oman’s farmers and gardening lovers.')) ?></p>
 <div class="welcome-actions"><a class="btn" href="<?= e(url('/signup')) ?>"><?= e(L('انضم مجاناً', 'Join for free')) ?></a><a class="btn ghost" href="#free"><?= e(L('تصفّح أولاً', 'Look around first')) ?></a></div>
 <p class="welcome-note"><?= e(L('الانضمام مجاني · أنت من يقرر مشاركة معلوماتك.', 'Free to join · Nothing about you is shared unless you choose to share it.')) ?></p>
 </div></section>

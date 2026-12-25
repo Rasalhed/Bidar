@@ -84,7 +84,7 @@ function clip(string $s, int $n): string { return mb_strlen($s) > $n ? mb_substr
 
 function normalize_phone(string $p): string
 {
-    $d = preg_replace('/\D+/', '', $p) ?? '';
+    $d = preg_replace('/\D+/', '', ascii_digits($p)) ?? '';
     if (str_starts_with($d, '00')) $d = substr($d, 2);
     if (strlen($d) === 8) $d = '968' . $d;
     return $d;

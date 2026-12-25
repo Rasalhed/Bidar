@@ -80,16 +80,16 @@ function ai_chat_record(array $user,string $kind): void
 /** Remove anything that looks like a pesticide/chemical dose or mixing rate. */
 function scrub_doses(string $s): string
 {
-    $note = lang() === 'ar' ? '[اسأل خبيراً موثقاً أو اتبع الملصق]' : '[ask a verified expert or follow the label]';
-    $units = '(?:ml|mL|ML|cc|g|gm|gr|kg|mg|l|L|ltr|litres?|liters?|grams?|kilograms?|millilit(?:er|re)s?|teaspoons?|tablespoons?|tsp|tbsp|ppm|مل|ملل|سم3|جم|غم|غرام|جرام|كجم|كغ|لتر|ل|جزء)';
-    $s = preg_replace('/\d+(?:[.,٫]\d+)?\s*(?:-|–|إلى|to)?\s*(?:\d+(?:[.,٫]\d+)?)?\s*' . $units . '\s*(?:\/|per|for each|لكل|في كل|\\\\)\s*[^\s,.;،]{0,14}/u', $note, $s) ?? $s;
+    $note = L('[اسأل خبيراً موثقاً أو اتبع الملصق]', '[ask a verified expert or follow the label]');
+    $units = '(?:ml|mL|ML|cc|g|gm|gr|kg|mg|l|L|ltr|litres?|liters?|grams?|kilograms?|millilit(?:er|re)s?|teaspoons?|tablespoons?|tsp|tbsp|ppm|مل|ملل|سم3|جم|غم|غرام|جرام|كجم|كغ|لتر|ل|جزء|मिलीलीटर|मिली|मि\.?ली\.?|ग्राम|लीटर|मिग्रा|ملی لیٹر|ملی گرام|گرام|لیٹر|মিলিলিটার|মিলি|গ্রাম|লিটার|মিগ্রা)';
+    $s = preg_replace('/\d+(?:[.,٫]\d+)?\s*(?:-|–|إلى|to)?\s*(?:\d+(?:[.,٫]\d+)?)?\s*' . $units . '\s*(?:\/|per|for each|প্রতি|প্রতি লিটার|प्रति|فی|لكل|في كل|\\\\)\s*[^\s,.;،]{0,14}/u', $note, $s) ?? $s;
     $s = preg_replace('/[٠-٩]+\s*' . $units . '\s*(?:\/|لكل|في كل)\s*[^\s,.;،]{0,14}/u', $note, $s) ?? $s;
     return $s;
 }
 
 function ai_system_prompt(string $kind): string
 {
-    $l = lang() === 'ar' ? 'Arabic' : 'English';
+    $l = language_name();
     $base = "You are Bidar's farming helper for growers and home gardeners in Oman (hot, dry, saline soils and water). Reply in $l, in plain simple words, short. "
         . "Always say you are an AI suggestion. Say clearly when you are unsure and ask for a clearer photo or more details. "
         . "NEVER give pesticide, fungicide, insecticide or other chemical doses, mixing rates or spray schedules; do not name a product dose. If chemicals might be needed say only the TYPE of treatment and tell the person to ask a verified expert or a licensed shop and to follow the product label. "

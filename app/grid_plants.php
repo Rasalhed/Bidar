@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Only the inline fields can change here. The inventory owns translations, tasks and reference changes. */
 function grid_plant_fields(array $plant): array
 {
-    $locale = lang() === 'ar' ? 'name_ar' : 'name_en';
+    $locale = plant_name_field();
     $values = [];
     foreach (['name'=>120, 'plant_ref'=>60, 'age'=>40, 'crop'=>30, 'irrigation_group'=>120] as $key=>$limit) {
         $column = $key === 'name' ? $locale : $key;
@@ -89,7 +89,7 @@ function grid_plant_write(int $uid): void
             }
             $id = add_plant($uid, $v);
         } else {
-            $locale = lang() === 'ar' ? 'name_ar' : 'name_en';
+            $locale = plant_name_field();
             $band = $v['age'] === $plant['age'] ? $plant['age_band'] : '';
             q("UPDATE garden_plants SET $locale=?,crop=?,age=?,age_band=?,irrigation_group=? WHERE user_id=? AND id=?",
                 [$v[$locale],$v['crop'],$v['age'],$band,$v['irrigation_group'],$uid,$id]);

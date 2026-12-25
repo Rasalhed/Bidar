@@ -137,7 +137,7 @@ function h_quote_new(int $eid): void
             $id=expert_booking_request($eid,$uid,$description,$area);
             if (!$id) { not_found(); return; }
             throttle_hit('quote:'.$uid);
-            notify($eid,'market',L('طلب حجز جديد','New booking request'),'','/quotes/'.$id);
+            notify($eid,'market',['طلب حجز جديد','New booking request'],'','/quotes/'.$id);
             flash('ok',L('أرسلنا طلبك للخبير لاقتراح السعر والموعد.','Request sent. The expert can now propose a price and time.'));
             redirect('/quotes/'.$id);
         }
@@ -224,10 +224,10 @@ function h_quote(int $id): void
             else flash('err',L('اختر تقييماً من نجمة إلى خمس لحجز مكتمل لم يسبق تقييمه.', 'Choose one to five stars for a completed, unrated booking.'));
         } elseif (expert_booking_transition($id,$uid,$act,post('price'),post('date'))) {
             $notice=match ($act) {
-                'quote'=>L('وصلك موعد وسعر مقترحان','Your expert proposed a time and price'),
-                'accept'=>L('تأكّد الحجز','Booking confirmed'),
-                'done'=>L('أكّد الطرف الآخر إتمام الاستشارة','The other party confirmed completion'),
-                'decline'=>L('رُفض طلب الحجز','Booking declined')
+                'quote'=>['وصلك موعد وسعر مقترحان','Your expert proposed a time and price'],
+                'accept'=>['تأكّد الحجز','Booking confirmed'],
+                'done'=>['أكّد الطرف الآخر إتمام الاستشارة','The other party confirmed completion'],
+                'decline'=>['رُفض طلب الحجز','Booking declined']
             };
             notify($other,'market',$notice,'','/quotes/'.$id);
         } else flash('err',L('تحقق من البيانات وحالة الحجز وحاول مجدداً.', 'Check the details and current booking status, then try again.'));
@@ -341,7 +341,7 @@ function h_order_new(int $lid): void
         if (throttle_count('order:' . $u['id'], 86400) < 10) {
             throttle_hit('order:' . $u['id']);
             $id = ins('INSERT INTO orders (listing_id,buyer_id,seller_id,qty,note,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)', [$lid, $u['id'], $l['user_id'], clip(post('qty'), 40), clip(post('note'), 300), 'requested', now(), now()]);
-            notify((int)$l['user_id'], 'market', L('طلب جديد على إعلانك', 'New order on your listing'), $l['title'], '/orders/' . $id);
+            notify((int)$l['user_id'], 'market', ['طلب جديد على إعلانك', 'New order on your listing'], $l['title'], '/orders/' . $id);
             flash('ok', L('أُرسل طلبك إلى البائع.', 'Your order was sent to the seller.'));
             redirect('/orders/' . $id);
         }
@@ -363,12 +363,12 @@ function h_order(int $id): void
     $isb = (int)$o['buyer_id'] === (int)$u['id']; $other = $isb ? (int)$o['seller_id'] : (int)$o['buyer_id'];
     if (is_post()) {
         csrf_check(); $act = post('act');
-        if (!$isb && $act === 'accept' && $o['status'] === 'requested') { q("UPDATE orders SET status='accepted', updated_at=? WHERE id=?", [now(), $id]); notify($other, 'market', L('قبل البائع طلبك', 'The seller accepted your order'), $o['title'], '/orders/' . $id); }
-        elseif (!$isb && $act === 'decline' && $o['status'] === 'requested') { q("UPDATE orders SET status='declined', updated_at=? WHERE id=?", [now(), $id]); notify($other, 'market', L('رفض البائع طلبك', 'The seller declined your order'), $o['title'], '/orders/' . $id); }
+        if (!$isb && $act === 'accept' && $o['status'] === 'requested') { q("UPDATE orders SET status='accepted', updated_at=? WHERE id=?", [now(), $id]); notify($other, 'market', ['قبل البائع طلبك', 'The seller accepted your order'], $o['title'], '/orders/' . $id); }
+        elseif (!$isb && $act === 'decline' && $o['status'] === 'requested') { q("UPDATE orders SET status='declined', updated_at=? WHERE id=?", [now(), $id]); notify($other, 'market', ['رفض البائع طلبك', 'The seller declined your order'], $o['title'], '/orders/' . $id); }
         elseif ($act === 'confirm' && $o['status'] === 'accepted') {
             q('UPDATE orders SET ' . ($isb ? 'buyer_ok' : 'seller_ok') . ' = 1, updated_at = ? WHERE id = ?', [now(), $id]);
             q("UPDATE orders SET status='done' WHERE id = ? AND buyer_ok = 1 AND seller_ok = 1", [$id]);
-            if ($u['id'] !== null) notify($other, 'market', L('أكد الطرف الآخر إتمام الطلب', 'The other side confirmed the order'), $o['title'], '/orders/' . $id);
+            if ($u['id'] !== null) notify($other, 'market', ['أكد الطرف الآخر إتمام الطلب', 'The other side confirmed the order'], $o['title'], '/orders/' . $id);
         }
         redirect('/orders/' . $id);
     }

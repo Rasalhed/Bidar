@@ -17,7 +17,7 @@
 <?= forum_delete_link($r,null,true) ?>
 </li><?php endforeach; ?></ul><?php endif; ?></section>
 <section><h2><?= e(L('الإعدادات', 'Settings')) ?></h2><div class="lc">
-<div><?= icon('world') ?><span class="grow"><?= e(L('اللغة', 'Language')) ?></span><span class="seg"><a href="<?= e(url('/lang/ar')) ?>" class="<?= lang() === 'ar' ? 'on' : '' ?>" lang="ar">العربية</a><a href="<?= e(url('/lang/en')) ?>" class="<?= lang() === 'en' ? 'on' : '' ?>" lang="en">English</a></span></div>
+<div class="account-language"><?= icon('world') ?><span class="grow"><?= e(L('اللغة', 'Language')) ?></span><?= language_links() ?></div>
 <?= $link('/notifications/settings', 'bell', L('التنبيهات والبريد', 'Notifications and email')) ?>
 <?= $link('/expert/apply','user', expert_application_pending((int)$u['id']) ? L('طلب الخبير قيد المراجعة','Expert application pending') : (is_expert($u) ? L('إدارة ملف الخبير','Manage expert profile') : L('قدّم طلبك كخبير','Apply as an expert'))) ?>
 <?php if (!$u['seller_verified']) echo $link('/verify', 'shield', L('اطلب توثيق البائع', 'Get verified as a seller')); ?></div></section>

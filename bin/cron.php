@@ -13,9 +13,10 @@ $month = (int)date('n'); $ym = date('Ym'); $sent = 0;
 // Notification preferences belong to a member. Each garden has its own
 // inventory and monthly marker, even when several gardens grow the same crop.
 $owner = garden_owner_sql('p.user_id');
-foreach (all("SELECT DISTINCT u.id AS owner_id,p.user_id AS garden_key,g.name
+foreach (all("SELECT DISTINCT u.id AS owner_id,p.user_id AS garden_key,g.name,u.lang
     FROM garden_plants p JOIN users u ON u.id=$owner
     LEFT JOIN garden_profiles g ON g.user_id=p.user_id WHERE p.crop<>'' AND u.banned=0") as $r) {
+    $GLOBALS['LANG'] = is_site_language($r['lang']) ? $r['lang'] : 'ar';
     $uid = (int)$r['owner_id'];
     $garden = (int)$r['garden_key'];
     $last = $garden===$uid ? 'care_last' : 'care_last:'.abs($garden);
@@ -30,17 +31,18 @@ foreach (all("SELECT DISTINCT u.id AS owner_id,p.user_id AS garden_key,g.name
     notify($uid, 'care', $title, implode("\n", array_slice($lines, 0, 6)), '/garden'); $sent++;
 }
 foreach (all("SELECT id, user_id FROM diagnoses WHERE followup_at > 0 AND followup_at <= ? AND helped = 0", [now()]) as $d) {
-    notify((int)$d['user_id'], 'heal', L('هل ساعدك محل المبيدات؟', 'Did the shop help?'), '', '/heal/' . $d['id'] . '?followup=1');
+    notify((int)$d['user_id'], 'heal', ['هل ساعدك محل المبيدات؟', 'Did the shop help?'], '', '/heal/' . $d['id'] . '?followup=1');
     q('UPDATE diagnoses SET followup_at = 0 WHERE id = ?', [$d['id']]); $sent++;
 }
 if ((int)date('w') === 0) {
     foreach (all('SELECT user_id FROM user_prefs WHERE k = ? AND v = ?', ['weekly', '1']) as $r) {
-        $uid = (int)$r['user_id']; $u = one('SELECT email, notify FROM users WHERE id = ? AND banned = 0', [$uid]);
+        $uid = (int)$r['user_id']; $u = one('SELECT email, notify, lang FROM users WHERE id = ? AND banned = 0', [$uid]);
         $rows = all('SELECT title FROM notifications WHERE user_id = ? AND digested = 0 ORDER BY id DESC LIMIT 20', [$uid]);
         if ($u && $u['notify'] && $rows && pref($uid, 'mute_all') !== '1') {
             $body = implode("\n", array_map(fn($x) => '- ' . $x['title'], $rows));
             $link = rtrim((string)cfg('base_url', ''), '/') . '/notifications';
-            if (bidar_mail($u['email'], 'Bidar: weekly summary', $body . "\n\n" . $link)) {
+            $subject = $u['lang'] === 'ar' ? 'بيدار · الملخص الأسبوعي' : tr_text('Bidar: weekly summary', $u['lang']);
+            if (bidar_mail($u['email'], $subject, $body . "\n\n" . $link)) {
                 q('UPDATE notifications SET digested = 1 WHERE user_id = ?', [$uid]); $sent++;
             }
         }

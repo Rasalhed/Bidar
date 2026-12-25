@@ -162,7 +162,13 @@ function chat_safe_text(mixed $text,int $max): string
     $flat=mb_strtolower(preg_replace('/[\p{Cf}\p{Mn}ـ*_]/u','',$text)??'');
     $blocked='/\b(?:mg|kg|ml|cc|gm|g|oz|lb|ppm|tbsp|tsp|lit(?:re|er)s?|(?:milli|kilo)?grams?|millilit(?:re|er)s?|tablespoons?|teaspoons?|cups?|gallons?|ounces?|pounds?|handfuls?|scoops?|capfuls?)\b|(?:ملليلتر|لتر\b|غرام|جرام|كجم|كغ|ملعق|حفن|أكواب|اكواب|ملعقة|جرع|ملاعق)|\p{N}\s*(?:مل|جم|غم|ل|g|ml|kg|mg|cc)\b|[%٪]/iu';
     $chemical='/fertili[sz]|pesticid|insecticid|fungicid|herbicid|dilut|spray|chemical|compost|manure|nitrat|phosphat|urea\b|npk|سماد|تسميد|مبيد|اليوريا|الرش|التخفيف|كمبوست/iu';
+    // Vowel marks are significant in Bengali and Hindi. Match those words before stripping combining marks.
+    $native = preg_replace('/[\p{Cf}*_]/u', '', $text) ?? $text;
+    $units = '/মিলিলিটার|মিলিগ্রাম|গ্রাম|লিটার|চামচ|मिलीलीटर|मिलिग्राम|ग्राम|लीटर|चम्मच|گرام|لیٹر|چمچ/u';
+    $treatment = '/কীটনাশক|ছত্রাকনাশক|সার|স্প্রে|রাসায়নিক|कीटनाशक|फफूंदनाशक|उर्वरक|खाद|छिड़काव|खेत की दवा|کھاد|کیڑے مار|فنگس کش|اسپرے|سپرے/u';
+    $mix = '/\p{N}|[:\/]|মিশি|মেশা|অর্ধেক|ভাগ|मिलाएँ|मिश्रण|आधा|हिस्सा|ملائیں|ملا کر|آدھا|حصہ/u';
     garden_require(scrub_doses($text)===$text && !preg_match($blocked,$flat)
+        && !preg_match($units,$native) && !(preg_match($treatment,$native) && preg_match($mix,$native))
         && !(preg_match($chemical,$flat) && preg_match('/\p{N}|[:\/]|half|quarter|mix|parts?|نصف|ربع|خلط|جزء/iu',$flat)),
         L('لم نعرض توصية علاجية غير مؤكدة. اسأل خبيراً موثقاً.','I withheld an unverified treatment recommendation. Please consult a verified expert.'));
     return $text;

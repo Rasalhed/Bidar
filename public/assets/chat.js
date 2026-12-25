@@ -4,7 +4,7 @@
   window.addEventListener('pagehide', () => cleanup());
   function mount(root) {
     if (!root) return;
-    const say = (ar, en) => document.documentElement.lang === 'ar' ? ar : en;
+    const say = (ar, en) => document.documentElement.lang === 'ar' ? ar : (window.bidarText?.(en) ?? en);
     const form = root.querySelector('#chat-compose');
     const status = (box, message, error = false) => {
       const area = box.querySelector('.chat-status');

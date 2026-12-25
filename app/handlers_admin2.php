@@ -71,10 +71,10 @@ function admin_extra(string $tab, array $me): void
                 }
                 $expert = $v['kind']==='expert';
                 $message = $expert
-                    ? ($approve ? L('تمت الموافقة على ملفك المهني','Your expert profile was approved')
-                        : L('لم يُقبل طلب الخبير، يمكنك تعديله وإعادة التقديم','Your expert application was declined. You can revise and resubmit.'))
-                    : ($approve ? L('تم قبول طلب التوثيق','Your verification was approved')
-                        : L('لم يُقبل طلب التوثيق','Your verification request was not approved'));
+                    ? ($approve ? ['تمت الموافقة على ملفك المهني','Your expert profile was approved']
+                        : ['لم يُقبل طلب الخبير، يمكنك تعديله وإعادة التقديم','Your expert application was declined. You can revise and resubmit.'])
+                    : ($approve ? ['تم قبول طلب التوثيق','Your verification was approved']
+                        : ['لم يُقبل طلب التوثيق','Your verification request was not approved']);
                 notify((int)$v['user_id'],'replies',$message,'',$expert?'/expert/apply':'/account');
                 break;
             case 'group_ok': q("UPDATE groups_ SET status = 'active' WHERE id = ?", [$id]); $g = one('SELECT admin_id FROM groups_ WHERE id = ?', [$id]); if ($g) q('INSERT INTO group_members (group_id,user_id,role,created_at) VALUES (?,?,?,?)', [$id, $g['admin_id'], 'admin', now()]); break;

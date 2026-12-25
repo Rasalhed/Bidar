@@ -34,8 +34,8 @@ function send_signup_code(array $pending): string
     throttle_hit($ipKey);
     $code = sprintf('%06d', random_int(0, 999999));
     $subject = L('رمز تأكيد بريدك في بيدار', 'Your Bidar verification code');
-    $body = L("رمز تأكيد بريدك في بيدار هو:\n\n$code\n\nأدخله في صفحة التسجيل خلال 15 دقيقة. لا تشاركه مع أحد. إذا لم تطلب التسجيل، تجاهل هذه الرسالة.",
-        "Your Bidar verification code is:\n\n$code\n\nEnter it on the signup page within 15 minutes. Do not share it with anyone. If you did not sign up, ignore this email.");
+    $body = sprintf(L("رمز تأكيد بريدك في بيدار هو:\n\n%s\n\nأدخله في صفحة التسجيل خلال 15 دقيقة. لا تشاركه مع أحد. إذا لم تطلب التسجيل، تجاهل هذه الرسالة.",
+        "Your Bidar verification code is:\n\n%s\n\nEnter it on the signup page within 15 minutes. Do not share it with anyone. If you did not sign up, ignore this email."), $code);
     if (!bidar_mail($email, $subject, $body)) {
         return L('تعذّر إرسال الرمز. تحقّق من عنوان بريدك وحاول بعد دقيقة.', 'We could not send the code. Check your email address and try again in one minute.');
     }
@@ -65,7 +65,7 @@ function h_verify_email(): void
             }
             $err[] = $error;
         } elseif ($challenge['expires'] > now() && $challenge['tries'] > 0) {
-            $code = strtr(post('code'), ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+            $code = ascii_digits(post('code'));
             --$_SESSION['signup_code']['tries'];
             if (preg_match('/\A[0-9]{6}\z/', $code) && password_verify($code, $challenge['digest'])) {
                 unset($_SESSION['pending_signup'], $_SESSION['signup_code']);
@@ -105,7 +105,7 @@ function h_verify_email(): void
 <?= errs($err) ?>
 <?php if ($active): ?>
 <form method="post" action="<?= e(url('/signup?step=verify')) ?>" class="form"><?= csrf_field() ?>
-<label><?= e(L('رمز التأكيد', 'Verification code')) ?><input name="code" class="signup-code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" pattern="[0-9٠-٩]{6}" minlength="6" maxlength="6" required>
+<label><?= e(L('رمز التأكيد', 'Verification code')) ?><input name="code" class="signup-code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" pattern="[0-9٠-٩۰-۹০-৯०-९]{6}" minlength="6" maxlength="6" required>
 <span class="hint"><?= e(L('أدخل الرمز في هذا المتصفح خلال 15 دقيقة.', 'Enter the code in this browser within 15 minutes.')) ?></span></label>
 <button type="submit" class="btn block"><?= e(L('تأكيد وإنشاء الحساب', 'Verify and create account')) ?></button>
 </form>

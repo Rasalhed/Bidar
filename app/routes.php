@@ -16,6 +16,22 @@ function dispatch(): void
     }
 
     ensure_schema();
+    // All three portals share the selector, including on their signed-out pages.
+    if (preg_match('~^/lang/([a-z]{2})$~D', $path, $m) && is_site_language($m[1])) {
+        header('Cache-Control: private, no-store');
+        header('X-Robots-Tag: noindex, nofollow');
+        set_lang($m[1]);
+        $next = qs('next');
+        if ($next === '') {
+            $ref = parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''));
+            $host = parse_url('https://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST);
+            if ($host && ($ref['host'] ?? '') === $host) {
+                $next = ($ref['path'] ?? '/') . (isset($ref['query']) ? '?' . $ref['query'] : '');
+            }
+        }
+        $next = safe_next($next);
+        redirect(preg_match('~[\x00-\x1f]|^/lang/~', $next) ? '/' : $next);
+    }
     if (bidar_admin_host() && admin_dispatch($path)) return;
     if (bidar_expert_host() && expert_dispatch($path)) return;
     if ($path==='/admin') header('Cache-Control: private, no-store');
@@ -40,12 +56,6 @@ function dispatch(): void
     if (preg_match('#^/orders/(\d+)$#', $path, $m)) { h_order((int)$m[1]); return; }
     if (preg_match('#^/expert/(\d+)$#', $path, $m)) { h_expert((int)$m[1]); return; }
     if (preg_match('#^/guides/([a-z0-9-]+)$#', $path, $m)) { h_guide($m[1]); return; }
-    if (preg_match('#^/lang/(ar|en)$#', $path, $m)) {
-        set_lang($m[1]);
-        $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
-        $host = parse_url($ref, PHP_URL_HOST); $rp = parse_url($ref, PHP_URL_PATH);
-        redirect($host && $host === ($_SERVER['HTTP_HOST'] ?? '') && is_string($rp) ? safe_next($rp . (($q = parse_url($ref, PHP_URL_QUERY)) ? '?' . $q : '')) : '/');
-    }
 
     switch ($path) {
         case '/': h_home(); break;

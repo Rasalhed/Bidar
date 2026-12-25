@@ -52,6 +52,32 @@ function icon(string $n): string
     return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }
 
+/** Named in their own scripts so the choices remain recognisable in any language. */
+function language_links(): string
+{
+    $params = $_GET;
+    unset($params['lang']); // The expert portal accepts an initial language in its URL.
+    $path = current_path();
+    $next = url($path) . ($params ? '?' . http_build_query($params) : '');
+    // Keep reset and setup tokens out of switch links. Those use the same-host referrer.
+    $query = preg_match('~^/(?:reset|install|share)(?:/|$)~', $path) ? '' : '?next=' . rawurlencode($next);
+    $html = '<nav class="language-links" aria-label="' . e(L('اللغة', 'Language')) . '">';
+    foreach (site_languages() as $code => $name) {
+        $selected = $code === lang();
+        $html .= '<a rel="nofollow" href="' . e(url('/lang/' . $code) . $query) . '" hreflang="' . e($code) . '"'
+            . ($selected ? ' aria-current="true"' : '') . '><bdi lang="' . e($code) . '">' . e($name) . '</bdi>'
+            . ($selected ? icon('check') : '') . '</a>';
+    }
+    return $html . '</nav>';
+}
+
+function language_picker(): string
+{
+    $label = L('اللغة', 'Language') . ' · ' . site_languages()[lang()];
+    return '<details class="language-picker"><summary class="iconbtn" aria-label="' . e($label) . '" title="' . e($label) . '">'
+        . icon('world') . '<span aria-hidden="true">' . e(strtoupper(lang())) . '</span></summary>' . language_links() . '</details>';
+}
+
 /**
  * Page shell: header, tabs, messages, footer.
  * $o: back (path or false), desc, noindex, actions (save/share row), class (extra body class).
@@ -65,7 +91,6 @@ function page(string $title, string $html, array $o = []): void
     $expertSite = bidar_expert_host();
     $back = $home ? false : ($o['back'] ?? parent_path($path));
     if ($expertSite && $back !== false) $back = $path === '/expert/apply' ? false : ($back === '/account' ? '/expert/apply' : $back);
-    $other = lang() === 'ar' ? 'en' : 'ar';
     $css = (int)filemtime(PUBLIC_DIR . '/assets/app.css');
     $js = (int)filemtime(PUBLIC_DIR . '/assets/app.js');
     $unread = $u ? unread_count((int)$u['id']) : 0;
@@ -82,8 +107,11 @@ function page(string $title, string $html, array $o = []): void
 <link rel="icon" href="<?= e(url('/favicon.svg')) ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
 <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">
-<link rel="preload" href="<?= e(asset('fonts/almarai-regular.woff2')) ?>" as="font" type="font/woff2" crossorigin>
+<?php if (in_array(lang(), ['ar', 'en'], true)): ?><link rel="preload" href="<?= e(asset('fonts/almarai-regular.woff2')) ?>" as="font" type="font/woff2" crossorigin><?php endif; ?>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>?v=<?= $css ?>">
+<?php if (in_array(lang(), ['bn', 'hi', 'ur'], true)): $localeScript = 'locale-' . lang() . '.js'; ?>
+<script src="<?= e(asset($localeScript)) ?>?v=<?= (int)filemtime(PUBLIC_DIR . '/assets/' . $localeScript) ?>" defer></script>
+<?php endif; ?>
 <?php
 $expertAssets=[];
 if ($expertSite || in_array($path,['/expert-advice','/expert/apply'],true)) $expertAssets[]='expert-advice';
@@ -121,15 +149,10 @@ foreach ($expertAssets as $style): ?>
 <header class="top"><div class="wrap bar">
 <?php if ($back !== false): ?><a class="iconbtn back" href="<?= e(url($back)) ?>" aria-label="<?= e(L('رجوع', 'Back')) ?>"><span class="flip"><?= icon('back') ?></span></a><?php endif; ?>
 <a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>" width="156" height="45"></a>
-<?php if ($expertSite): ?>
+<?php if ($expertSite || $adminSite): ?>
 <span class="gap"></span>
-<?php if ($u): ?><a class="link" href="<?= e(url('/quotes')) ?>"><?= e(L('حجوزاتي','My bookings')) ?></a><?php endif; ?>
-<a class="iconbtn" href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>"><?= $other === 'en' ? 'EN' : 'ع' ?></a>
-<?php if ($u): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
-<?php elseif ($adminSite): ?>
-<span class="gap"></span>
-<?php if ($u): ?><a class="link" href="<?= e(url('/admin?tab=dashboard')) ?>"><?= e(t('admin')) ?></a><?php endif; ?>
-<a class="iconbtn" href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>"><?= $other === 'en' ? 'EN' : 'ع' ?></a>
+<?php if ($u): ?><a class="link" href="<?= e(url($expertSite ? '/quotes' : '/admin?tab=dashboard')) ?>"><?= e($expertSite ? L('حجوزاتي','My bookings') : t('admin')) ?></a><?php endif; ?>
+<?= language_picker() ?>
 <?php if ($u): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
 <?php else: ?>
 <?= top_nav($path) ?>
@@ -139,9 +162,11 @@ foreach ($expertAssets as $style): ?>
 <a class="iconbtn findbtn" href="<?= e(url('/search')) ?>" aria-label="<?= e($prompt) ?>"><?= icon('search') ?></a>
 <?php if ($u): ?>
 <a class="iconbtn" href="<?= e(url('/notifications')) ?>" aria-label="<?= e(t('m_notifications') . ($unread ? ' (' . $unread . ')' : '')) ?>"><?= icon('bell') ?><?php if ($unread): ?><b aria-hidden="true"><?= min(99, $unread) ?></b><?php endif; ?></a>
+<?php endif; ?>
+<?= language_picker() ?>
+<?php if ($u): ?>
 <a class="iconbtn" href="<?= e(url('/account')) ?>" aria-label="<?= e(t('nav_account')) ?>"><span class="av sm"><?= e(initial((string)$u['name'])) ?></span></a>
 <?php else: ?>
-<a class="iconbtn" href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>" aria-label="<?= $other === 'en' ? 'English' : 'العربية' ?>"><?= $other === 'en' ? 'EN' : 'ع' ?></a>
 <a class="iconbtn" href="<?= e(url('/login')) ?>" aria-label="<?= e(t('login')) ?>"><?= icon('user') ?></a>
 <?php endif; ?>
 <?php endif; ?>
@@ -161,7 +186,8 @@ foreach ($expertAssets as $style): ?>
 <?php if ($adminSite || $expertSite): ?>
 <a class="link" href="https://thebidar.com/"><?= e(L('العودة إلى بيدار','Back to Bidar')) ?></a>
 <?php else: ?>
-<nav aria-label="<?= e(L('روابط إضافية', 'More links')) ?>"><a href="<?= e(url('/menu')) ?>"><?= e(L('كل الصفحات', 'All pages')) ?></a><a href="<?= e(url('/saved')) ?>"><?= e(L('المحفوظات', 'Saved pages')) ?></a><a href="<?= e(url('/lang/' . $other)) ?>" lang="<?= $other ?>"><?= $other === 'en' ? 'English' : 'العربية' ?></a><a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a><a href="<?= e(url('/privacy')) ?>"><?= e(t('privacy')) ?></a><a href="<?= e(url('/about')) ?>"><?= e(t('about')) ?></a></nav>
+<nav aria-label="<?= e(L('روابط إضافية', 'More links')) ?>"><a href="<?= e(url('/menu')) ?>"><?= e(L('كل الصفحات', 'All pages')) ?></a><a href="<?= e(url('/saved')) ?>"><?= e(L('المحفوظات', 'Saved pages')) ?></a><a href="<?= e(url('/terms')) ?>"><?= e(t('terms')) ?></a><a href="<?= e(url('/privacy')) ?>"><?= e(t('privacy')) ?></a><a href="<?= e(url('/about')) ?>"><?= e(t('about')) ?></a></nav>
+<?= language_links() ?>
 <?php if ($u && $path !== '/account'): ?><form method="post" action="<?= e(url('/logout')) ?>"><?= csrf_field() ?><button class="link" type="submit"><?= e(t('logout')) ?></button></form><?php endif; ?>
 <p><?= e(t('sandbox_notice')) ?></p>
 <?php endif; ?>

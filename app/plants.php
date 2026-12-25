@@ -76,10 +76,17 @@ function plant_art(array $plant): string
     return crop_art('other');
 }
 
+/** The three existing editable name fields. Other languages use the general name. */
+function plant_name_field(): string
+{
+    return match (lang()) { 'ar'=>'name_ar', 'bn'=>'name_bn', default=>'name_en' };
+}
+
 /** Name in the reader's language, else any name given, else the crop. */
 function plant_name(array $p): string
 {
-    foreach (lang() === 'ar' ? ['name_ar'] : ['name_en'] as $k) if ($p[$k] !== '') return $p[$k];
+    $k = plant_name_field();
+    if (($p[$k] ?? '') !== '') return $p[$k];
     if ($p['crop'] !== '') return crop_name($p['crop']);
     foreach (['name_en', 'name_ar', 'name_bn', 'plant_ref'] as $k) if ($p[$k] !== '') return $p[$k];
     return '';

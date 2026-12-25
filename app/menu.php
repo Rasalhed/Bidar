@@ -16,12 +16,12 @@ function menu_def(): array
         ['مجموعاتي', 'My groups', '/my-groups'],
         ['إعلاناتي وطلباتي', 'Listings & orders', '/my-listings'],
         ['التنبيهات', 'Notifications', '/notifications', [['تنبيهاتي', 'My notifications', '/notifications'], ['إعدادات التنبيهات', 'Notification settings', '/notifications/settings']]],
-        ['اللغة', 'Language', '/lang/' . (lang() === 'ar' ? 'en' : 'ar')],
+        ['اللغة', 'Language', '#language'],
         ['تسجيل الخروج', 'Sign out', '#logout'],
     ] : [
         ['تسجيل الدخول', 'Log in', '/login'],
         ['إنشاء حساب', 'Sign up', '/signup'],
-        ['اللغة', 'Language', '/lang/' . (lang() === 'ar' ? 'en' : 'ar')],
+        ['اللغة', 'Language', '#language'],
     ];
     if ($u && $u['is_admin']) array_unshift($account, ['الإدارة','Admin','/admin']);
     return [
@@ -98,7 +98,7 @@ function menu_groups(): array
     return $rows;
 }
 
-function mlabel(array $it): string { return $it[lang() === 'ar' ? 0 : 1]; }
+function mlabel(array $it): string { return L($it[0], $it[1]); }
 
 function menu_items_html(array $items, int $depth = 0): string
 {
@@ -107,6 +107,8 @@ function menu_items_html(array $items, int $depth = 0): string
         $href = $it[2]; $sub = $it[3] ?? null;
         if ($href === '#logout') {
             $h .= '<li><form method="post" action="' . e(url('/logout')) . '">' . csrf_field() . '<button class="link" type="submit">' . e(mlabel($it)) . '</button></form></li>';
+        } elseif ($href === '#language') {
+            $h .= '<li><details class="more"><summary>' . e(mlabel($it)) . '</summary>' . language_links() . '</details></li>';
         } elseif ($sub) {
             $h .= '<li><details class="more"><summary>' . e(mlabel($it)) . '</summary>' . menu_items_html($sub, $depth + 1) . '</details></li>';
         } else {
@@ -168,7 +170,7 @@ function top_nav(string $path): string
 function h_menu(): void
 {
     $h = '<div class="stack"><h1>' . e(L('كل الصفحات', 'All pages')) . '</h1><div class="grid2">';
-    foreach (menu_def() as [$key, $ar, $en, $items]) $h .= '<section class="card"><h2>' . e(lang() === 'ar' ? $ar : $en) . '</h2>' . menu_items_html($items) . '</section>';
+    foreach (menu_def() as [$key, $ar, $en, $items]) $h .= '<section class="card"><h2>' . e(L($ar, $en)) . '</h2>' . menu_items_html($items) . '</section>';
     page(t('menu'), $h . '</div></div>', ['noindex' => true]);
 }
 

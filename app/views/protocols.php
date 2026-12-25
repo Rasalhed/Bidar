@@ -12,7 +12,7 @@
 <?php foreach ($items as $r): ?>
 <details class="card" <?= count($items)===1?'open':'' ?> id="<?= e($r['ref']) ?>">
 <summary><?= e(($r['crop']?crop_name($r['crop']).' · ':'').pick($r,'title')) ?></summary>
-<div class="prose"><?= nl2p(pick($r,'body')) ?></div>
+<div class="prose"><?= guidance_html($r,'body') ?></div>
 <?= knowledge_source($r) ?>
 </details>
 <?php endforeach; ?>

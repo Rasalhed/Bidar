@@ -6,7 +6,7 @@ declare(strict_types=1);
 /** Arabic and English plurals. $ar = [one, two, few (3-10), many (11+)], $en = [one, other]; %d is the number. */
 function plural(int $n, array $ar, array $en): string
 {
-    if (lang() !== 'ar') return sprintf($n === 1 ? $en[0] : $en[1], $n);
+    if (lang() !== 'ar') return sprintf(tr_text($n === 1 ? $en[0] : $en[1]), $n);
     $m = $n % 100;
     $form = $n === 1 ? $ar[0] : ($n === 2 ? $ar[1] : ($m >= 3 && $m <= 10 ? $ar[2] : $ar[3]));
     return sprintf($form, $n);
@@ -23,7 +23,7 @@ function initial(string $name): string
     $n = trim(preg_replace('/^(م\.|د\.|Dr\.?|Eng\.?)\s*/u', '', trim($name)) ?? '');
     return $n === '' ? '?' : mb_strtoupper(mb_substr($n, 0, 1));
 }
-function first_name(string $name): string { return (preg_split('/\s+/u', trim($name)) ?: [''])[0]; }
+require_once __DIR__ . '/first_name.php';
 
 /** Where a piece of advice comes from. One label, one icon and one colour each, everywhere. */
 function trust(string $kind, string $extra = ''): string

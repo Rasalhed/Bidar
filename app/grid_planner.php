@@ -13,7 +13,7 @@ function grid_planner_data(int $uid): array
         $plants[] = [
             'id'=>(int)$p['id'], 'ref'=>$p['plant_ref'], 'type'=>farm_crop_slug($p), 'label'=>garden_label($p,'name'),
             'needs'=>farm_group_info($p),
-            'name'=>$p['name_'.lang()], 'age'=>$p['age'], 'band'=>ages()[$p['age_band']] ?? '',
+            'name'=>$p[plant_name_field()], 'age'=>$p['age'], 'band'=>ages()[$p['age_band']] ?? '',
             'qty'=>(int)$p['qty'], 'zone_id'=>(int)$p['zone_id'],
             'cell'=>$p['x'] ? chat_cell((int)$p['x'],(int)$p['y']) : '',
         ];

@@ -7,25 +7,37 @@ function month_name(int $m): string
 {
     $ar = ['', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     $en = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    return (lang() === 'ar' ? $ar : $en)[max(1, min(12, $m))];
+    $index = max(1, min(12, $m));
+    return L($ar[$index], $en[$index]);
 }
 function sec_names(?string $locale=null): array
 {
     return ($locale??lang())==='ar'
         ? ['profile'=>'نبذة عن النبات','planting'=>'الزراعة','watering'=>'الري','pruning'=>'التقليم والتلقيح','feeding'=>'التسميد']
-        : ['profile'=>'Species profile','planting'=>'Planting','watering'=>'Watering','pruning'=>'Pruning & pollination','feeding'=>'Feeding'];
+        : array_map(static fn($s) => tr_text($s, $locale), ['profile'=>'Species profile','planting'=>'Planting','watering'=>'Watering','pruning'=>'Pruning & pollination','feeding'=>'Feeding']);
 }
 function pick(array $row, string $base): string
 {
     $a = $base . '_' . (lang() === 'ar' ? 'ar' : 'en'); $b = $base . '_' . (lang() === 'ar' ? 'en' : 'ar');
-    return (string)(($row[$a] ?? '') !== '' ? $row[$a] : ($row[$b] ?? ''));
+    return tr_text((string)(($row[$a] ?? '') !== '' ? $row[$a] : ($row[$b] ?? '')));
 }
+/** Keep the source of longer technical guidance available alongside the translated text. */
+function guidance_html(array $row, string $field): string
+{
+    $text = pick($row, $field);
+    $html = nl2p($text);
+    $source = (string)($row[$field.'_en'] ?? '');
+    if ($text === $source || $source === '' || in_array(lang(), ['en','ar'], true)) return $html;
+    return $html.'<details class="small"><summary>'.e(tr_text('Automatic translation · View English text'))
+        .'</summary><div lang="en" dir="ltr">'.nl2p($source).'</div></details>';
+}
+
 function h_crops(): void { page(L('دليلك', 'Daleeluk'), view('crops')); }
 
 function tasks_for(string $crop, int $month): array
 {
     $out = [];
-    foreach (care_rules()[$crop] ?? [] as [$type, $months, $ar, $en]) if (in_array($month, $months, true)) $out[] = [$type, lang() === 'ar' ? $ar : $en];
+    foreach (care_rules()[$crop] ?? [] as [$type, $months, $ar, $en]) if (in_array($month, $months, true)) $out[] = [$type, L($ar, $en)];
     return $out;
 }
 function task_label(string $type): string
@@ -66,7 +78,10 @@ function h_library(): void
     $where = ['published = 1']; $args = [];
     if (isset(crops()[$crop])) { $where[] = "(crop = ? OR crop = '')"; $args[] = $crop; }
     if (isset(['pest' => 1, 'disease' => 1, 'disorder' => 1][$kind])) { $where[] = 'kind = ?'; $args[] = $kind; }
-    if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(name_ar LIKE ? ESCAPE '!' OR name_en LIKE ? ESCAPE '!' OR symptoms_ar LIKE ? ESCAPE '!' OR symptoms_en LIKE ? ESCAPE '!')"; array_push($args, $like, $like, $like, $like); }
+    if (trim($s) !== '') {
+        $terms = in_array(lang(), ['ar','en'], true) ? [$s] : library_terms($s, expand_terms($s));
+        $where[] = like_any(['name_ar','name_en','symptoms_ar','symptoms_en'], $terms, $args);
+    }
     $total = (int)val('SELECT COUNT(*) FROM library WHERE '.implode(' AND ', $where),$args);
     $per = 24;
     $p = min(page_no(),max(1,(int)ceil($total/$per)));

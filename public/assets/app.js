@@ -2,9 +2,21 @@
 (() => {
   'use strict';
   const ar = document.documentElement.lang === 'ar';
-  const say = (a, b) => ar ? a : b;
+  const say = (a, b) => ar ? a : (window.bidarText?.(b) ?? b);
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const picker = $('details.language-picker');
+  if (picker) {
+    document.addEventListener('click', event => {
+      if (!picker.contains(event.target)) picker.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && picker.open) {
+        picker.open = false;
+        $('summary', picker).focus();
+      }
+    });
+  }
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
@@ -91,7 +103,7 @@
       }
       delete box.closest('form').dataset.preparing;
       status.textContent = ok.length < chosen.length ? say('تُقبل صور JPG وPNG وWebP فقط.', 'Only JPG, PNG or WebP photos are accepted.')
-        : ok.length > room ? say(`يمكنك إضافة ${max} صور كحد أقصى.`, `You can add up to ${max} photos.`) : hint;
+        : ok.length > room ? say('يمكنك إضافة %d صور كحد أقصى.', 'You can add up to %d photos.').replace('%d', max) : hint;
       refresh();
     }));
     refresh();
@@ -213,8 +225,8 @@
     const contact = wiz.elements.contact, feedback = $('#e-contact');
     const validateContact = complete => {
       const value = contact.value.trim();
-      const phone = /^[+()\s.\-0-9٠-٩۰-۹]+$/.test(value) && /[0-9٠-٩۰-۹]/.test(value);
-      const message = phone && (complete || value.replace(/[^0-9٠-٩۰-۹]/g, '').length >= 6)
+      const phone = /^[+()\s.\-0-9٠-٩۰-۹০-৯०-९]+$/.test(value) && /[0-9٠-٩۰-۹০-৯०-९]/.test(value);
+      const message = phone && (complete || value.replace(/[^0-9٠-٩۰-۹০-৯०-९]/g, '').length >= 6)
         ? contact.dataset.sms
         : complete && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? contact.dataset.invalidEmail : '';
       feedback.textContent = message;

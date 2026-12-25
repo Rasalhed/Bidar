@@ -77,7 +77,7 @@
 <article class="card">
 <p class="eyebrow"><?= e($r['crop']?crop_name($r['crop']):L('دراسات زراعية','Agricultural research')) ?><?php if ($palms && ($collection=source_collection($r['source_url']))): ?> · <?= e(research_collections()[$collection]) ?><?php endif; ?></p>
 <h2><?= e(pick($r,'title')) ?></h2>
-<div class="prose"><?= nl2p(pick($r,'body')) ?></div>
+<div class="prose"><?= guidance_html($r,'body') ?></div>
 <?php if ($r['entry_type']==='protocol'): ?><a class="link" href="<?= e(url('/protocols?ref='.rawurlencode($r['ref']))) ?>"><?= e(L('فتح البروتوكول','Open field protocol')) ?></a><?php endif; ?>
 <?php if ($r['entry_type']==='problem'): ?><a class="link" href="<?= e(url('/library/'.$r['ref'])) ?>"><?= e(L('دليل العلامات والفحص','See field signs and checks')) ?></a><?php endif; ?>
 <?= knowledge_source($r) ?>

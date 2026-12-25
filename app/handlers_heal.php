@@ -189,7 +189,7 @@ function h_heal_expert(): void
         if ($d && mb_strlen($note) >= 3) {
             $st = post('act') === 'correct' ? 'corrected' : 'confirmed';
             q('UPDATE diagnoses SET status = ?, confirmed_by = ?, confirm_note = ? WHERE id = ?', [$st, $u['id'], $note, $d['id']]);
-            notify((int)$d['user_id'], 'replies', L('خبير راجع تشخيصك', 'An expert reviewed your diagnosis'), $note, '/heal/' . $d['id']);
+            notify((int)$d['user_id'], 'replies', ['خبير راجع تشخيصك', 'An expert reviewed your diagnosis'], $note, '/heal/' . $d['id']);
             flash('ok', t('saved'));
         } else flash('err', L('اكتب ملاحظة قصيرة.', 'Write a short note.'));
         redirect('/heal/expert');

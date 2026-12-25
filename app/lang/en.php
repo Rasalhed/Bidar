@@ -7,6 +7,7 @@ return [
 'ai_chat_disabled' => 'AI chat is currently turned off for this account.',
 'ai_not_connected' => 'The AI service is currently unavailable. Please try again later.',
 'ai_failed' => 'The AI service couldn’t complete your request. Please try again.',
+'cancel'=>'Cancel',
 'sms_unavailable' => 'SMS verification is currently unavailable. Please use your email address to sign up.',
 'site_name' => 'Bidar', 'tagline' => "The platform for Oman's farmers and gardening lovers",
 'hero_sub' => 'Ask about your plants, share photos, get answers from the community and verified experts, and list plants and farm supplies for free.',

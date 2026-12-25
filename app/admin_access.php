@@ -12,7 +12,7 @@ function admin_dispatch(string $path): bool
     header('Cache-Control: private, no-store');
     header('X-Robots-Tag: noindex, nofollow');
     $me = current_user();
-    if (in_array($path,['/lang/ar','/lang/en','/logout'],true)) return false;
+    if ($path === '/logout') return false;
     if (!$me || !$me['is_admin']) {
         if ($me) logout_user();
         if ($path!=='/login' && $path!=='/') redirect('/login');

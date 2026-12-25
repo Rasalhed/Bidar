@@ -10,10 +10,15 @@ function notif_types(): array
 }
 
 /** Store an in-app notification, respecting the member's choices. Email only for answers/orders, outside quiet hours, and not in weekly-summary mode. */
-function notify(int $uid, string $type, string $title, string $body = '', string $link = ''): void
+function notify(int $uid, string $type, string|array $title, string $body = '', string $link = ''): void
 {
     if (pref($uid, 'mute_all') === '1') return;
     if (pref($uid, 'n_' . $type, '1') === '0') return;
+    // Render an event in the recipient's saved language, preserving member-supplied text.
+    if (is_array($title)) {
+        $language = (string)val('SELECT lang FROM users WHERE id=?', [$uid]);
+        $title = ($language === 'ar' ? $title[0] : tr_text($title[1], $language)) . ($title[2] ?? '');
+    }
     q('INSERT INTO notifications (user_id,type,title,body,link,created_at) VALUES (?,?,?,?,?,?)', [$uid, $type, clip($title, 200), $body, clip($link, 200), now()]);
     if (in_array($type, ['replies', 'market'], true) && pref($uid, 'weekly') !== '1' && !in_quiet_hours($uid)) {
         $u = one('SELECT email, notify FROM users WHERE id = ? AND banned = 0', [$uid]);

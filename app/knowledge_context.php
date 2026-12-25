@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Match words across languages and Oman-specific aliases without sending the whole library.
 function knowledge_words(string $text): array
 {
-    $words = preg_split('/[^\p{L}]+/u',plain($text),-1,PREG_SPLIT_NO_EMPTY);
+    $words = preg_split('/[^\p{L}\p{M}]+/u',plain($text),-1,PREG_SPLIT_NO_EMPTY);
     $keys = [];
     foreach ($words as $word) {
         $word = preg_replace('/^(?:[وف]?[بك]?ال|[وف]?لل)(?=\p{Arabic}{2})/u','',$word);
@@ -46,7 +46,7 @@ function knowledge_query_terms(string $query): array
         ['pest','pests','آفة','آفات'],
         ['disease','diseases','مرض','أمراض'],
         ['wilt','wilting','wilted','ذبول','تذبل'],
-        ...synonym_groups(),
+        ...synonym_groups(), ...garden_search_aliases($query),
     ];
     foreach ($groups as $group) {
         $aliases = knowledge_words(implode(' ',array_filter($group,fn($alias)=>!str_contains($alias,' '))));
@@ -107,7 +107,7 @@ function knowledge_select(array $records, string $query, array $crops, string $m
         .'تلقيح لقاح تخفيف تخزين ري سقي ملوحة حصاد نضج تنقيط')) : [];
     $ranked = [];
     $exact = array_intersect_key(knowledge_words($query),$topics);
-    $wantsStudy = (bool)preg_match('/\b(research|stud(y|ies)|papers?|squ|evidence|trials?)\b|بحث|بحوث|ابحاث|دراس|جامعه|تجارب/iu',plain($query));
+    $wantsStudy = (bool)preg_match('/\b(research|stud(y|ies)|papers?|squ|evidence|trials?)\b|بحث|بحوث|ابحاث|دراس|جامعه|تجارب|গবেষণা|প্রবন্ধ|शोध|अध्ययन|تحقیق|مطالعہ/iu',plain($query));
     $priority = knowledge_words('saiq sayq akhdar akhdhar batinah batina dhofar muscat salalah نزوى سيق الأخضر الباطنة ظفار مسقط صلالة');
     $location = array_intersect_key($topics,$priority);
     $mentionsPlace = (bool)$location;

@@ -9,7 +9,7 @@ $estimate = $manual ? null : ($place['elevation_m'] ?? null);
 $override = trim((string)($editProfile['elevation'] ?? ''));
 $estimateText = $estimate===null ? '' : L('الارتفاع التقديري عن سطح البحر','Estimated elevation above sea level').' · '.$estimate.L(' م',' m');
 $grouped = [];
-foreach (oman_wilayats() as $slug=>$row) $grouped[$row['gov_'.lang()]][$slug]=$row[lang()];
+foreach (oman_wilayats() as $slug=>$row) $grouped[L($row['gov_ar'], $row['gov_en'])][$slug] = L($row['ar'], $row['en']);
 ?>
 <div class="location-picker" data-places="<?= e(asset('oman-towns.json').'?v='.filemtime(oman_index_path())) ?>">
 <?php if ($garden): ?>

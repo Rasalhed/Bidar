@@ -19,15 +19,14 @@ function expert_dispatch(string $path): bool
     header('X-Robots-Tag: noindex');
     if ($path === '/') {
         if (current_user()) redirect('/expert/apply');
-        if (in_array(qs('lang'),['en','ar'],true)) {
+        if (is_site_language(qs('lang'))) {
             set_lang(qs('lang'));
-            $GLOBALS['LANG']=qs('lang');
         }
         h_expert_entry();
         return true;
     }
     if (in_array($path, ['/signup','/verify-email','/login','/logout','/forgot','/reset','/terms','/privacy',
-            '/lang/ar','/lang/en','/expert/apply','/quotes','/manifest.webmanifest','/sw.js','/offline'], true) || preg_match('~^/quotes/[0-9]+$~D',$path)) return false;
+            '/expert/apply','/quotes','/manifest.webmanifest','/sw.js','/offline'], true) || preg_match('~^/quotes/[0-9]+$~D',$path)) return false;
     if (!is_post()) {
         if ($path==='/account') redirect('/expert/apply');
         if (preg_match('~^/(?:expert-advice|experts|expert/[0-9]+)$~D',$path)) redirect('https://thebidar.com'.$path);

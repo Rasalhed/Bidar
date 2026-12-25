@@ -136,12 +136,12 @@ function h_question(int $id): void
         }
         if ($act === 'aiconfirm' && (is_expert($me) || $me['is_admin']) && $r['ai_status'] === 'ai') {
             q("UPDATE questions SET ai_status = 'confirmed' WHERE id = ?", [$id]);
-            notify((int)$r['user_id'], 'replies', L('خبير أكد الإجابة الآلية', 'An expert confirmed the AI answer'), $r['title'], '/questions/' . $id);
+            notify((int)$r['user_id'], 'replies', ['خبير أكد الإجابة الآلية', 'An expert confirmed the AI answer'], $r['title'], '/questions/' . $id);
             redirect('/questions/' . $id);
         }
         if ($act === 'translate') {
             $txt = $r['title'] . "\n\n" . $r['body'];
-            $res = ai_run($me, 'qa', 'Translate to ' . (lang() === 'ar' ? 'Arabic' : 'English') . ' only, no comments: ' . $txt);
+            $res = ai_run($me, 'qa', 'Translate to ' . language_name() . ' only, no comments: ' . $txt);
             $translated = $res['ok'] ? $res['text'] : ai_error_text($res['error']);
         }
         if ($act === 'answer') {
@@ -160,7 +160,7 @@ function h_question(int $id): void
                 });
                 if (!$aid) { not_found(); return; }
                 throttle_hit('post:' . $me['id']);
-                foreach (all('SELECT user_id FROM follows WHERE target_type = ? AND target_id = ? AND user_id <> ?', ['q', $id, $me['id']]) as $f) notify((int)$f['user_id'], 'replies', L('إجابة جديدة على: ', 'New answer on: ') . $r['title'], clip($body, 120), '/questions/' . $id . '#a' . $aid);
+                foreach (all('SELECT user_id FROM follows WHERE target_type = ? AND target_id = ? AND user_id <> ?', ['q', $id, $me['id']]) as $f) notify((int)$f['user_id'], 'replies', ['إجابة جديدة على: ', 'New answer on: ', $r['title']], clip($body, 120), '/questions/' . $id . '#a' . $aid);
                 flash('ok', t('a_posted'));
                 redirect('/questions/' . $id . '#a' . $aid);
             }

@@ -9,7 +9,7 @@
 <?php $check=weather_watering_note($conditions,$p['irrigation'] ?? ''); ?>
 <section><h2><?= e($work['due'] ? L('ما تحتاجه الآن', 'What it needs now') : L('لا مهام مستحقة لها الآن', 'Nothing due for it now')) ?></h2>
 <div class="tasks"><?php foreach ($work['due'] as $t) echo task_html($t, $back); ?></div>
-<?php if ($check): ?><p><?= e($check) ?></p><?php elseif ($rhythm): ?><p><strong><?= e(L('الري هذا الشهر:', 'Watering this month:')) ?></strong> <?= e($rhythm[lang() === 'ar' ? 0 : 1]) ?></p><?php endif; ?>
+<?php if ($check): ?><p><?= e($check) ?></p><?php elseif ($rhythm): ?><p><strong><?= e(L('الري هذا الشهر:', 'Watering this month:')) ?></strong> <?= e(L($rhythm[0], $rhythm[1])) ?></p><?php endif; ?>
 <?php if ($work['later'] || $work['done']): ?><details class="more"><summary><?= e(L('القادمة والمنجزة', 'Coming up and done')) ?></summary><div class="tasks"><?php foreach ($work['later'] as $t) echo task_html($t, $back); foreach ($work['done'] as $t) echo task_html($t, $back, true); ?></div></details><?php endif; ?>
 <?php if ($care): ?><div class="cta"><a class="link" href="<?= e(url('/crops/' . $p['crop'])) ?>"><?= e(sprintf(L('دليل %s', '%s guide'), crop_name($p['crop']))) ?></a><a class="link" href="<?= e(url('/library?crop=' . $p['crop'])) ?>"><?= e(L('آفاتها وأمراضها', 'Its pests and diseases')) ?></a><a class="link" href="<?= e(url('/market?s=' . rawurlencode(crop_name($p['crop'])))) ?>"><?= e(L('في السوق', 'In the market')) ?></a></div><?php endif; ?></section>
 <section class="card" id="record"><h2><?= e(L('سجّل عملاً أو ملاحظة', 'Record work or a note')) ?></h2>

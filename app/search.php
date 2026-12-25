@@ -14,13 +14,58 @@ function synonym_groups(): array
     ];
 }
 
+/** Map local crop names and common search terms back to the existing source indexes. */
+function garden_search_aliases(string $query): array
+{
+    if (!preg_match('/[\p{Bengali}\p{Devanagari}\p{Arabic}]/u', $query)) return [];
+    $groups = [
+        ['date','palm','খেজুর','खजूर','ख़जूर','کھجور'],
+        ['lemon','lime','লেবু','नींबू','لیموں'],
+        ['olive','জলপাই','जैतून','زیتون'],
+        ['irrigation','watering','সেচ','सिंचाई','آبپاشی','آب پاشی'],
+        ['water','পানি','জল','पानी','پانی'],
+        ['pruning','ছাঁটাই','छंटाई','छँटाई','کٹائی'],
+        ['pest','পোকা','কীট','कीट','कीड़े','کیڑے'],
+        ['disease','রোগ','रोग','बीमारी','بیماری'],
+        ['fertiliser','fertilizer','সার','खाद','उर्वरक','کھاد'],
+        ['soil','মাটি','मिट्टी','مٹی'], ['leaf','পাতা','पत्ती','पत्ते','پتے','پتہ'],
+        ['yellow','হলুদ','पीला','पीले','پیلا','پیلے'],
+        ['rot','পচন','सड़न','سڑن'], ['salinity','লবণাক্ততা','लवणता','نمکیات'],
+        ['flower','ফুল','फूल','پھول'], ['fruit','ফল','फल','پھل'],
+    ];
+    foreach (page_crops() as [$ar,$en]) {
+        $groups[] = [$en,$ar,tr_text($en,'bn'),tr_text($en,'hi'),tr_text($en,'ur')];
+    }
+    return $groups;
+}
+
 function expand_terms(string $s): array
 {
     $s = mb_strtolower(trim($s)); $out = [$s];
     foreach (synonym_groups() as $g) {
         foreach ($g as $w) if ($w !== '' && preg_match('~(?<![a-z])'.preg_quote(mb_strtolower($w),'~').'(?![a-z])~u',$s)) { foreach ($g as $x) $out[] = mb_strtolower($x); break; }
     }
+    foreach (garden_search_aliases($s) as $group) {
+        foreach ($group as $word) {
+            if ($word === '' || !preg_match('~(?<![\p{L}\p{M}])'.preg_quote(mb_strtolower($word),'~').'(?![\p{L}\p{M}])~u',$s)) continue;
+            foreach ($group as $alias) $out[] = mb_strtolower($alias);
+            break;
+        }
+    }
     return array_slice(array_values(array_unique(array_filter($out, fn($x) => $x !== ''))), 0, 12);
+}
+
+/** Also match a problem by its displayed name when the database has only English and Arabic. */
+function library_terms(string $query, array $terms): array
+{
+    if (in_array(lang(), ['ar','en'], true) || mb_strlen($query)<2) return $terms;
+    $localized = [];
+    foreach (all('SELECT name_en FROM library WHERE published=1') as $row) {
+        $name = (string)$row['name_en'];
+        if ($name !== '' && mb_stripos(tr_text($name), $query) !== false) $localized[] = mb_strtolower($name);
+        if (count($localized) === 12) break;
+    }
+    return array_unique([...$terms,...$localized]);
 }
 
 function like_any(array $cols, array $terms, array &$args): string
@@ -69,8 +114,8 @@ function h_search(): void
             static fn($r)=>knowledge_visible($r) && research_note_matches($r,$studyTerms)),0,3,true);
         $res['papers']=array_slice(array_filter(array_diff_key(paper_index(),paper_hidden()),
             static fn($r)=>paper_matches($r,$studyTerms)),0,2,true);
-        foreach (page_crops() as $k => $n) if (has_word($n[0] . ' ' . $n[1], $terms)) $res['c'][] = $k;
-        $res['b'] = find_rows('SELECT * FROM library WHERE published = 1', 'ORDER BY id', ['name_ar', 'name_en', 'symptoms_ar', 'symptoms_en'], ['name_ar', 'name_en'], $terms, 6);
+        foreach (page_crops() as $k => $n) if (has_word($n[0] . ' ' . $n[1] . ' ' . tr_text($n[1]), $terms)) $res['c'][] = $k;
+        $res['b'] = find_rows('SELECT * FROM library WHERE published = 1', 'ORDER BY id', ['name_ar', 'name_en', 'symptoms_ar', 'symptoms_en'], ['name_ar', 'name_en'], library_terms($s, $terms), 6);
         $res['q'] = find_rows("SELECT * FROM questions WHERE status = 'visible' AND group_id = 0", 'ORDER BY last_activity DESC', ['title', 'body'], ['title'], $terms, 6);
         $res['g'] = find_rows('SELECT * FROM guides WHERE published = 1', 'ORDER BY id DESC', ['title_ar', 'title_en', 'body_ar', 'body_en'], ['title_ar', 'title_en'], $terms, 6);
         $res['l'] = find_rows("SELECT * FROM listings WHERE status = 'active' AND category <> 'chem'", 'ORDER BY id DESC', ['title', 'description'], ['title'], $terms, 6);

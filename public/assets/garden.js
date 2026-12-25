@@ -3,7 +3,7 @@
   const root = document.getElementById('planner');
   if (!root || !window.fetch) return;
   const el = key => document.getElementById('gp-' + key);
-  const tr = (en, ar) => document.documentElement.lang === 'ar' ? ar : en;
+  const tr = (en, ar) => document.documentElement.lang === 'ar' ? ar : (window.bidarText?.(en) ?? en);
   const forms = {plant:el('plant'), node:el('node'), pipe:el('pipe')};
   const plant = forms.plant.elements, node = forms.node.elements, pipe = forms.pipe.elements;
   const ageHint = plant.age.placeholder, nameHint = plant.name.placeholder;

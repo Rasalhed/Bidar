@@ -147,7 +147,7 @@ function record_review(string $type,string $ref,int $uid): void
 // common research topics, including combinations such as ملوحة النخيل.
 function research_terms(string $query): array
 {
-    $groups = [...synonym_groups(),...date_varieties(),...array_values(palm_country_terms()),
+    $groups = [...synonym_groups(),...garden_search_aliases($query),...date_varieties(),...array_values(palm_country_terms()),
         ['pollination','تلقيح','تنبيت','تأبير'],['thinning','خف','تخفيف'],['ripening','maturity','نضج'],
         ['رطب','rutab'],['khalal','bisr','beser','خلال','بسر'],['تمور','تمر','tamr','tamar','dates'],
         ['bunches','bunch','عذق','عذوق'],['offshoots','offshoot','فسيلة','فسائل'],['شعير','barley'],['كينوا','quinoa'],['دخن','millet'],['ساليكورنيا','salicornia'],
@@ -224,7 +224,7 @@ function research_paper_links(array $papers,array $notes): array
 
 function research_note_matches(array $r,array $terms): bool
 {
-    return research_matches(implode(' ',[$r['title_en'],$r['title_ar'],$r['body_en'],$r['body_ar'],
+    return research_matches(implode(' ',[$r['title_en'],$r['title_ar'],$r['body_en'],$r['body_ar'],tr_text($r['title_en']),tr_text($r['body_en']),
         crop_name($r['crop']),$r['source_url'],implode(' ',study_citation($r))]),$terms);
 }
 

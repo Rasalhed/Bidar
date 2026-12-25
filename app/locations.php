@@ -40,8 +40,8 @@ function oman_place(string $wilayat, string $town=''): ?array
         [, $en,$ar,$lat,$lon,$area] = $record;
         $p = compact('en','ar','lat','lon','area');
     }
-    $name = $p[lang()] ?: $p['en'];
-    $label = $town==='' ? $name : $name.' · '.$w[lang()];
+    $name = L($p['ar'] ?: $p['en'], $p['en']);
+    $label = $town==='' ? $name : $name.' · '.L($w['ar'], $w['en']);
     $grid = sprintf('%.2F,%.2F',$p['lat'],$p['lon']);
     $row = $record ?? oman_index()[$town!=='' ? $town : 'w_'.$wilayat] ?? null;
     // Preserve sea level (0) and negative DEM values. Do not guess if the

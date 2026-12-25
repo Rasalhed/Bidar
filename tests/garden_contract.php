@@ -231,3 +231,6 @@ require __DIR__.'/expert_booking.php';
 require __DIR__.'/expert_advice.php';
 require __DIR__.'/chat_context.php';
 require __DIR__.'/chat_allowance.php';
+
+require __DIR__.'/first_name.php';
+require __DIR__.'/locales.php';

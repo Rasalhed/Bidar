@@ -1,9 +1,9 @@
 (() => {
   'use strict';
   const ar = document.documentElement.lang==='ar';
-  const tr = (en,arabic) => ar ? arabic : en;
+  const tr = (en,arabic) => ar ? arabic : (window.bidarText?.(en) ?? en);
   const norm = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f\u0670ـ]/g,'')
-    .replace(/ٱ/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[^a-z0-9\u0621-\u064a]/g,'');
+    .replace(/ٱ/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[^\p{L}\p{M}\p{N}]/gu,'');
   for (const root of document.querySelectorAll('[data-places]')) {
     const get = s=>root.querySelector(s);
     const wilayat = get('[name=wilayat]'), mode=get('[name=place_mode]');
@@ -192,9 +192,10 @@
       for (const [id,[w,en,arabic,lat,lon,,alt,elevation]] of Object.entries(data)) {
         if (!labels[w]) continue;
         if (Number.isInteger(elevation)) heights.set(id,elevation);
-        const terms=[en,arabic,en.replace(/^(al|as|ad|ar|ash|at|az) /i,''),arabic.replace(/^ال/,''),...alt.split(' ')]
+        const label=tr(en,arabic || en);
+        const terms=[en,arabic,label,en.replace(/^(al|as|ad|ar|ash|at|az) /i,''),arabic.replace(/^ال/,''),...alt.split(' ')]
           .map(norm).filter(Boolean);
-        rows.push({id,w,terms,label:ar && arabic?arabic:en,center:id.startsWith('w_'),primary:!/^g\d/.test(id),
+        rows.push({id,w,terms,label,center:id.startsWith('w_'),primary:!/^g\d/.test(id),
           grid:lat.toFixed(2)+', '+lon.toFixed(2)});
       }
       update();
