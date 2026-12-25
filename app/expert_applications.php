@@ -58,7 +58,7 @@ function expert_application_read(array $request): ?array
 function expert_application_lock(int $uid): array
 {
     q('UPDATE users SET expert_level=expert_level WHERE id=? AND is_admin=0',[$uid]);
-    $member = one('SELECT id,banned,expert_level,kind FROM users WHERE id=? AND is_admin=0',[$uid]);
+    $member = one('SELECT id,banned,expert_level,kind,shop_name,seller_verified,registered_name,seller_cr_number FROM users WHERE id=? AND is_admin=0',[$uid]);
     garden_require((bool)$member,L('اختر حساب عضو عادي.', 'Choose a member account.'));
     return $member;
 }
@@ -116,7 +116,7 @@ function active_founding_experts(): int
 
 // Both the admin queue and the previous verification route use the same
 // decision. A requested level on a legacy application grants no privileges.
-function expert_application_decide(array $me,int $id,bool $approve,string $level='',string $agronomists='',bool $founding=false): array
+function expert_application_decide(array $me,int $id,bool $approve,string $level='',string $agronomists='',bool $founding=false,bool $crChecked=false,string $registeredName=''): array
 {
     $admin = (int)$me['id'];
     $stale = L('تمت مراجعة هذا الطلب أو لم يعد متاحاً.', 'This request has already been reviewed or is unavailable.');
@@ -124,11 +124,21 @@ function expert_application_decide(array $me,int $id,bool $approve,string $level
     $request = one("SELECT * FROM verif_requests WHERE id=? AND status='open'",[$id]);
     garden_require($request && (int)$request['user_id']!==$admin && in_array($request['kind'],['expert','seller','shop'],true),$stale);
     $uid = (int)$request['user_id'];
-    garden_tx(function () use ($admin,$uid,$request,$approve,$level,$agronomists,$founding,$id,$stale) {
+    garden_tx(function () use ($admin,$uid,$request,$approve,$level,$agronomists,$founding,$id,$stale,$crChecked,$registeredName) {
         $user = expert_application_lock($uid);
         garden_require(!$approve || !$user['banned'],L('الحساب معلّق.', 'This account is suspended.'));
         garden_require(q("UPDATE verif_requests SET status=?,decided_by=? WHERE id=? AND user_id=? AND status='open'",
             [$approve?'approved':'rejected',$admin,$id,$uid])->rowCount()===1,$stale);
+        if (in_array($request['kind'],['seller','shop'],true)) {
+            if ($approve) {
+                garden_require(seller_request_complete($request),seller_missing_message());
+                garden_require($user['seller_cr_number']==='' || $user['seller_cr_number']===$request['cr_number'],
+                    L('يختلف هذا السجل عن السجل المحفوظ. راجع بيانات البائع في صفحة الأعضاء قبل الموافقة.',
+                        'This registration differs from the one already on file. Check the seller’s details in Members before approving.'));
+                seller_record_registration($uid,$registeredName,$request['cr_number'],$crChecked);
+            }
+            q('DELETE FROM seller_documents WHERE request_id=?',[$id]);
+        }
         if (!$approve) return;
         if ($request['kind']==='shop') {
             $shop = seller_application_read($request);

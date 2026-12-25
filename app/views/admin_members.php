@@ -46,10 +46,31 @@
 <details class="more"><summary><?= e(L('صلاحيات الخبير والبائع','Expert and seller permissions')) ?></summary>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="user"><input type="hidden" name="id" value="<?= $id ?>">
 <?= view('admin_expert_level',['account'=>$id,'level'=>$r['expert_level'],'application'=>false]) ?>
-<label><?= e(t('adm_shop_name')) ?><input name="shop_name" maxlength="120" value="<?= e($r['shop_name']) ?>">
-<span class="hint"><?= e(L('حفظ اسم المحل يتيح للعضو نشر إعلانات جديدة.', 'Saving a shop name lets this member post new listings.')) ?></span></label>
-<label class="check"><input type="checkbox" name="seller_verified" value="1" <?= $r['seller_verified']?'checked':'' ?>> <span><?= e(t('adm_seller_verified')) ?></span></label>
+<p class="hint"><?= e(L('أدِر الصلاحيات الحالية هنا، وراجع طلبات البائعين الجدد في قائمة الطلبات.', 'Manage existing seller access here. Approve new applications in the review queue.')) ?>
+<a class="link" href="<?= e(url('/admin?tab=verify')) ?>"><?= e(L('طلبات الخبراء والباعة', 'Expert & seller requests')) ?></a></p>
+<?php if ($r['shop_name']!=='' || $r['seller_verified']): ?>
+<label><?= e(t('adm_shop_name')) ?><input name="shop_name" maxlength="120" value="<?= e($r['shop_name']) ?>"></label>
+<?php endif; ?>
+<?php if ($r['seller_verified']): ?>
+<input type="hidden" name="licence_controls" value="1">
+<label class="check"><input type="checkbox" name="seller_verified" value="1" checked> <span><?= e(t('adm_seller_verified')) ?></span></label>
+<?php endif; ?>
 <button class="btn small"><?= e(t('save')) ?></button></form></details>
+<?php if (seller_can_list($r)): ?>
+<details class="more"><summary><?= e(L('البائع المسجّل','Registered seller')) ?>
+<?php if ($r['seller_cr_number']!==''): ?> · <bdi><?= e($r['registered_name']) ?></bdi> · <bdi dir="ltr"><?= e($r['seller_cr_number']) ?></bdi><?php endif; ?></summary>
+<form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="seller_identity"><input type="hidden" name="id" value="<?= $id ?>">
+<p class="hint"><?= e(L('تظهر هذه البيانات في جميع إعلانات هذا البائع.', 'These details appear on all listings for this seller.')) ?></p>
+<label><?= e(L('اسم البائع كما ورد في السجل التجاري','Seller name as shown on the CR')) ?>
+<input name="registered_name" maxlength="200" required dir="auto" autocomplete="off" value="<?= e($r['registered_name']) ?>"></label>
+<label><?= e(L('رقم السجل التجاري','Commercial registration number')) ?>
+<input name="seller_cr_number" type="text" inputmode="numeric" dir="ltr" autocomplete="off" required minlength="4" maxlength="10"
+    pattern="[0-9٠-٩۰-۹০-৯०-९]{4,10}" value="<?= e($r['seller_cr_number']) ?>"></label>
+<a class="link" href="<?= e(SELLER_REGISTER_URL) ?>" target="_blank" rel="noopener noreferrer"><?= icon('world') ?> <?= e(L('البحث في السجل التجاري العُماني','Check the Oman Business Register')) ?></a>
+<label class="check"><input type="checkbox" name="cr_checked" value="1" required>
+<span><?= e(L('طابقت اسم البائع ورقمه مع السجل التجاري.', 'I checked the seller name and number against the commercial registration.')) ?></span></label>
+<button class="btn small"><?= e(t('save')) ?></button></form></details>
+<?php endif; ?>
 <div class="cta">
 <form method="post" class="inline"<?= $suspended?'':' data-confirm="'.e(sprintf(L('تعليق حساب %s؟ ستنتهي الجلسات وتُفصل الأجهزة وتُلغى عمليات الري المعتمدة المعلّقة.', 'Suspend %s? This ends sessions, unpairs devices and cancels pending approved watering runs.'),$r['name'])).'"' ?>>
 <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">

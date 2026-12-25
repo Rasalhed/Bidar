@@ -66,20 +66,28 @@ function market_area_label(array $listing,bool $compact=false): string
     return implode(dir_attr()==='rtl'?'، ':', ',array_filter(array_map('wilayat_name',$areas)));
 }
 
-/** Change only coverage. Keep the listing, photos, orders and moderation status. */
+/** Edit coverage and public contact details without changing photos, orders or moderation status. */
 function market_edit_areas(int $id,int $owner): void
 {
     if (is_post()) csrf_check();
     $listing=one('SELECT * FROM listings WHERE id=? AND user_id=?',[$id,$owner]);
     if (!$listing) { not_found(); return; }
     $areas=market_with_areas([$listing])[0]['areas'];
+    $contact=$listing;
     $err=[];
     if (is_post()) {
         if (post('act')!=='areas' || post('id')!==(string)$id) { not_found(); return; }
         $areas=market_area_input($_POST);
-        if ($areas) {
-            garden_tx(function () use ($id,$owner,$areas) {
-                q('UPDATE listings SET wilayat=? WHERE id=? AND user_id=?',[$areas[0],$id,$owner]);
+        if (!$areas) $err['wilayat']=market_area_error();
+        // Older forms omit contact fields. A submitted empty string explicitly clears one.
+        $changes=listing_contact_input($err);
+        $contact=$changes+$listing;
+        if (!$err) {
+            garden_tx(function () use ($id,$owner,$areas,$changes) {
+                q('UPDATE listings SET wilayat=?, website=COALESCE(?,website),
+                    contact_phone=COALESCE(?,contact_phone), contact_email=COALESCE(?,contact_email)
+                    WHERE id=? AND user_id=?',
+                    [$areas[0],$changes['website']??null,$changes['contact_phone']??null,$changes['contact_email']??null,$id,$owner]);
                 // A concurrent delete can remove the listing between opening and saving.
                 if (val('SELECT id FROM listings WHERE id=? AND user_id=?',[$id,$owner])) {
                     market_store_extras($id,$areas);
@@ -88,8 +96,7 @@ function market_edit_areas(int $id,int $owner): void
             flash('ok',t('saved'));
             redirect('/my-listings');
         }
-        $err['wilayat']=market_area_error();
     }
-    page(L('تعديل الولايات','Edit wilayats'),view('market_area_edit',compact('listing','areas','err')),
+    page(L('تعديل الولايات وبيانات التواصل','Edit wilayats and contact details'),view('market_area_edit',compact('listing','areas','contact','err')),
         ['back'=>'/my-listings','noindex'=>true]);
 }

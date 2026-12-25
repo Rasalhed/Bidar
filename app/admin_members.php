@@ -18,6 +18,7 @@ function erase_member_account(int $id): void
         ];
         $files=detach_content_links($targets);
         q("DELETE FROM post_translations WHERE kind='expert' AND record_id=?",[$id]);
+        q('DELETE FROM seller_documents WHERE request_id IN (SELECT id FROM verif_requests WHERE user_id=?)',[$id]);
         foreach (all("SELECT doc_path FROM verif_requests WHERE user_id=? AND doc_path<>''",[$id]) as $r) $files[] = $r['doc_path'];
 
         // Leave other people's questions intact, with accurate best answers, reply and vote counts.
@@ -92,11 +93,25 @@ function admin_member_change(array $me, int $id, string $action): string
         erase_member_account($id);
         return L('حُذف حساب العضو نهائياً.', 'Member account permanently deleted.');
     }
+    if ($action==='seller_identity') {
+        garden_tx(function () use ($id) {
+            $member=expert_application_lock($id);
+            garden_require(seller_can_list($member),t('err_403'));
+            seller_record_registration($id,post('registered_name'),post('seller_cr_number'),post('cr_checked')==='1');
+        });
+        return t('saved');
+    }
     if ($action==='user') {
         $level = post('expert_level','invalid');
         garden_require($level==='' || isset(expert_levels()[$level]),L('اختر مستوى الخبير.', 'Choose an expert level.'));
         garden_tx(function () use ($admin,$id,$level) {
             $member = expert_application_lock($id);
+            // Member controls can edit or revoke an existing grant. All new
+            // access must go through the review of a specific seller request.
+            $shop=clip(post('shop_name',$member['shop_name']),120);
+            $licensed=post('seller_verified')==='1' || ($member['seller_verified'] && post('licence_controls')!=='1');
+            garden_require((!$licensed || $member['seller_verified']) && ($shop==='' || $member['shop_name']!=='' || $member['seller_verified']),
+                L('على البائع الجديد تقديم طلب مرفق بشهادة السجل التجاري.', 'New sellers must apply with their commercial registration certificate.'));
             $panel = post('panel_agronomists');
             $change = $level!==$member['expert_level'];
             $reviewed = $level!=='' && pref($id,'expert_approved_level')===$level;
@@ -121,7 +136,10 @@ function admin_member_change(array $me, int $id, string $action): string
                 set_pref($id,'founding_expert',$founding?'1':'0');
             }
             q('UPDATE users SET expert_level=?, seller_verified=?, shop_name=? WHERE id=? AND is_admin=0',
-                [$level,post('seller_verified')==='1'?1:0,clip(post('shop_name'),120),$id]);
+                [$level,(int)$licensed,$shop,$id]);
+            if (!$licensed && $shop==='' && $member['seller_cr_number']!=='') {
+                q("UPDATE users SET registered_name='',seller_cr_number='' WHERE id=?",[$id]);
+            }
         });
         return t('saved');
     }
@@ -187,7 +205,7 @@ function admin_members(array $me): void
     $per = 20;
     $total = (int)val("SELECT COUNT(*) FROM users WHERE $where",$args);
     $pg = min(page_no(),max(1,(int)ceil($total/$per)));
-    $rows = all("SELECT id,name,email,phone,is_admin,banned,expert_level,seller_verified,shop_name,created_at FROM users
+    $rows = all("SELECT id,name,email,phone,is_admin,banned,expert_level,seller_verified,shop_name,registered_name,seller_cr_number,created_at FROM users
         WHERE $where ORDER BY id DESC LIMIT $per OFFSET ".(($pg-1)*$per),$args);
     $pager = pager($total,$pg,$per,url($base));
     page(t('admin'),admin_nav('users').view('admin_members',compact('rows','search','status','states','total','pager','back')),['noindex'=>true]);

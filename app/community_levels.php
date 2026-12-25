@@ -131,7 +131,7 @@ function account_applications(array $user): array
     $uid=(int)$user['id'];
     $expert=one("SELECT status FROM verif_requests WHERE user_id=? AND kind='expert'
         ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, id DESC LIMIT 1",[$uid]);
-    $shop=one("SELECT status FROM verif_requests WHERE user_id=? AND kind='shop' ORDER BY id DESC LIMIT 1",[$uid]);
+    $shop=one("SELECT status,cr_number FROM verif_requests WHERE user_id=? AND kind='shop' ORDER BY id DESC LIMIT 1",[$uid]);
     $intent=pref($uid,'requested_level');
     $active=is_expert($user) ? $user['expert_level'] : '';
     $cards=[];
@@ -149,8 +149,13 @@ function account_applications(array $user): array
                 $path='';
             } else {
                 $path=$seller ? '/seller/apply' : '/expert/apply';
-                $badge=L('قيد المراجعة','Under review');
-                $action=L('عرض الطلب','View application');
+                if ($seller && $shop['cr_number']==='') {
+                    $badge=L('الطلب غير مكتمل','Application incomplete');
+                    $action=L('أضف بيانات السجل التجاري','Add your registration details');
+                } else {
+                    $badge=L('قيد المراجعة','Under review');
+                    $action=L('عرض الطلب','View application');
+                }
             }
         } elseif ($approved) {
             $badge=L('تمت الموافقة','Approved');

@@ -96,7 +96,13 @@ declare(strict_types=1);
         && pref($other,'founding_expert')==='' && pref($other,'expert_panel_review')==='' && pref($other,'expert_approved_level')==='',
         'revocation removes access and retires unreviewed changes');
     $seller = ins("INSERT INTO verif_requests (user_id,kind,note,created_at) VALUES (?,'seller',?,?)",[$other,'Seller credentials',now()]);
-    expert_application_decide($me,$seller,true,'certified');
+    rejected(fn()=>expert_application_decide($me,$seller,true,crChecked:true,registeredName:'Oasis Trading'),'old licence requests need a certificate');
+    ob_start();
+    imagepng(imagecreatetruecolor(40,40));
+    $certificate=ob_get_clean();
+    seller_request_submit($other,'seller','1234567','Synthetic licence',$certificate);
+    $seller=(int)seller_application_pending($other,'seller')['id'];
+    expert_application_decide($me,$seller,true,'certified',crChecked:true,registeredName:'Oasis Trading');
     verify(val('SELECT seller_verified FROM users WHERE id=?',[$other]) && val('SELECT expert_level FROM users WHERE id=?',[$other])==='',
         'seller approvals stay separate from expert permissions');
     q("UPDATE users SET expert_level='field' WHERE id=?",[$other]);

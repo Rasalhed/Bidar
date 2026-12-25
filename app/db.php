@@ -164,6 +164,13 @@ function schema_sql2(): array
       id $pk, user_id INT NOT NULL, kind VARCHAR(10) NOT NULL, level VARCHAR(10) NOT NULL DEFAULT '', note TEXT, doc_path VARCHAR(190) NOT NULL DEFAULT '',
       status VARCHAR(10) NOT NULL DEFAULT 'open', decided_by INT NOT NULL DEFAULT 0, created_at INT NOT NULL
     )$tail";
+    // Certificates must never have public upload URLs. Fetch bytes only when
+    // a signed-in admin opens a pending application, never in a queue query.
+    $binary = $my ? 'MEDIUMBLOB' : 'BLOB';
+    $t[] = "CREATE TABLE IF NOT EXISTS seller_documents (
+      request_id INT NOT NULL, purpose VARCHAR(12) NOT NULL, extension VARCHAR(4) NOT NULL,
+      contents $binary NOT NULL, PRIMARY KEY(request_id,purpose)
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS events (
       id $pk, title_ar VARCHAR(200) NOT NULL DEFAULT '', title_en VARCHAR(200) NOT NULL DEFAULT '', body_ar TEXT, body_en TEXT, starts_at INT NOT NULL,
       place VARCHAR(160) NOT NULL DEFAULT '', group_id INT NOT NULL DEFAULT 0, link VARCHAR(255) NOT NULL DEFAULT '', created_at INT NOT NULL
@@ -354,6 +361,16 @@ function schema6_columns(): array
         'care_trees' => ['plant_id' => 'INT NOT NULL DEFAULT 0'],
         'diagnoses' => ['plant_id' => 'INT NOT NULL DEFAULT 0'],
         'questions' => ['plant_id' => 'INT NOT NULL DEFAULT 0', 'plant_note' => 'TEXT'],
+        'listings' => [
+            'website' => "VARCHAR(500) NOT NULL DEFAULT ''",
+            'contact_phone' => "VARCHAR(32) NOT NULL DEFAULT ''",
+            'contact_email' => "VARCHAR(254) NOT NULL DEFAULT ''",
+        ],
+        'users' => [
+            'registered_name' => "VARCHAR(200) NOT NULL DEFAULT ''",
+            'seller_cr_number' => "VARCHAR(20) NOT NULL DEFAULT ''",
+        ],
+        'verif_requests' => ['cr_number' => "VARCHAR(20) NOT NULL DEFAULT ''"],
     ];
 }
 
@@ -389,6 +406,9 @@ function schema_current(): bool
         db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
         db()->query('SELECT digest,kind,record_id,translated,lease,lease_until,updated_at FROM post_translations WHERE 1=0');
         db()->query('SELECT s.status,d.ends_at,r.user_id,b.edition,b.event_id,b.art,b.country,b.place_ar FROM event_submissions s,event_details d,event_registrations r,event_editions b WHERE 1=0');
+        db()->query('SELECT l.website,l.contact_phone,l.contact_email,u.registered_name,u.seller_cr_number,
+            v.cr_number,d.request_id,d.purpose,d.extension,d.contents
+            FROM listings l,users u,verif_requests v,seller_documents d WHERE 1=0');
         db()->query('SELECT listing_id,wilayat FROM listing_wilayats WHERE 1=0');
         db()->query('SELECT id,quote_id,revision,crop,question,answer,status,updated_at FROM expert_lessons WHERE 1=0');
         db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');

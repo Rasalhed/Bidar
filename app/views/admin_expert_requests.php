@@ -4,6 +4,7 @@
     $shop = $v['kind']==='shop';
     $profile = null;
     $invalid = false;
+    $missing = !$expert && !seller_request_complete($v);
     try { $profile = $shop ? seller_application_read($v) : expert_application_read($v); }
     catch (DomainException $e) { $invalid=true; }
     $requested = $expert ? ($profile['requested_level'] ?? pref((int)$v['user_id'],'requested_level')) : '';
@@ -36,15 +37,37 @@
 <?php endif; ?>
 <?php else: ?>
 <?= nl2p((string)$v['note']) ?>
-<?php if ($v['doc_path']!==''): ?><p><a href="<?= e(url('/uploads/'.$v['doc_path'])) ?>" target="_blank" rel="noopener"><?= e(L('المستند','Document')) ?></a></p><?php endif; ?>
+<?php if ($expert && !empty($v['doc_path'])): ?><p><a href="<?= e(url('/uploads/'.$v['doc_path'])) ?>" target="_blank" rel="noopener"><?= e(L('المستند','Document')) ?></a></p><?php endif; ?>
+<?php endif; ?>
+<?php if ($missing): ?>
+<p class="notice"><?= e(L('لا يمكن قبول الطلب قبل إرفاق رقم السجل التجاري وشهادته.', 'This application needs a CR number and certificate before approval.')) ?></p>
+<?php elseif (!$expert): ?>
+<div class="card stack">
+    <strong><?= e(L('رقم السجل التجاري','Commercial registration number')) ?> · <bdi dir="ltr"><?= e($v['cr_number']) ?></bdi></strong>
+    <p><?= e(L('طابق الشهادة مع السجل الرسمي قبل الموافقة.', 'Check the certificate against the official register before approving.')) ?></p>
+    <div class="cta">
+        <a class="link" href="<?= e(url('/admin/seller-document?id='.(int)$v['id'].'&purpose=cr')) ?>"><?= icon('note') ?> <?= e(L('تنزيل الشهادة','Download certificate')) ?></a>
+        <?php if (!empty($v['has_licence'])): ?>
+        <a class="link" href="<?= e(url('/admin/seller-document?id='.(int)$v['id'].'&purpose=licence')) ?>"><?= icon('note') ?> <?= e(L('تنزيل مستند الترخيص','Download licence document')) ?></a>
+        <?php endif; ?>
+        <a class="link" href="<?= e(SELLER_REGISTER_URL) ?>" target="_blank" rel="noopener noreferrer"><?= icon('world') ?> <?= e(L('البحث في السجل التجاري العُماني','Check the Oman Business Register')) ?></a>
+    </div>
+</div>
 <?php endif; ?>
 <?php if ($v['banned']): ?>
 <p class="notice"><?= e(L('لا يمكن قبول طلب حساب معلّق.', 'Suspended accounts cannot be approved.')) ?></p>
 <?php endif; ?>
 <form method="post" class="xa-choice"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$v['id'] ?>">
-<?php if (!$invalid && !$v['banned']): ?>
+<?php if (!$invalid && !$v['banned'] && !$missing): ?>
 <?php if ($expert): ?>
 <div class="form"><?= view('admin_expert_level',['account'=>(int)$v['user_id'],'level'=>$v['expert_level'],'application'=>true]) ?></div>
+<?php else: ?>
+<label><?= e(L('اسم البائع كما ورد في السجل التجاري','Seller name as shown on the CR')) ?>
+<input name="registered_name" maxlength="200" required dir="auto" autocomplete="off"
+    value="<?= e(($v['seller_cr_number']??'')===$v['cr_number'] ? $v['registered_name'] : '') ?>">
+<span class="hint"><?= e(L('تظهر هذه البيانات في جميع إعلانات هذا البائع.', 'These details appear on all listings for this seller.')) ?></span></label>
+<label class="check"><input type="checkbox" name="cr_checked" value="1" required>
+<span><?= e(L('تحققت من أن السجل التجاري ساري المفعول ويطابق منشأة مقدّم الطلب.', 'I checked that the registration is active and matches the applicant’s business.')) ?></span></label>
 <?php endif; ?>
 <button class="btn small" name="act" value="verif_ok"><?= e(t('adm_approve')) ?></button>
 <?php endif; ?>

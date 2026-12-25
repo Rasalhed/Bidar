@@ -23,6 +23,8 @@ declare(strict_types=1);
     $_POST['panel_agronomists']='3';
     $_POST['founding_expert']='1';
     rejected(fn()=>admin_member_change(['id'=>$keep,'is_admin'=>1],$id,'user'),'a forged admin cannot approve a panel decision');
+    rejected(fn()=>admin_member_change($me,$id,'user'),'member management cannot grant seller status without a CR review');
+    q("UPDATE users SET shop_name='Existing shop',seller_verified=1 WHERE id=?",[$id]);
     $count = active_founding_experts();
     admin_member_change($me,$id,'user');
     verify(active_founding_experts()===$count+1 && pref($id,'founding_expert')==='1','admin can add a verified founder');
@@ -37,6 +39,17 @@ declare(strict_types=1);
     $member = session_user($id,'');
     verify($member['expert_level']==='certified' && $member['seller_verified'] && !$member['is_admin'],'expert and seller controls never grant administrator access');
 
+    $_POST=['registered_name'=>'مشاتل الواحة','seller_cr_number'=>'١٢٣٤٥٦٧'];
+    rejected(fn()=>admin_member_change($me,$id,'seller_identity'),'changing seller identity requires registration confirmation');
+    $_POST['cr_checked']='1';
+    rejected(fn()=>admin_member_change($me,$keep,'seller_identity'),'CR entry cannot turn a member into a seller');
+    rejected(fn()=>admin_member_change(['id'=>$keep,'is_admin'=>1],$id,'seller_identity'),'members cannot set their registered seller identity');
+    admin_member_change($me,$id,'seller_identity');
+    $seller=session_user($id,'');
+    verify($seller['registered_name']==='مشاتل الواحة' && $seller['seller_cr_number']==='1234567'
+        && $seller['shop_name']==='Example','admin can complete the CR for an existing seller without renaming the shop');
+    $_POST['registered_name']='';
+    rejected(fn()=>admin_member_change($me,$id,'seller_identity'),'cannot blank the registered name');
     $token = bin2hex(random_bytes(32));
     q('INSERT INTO resets (user_id,token_hash,expires) VALUES (?,?,?)',[$id,'fixture',now()+900]);
     $zone = ins("INSERT INTO garden_zones (user_id,name,settings,secret_hash,created_at) VALUES (?,'Demo','{}',?,?)",

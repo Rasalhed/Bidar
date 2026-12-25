@@ -112,7 +112,7 @@
   /* ---------- unfinished text is kept on this device ---------- */
   $$('form[data-draft]').forEach(form => {
     const key = 'bidar-draft-' + form.dataset.draft;
-    const fields = () => [...form.elements].filter(f => f.name && !['hidden', 'file', 'submit', 'password'].includes(f.type) && f.name !== 'keep[]');
+    const fields = () => [...form.elements].filter(f => f.name && !f.hasAttribute('data-no-draft') && !['hidden', 'file', 'submit', 'password'].includes(f.type) && f.name !== 'keep[]');
     const saved = store.get(key);
     if (saved && Date.now() - saved.at < 7 * 864e5 && !$('[data-errors]')) {
       let used = false;

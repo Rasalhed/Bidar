@@ -65,7 +65,7 @@ function admin_extra(string $tab, array $me): void
             case 'verif_ok': case 'verif_no':
                 $approve = $act==='verif_ok';
                 try {
-                    $v = expert_application_decide($me,$id,$approve,post('expert_level'),post('panel_agronomists'),post('founding_expert')==='1');
+                    $v = expert_application_decide($me,$id,$approve,post('expert_level'),post('panel_agronomists'),post('founding_expert')==='1',post('cr_checked')==='1',post('registered_name'));
                 } catch (DomainException $e) {
                     flash('err',$e->getMessage());
                     redirect('/admin?tab=verify');
@@ -154,7 +154,9 @@ function admin_extra(string $tab, array $me): void
         $top = all("SELECT crop, COUNT(*) c FROM questions WHERE crop <> '' GROUP BY crop ORDER BY c DESC LIMIT 5");
         if ($top) { echo '<div class="card"><h2>' . e(L('أكثر المحاصيل سؤالاً', 'Most asked crops')) . '</h2><ul class="rows">'; foreach ($top as $t) echo '<li>' . e(crop_name($t['crop'])) . ' · ' . (int)$t['c'] . '</li>'; echo '</ul></div>'; }
     } elseif ($tab === 'verify') {
-        $rows = all("SELECT v.*,u.name,u.email,u.wilayat,u.expert_level,u.banned
+        $rows = all("SELECT v.*,u.name,u.email,u.wilayat,u.expert_level,u.banned,u.registered_name,u.seller_cr_number,
+                EXISTS(SELECT 1 FROM seller_documents d WHERE d.request_id=v.id AND d.purpose='cr' AND LENGTH(d.contents)>0) AS has_certificate,
+                EXISTS(SELECT 1 FROM seller_documents d WHERE d.request_id=v.id AND d.purpose='licence') AS has_licence
             FROM verif_requests v JOIN users u ON u.id=v.user_id
             WHERE v.status='open' AND u.is_admin=0 ORDER BY v.id");
         echo view('admin_expert_requests',compact('rows'));

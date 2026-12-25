@@ -10,8 +10,9 @@
 <section class="card stack">
 <h2><?= icon('check') ?> <?= e(L('تم قبول طلب البائع.', 'Your seller application was approved.')) ?></h2>
 <?php if ($u['shop_name']!==''): ?><strong dir="auto"><?= e($u['shop_name']) ?></strong><?php endif; ?>
+<?= seller_public_identity($u) ?>
 </section>
-<?php elseif ($pending): ?>
+<?php elseif ($pending && !$incomplete): ?>
 <section class="card stack" role="status">
 <h2><?= icon('clock') ?> <?= e(L('قيد المراجعة','Under review')) ?></h2>
 <?= errs($err) ?>
@@ -20,11 +21,13 @@
 </section>
 <?php else: ?>
 <?php if ($declined): ?><p class="notice"><?= e(L('لم يُقبل طلب البائع. يمكنك تعديله وإعادة التقديم.', 'Your seller application was declined. You can revise and resubmit.')) ?></p><?php endif; ?>
-<form class="card form" method="post" action="<?= e(url('/seller/apply')) ?>">
+<?php if ($incomplete): ?><p class="notice"><?= e(seller_missing_message()) ?></p><?php endif; ?>
+<form class="card form" method="post" enctype="multipart/form-data" action="<?= e(url('/seller/apply')) ?>">
 <?= csrf_field() ?><?= errs($err) ?>
 <label><?= e(t('adm_shop_name')) ?>
 <input name="shop_name" value="<?= e($fields['shop_name']) ?>" dir="auto" autocomplete="organization" required minlength="2" maxlength="120">
 <span class="hint"><?= e(L('سيظهر اسم المحل على إعلاناتك بعد موافقة الإدارة.', 'Your shop name will appear on your listings after admin approval.')) ?></span></label>
+<?= view('seller_registration',compact('number')) ?>
 <label><?= e(L('ماذا تبيع؟', 'What do you sell?')) ?>
 <textarea name="note" rows="4" dir="auto" minlength="10" maxlength="800" required><?= e($fields['note']) ?></textarea>
 <span class="hint"><?= e(L('ملاحظة خاصة للإدارة','Private note for the review team')) ?></span></label>

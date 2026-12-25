@@ -114,6 +114,8 @@ from forum_delete import run_forum_delete
 run_forum_delete(farmer, buyer, slug, db)
 from market_areas import run_market_areas
 run_market_areas(farmer, buyer, db)
+from listing_website import run_listing_website
+run_listing_website(farmer, buyer, db)
 from signup_levels import run_signup_levels
 run_signup_levels(db, buyer)
 from wilayat_options import run_wilayat_options

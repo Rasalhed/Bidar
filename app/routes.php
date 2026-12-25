@@ -129,6 +129,7 @@ function dispatch(): void
         case '/guides': h_guides(); break;
         case '/experts': h_experts(); break;
         case '/report': h_report(); break;
+        case '/admin/seller-document': h_seller_document(); break;
         case '/admin': h_admin(); break;
         case '/terms': case '/privacy': case '/about': h_static(ltrim($path, '/')); break;
         case '/manifest.webmanifest': h_manifest(); break;

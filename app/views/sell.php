@@ -6,8 +6,10 @@
 <label><?= e(L('ماذا تبيع؟', 'What are you selling?')) ?><input name="title"<?= fattr('title', $err) ?> value="<?= e($v['title']) ?>" required minlength="3" maxlength="160" placeholder="<?= e(L('مثال: شتلات ليمون عماني مطعّمة', 'For example: grafted Omani lime seedlings')) ?>"><?= ferr('title', $err) ?></label>
 <div class="row2"><label><span><?= e(t('f_price')) ?> <span class="optional"><?= e(L('(اتركه فارغاً ليُسأل عنه)', '(leave blank for “ask the seller”)')) ?></span></span><input name="price"<?= fattr('price', $err) ?> value="<?= e($v['price']) ?>" inputmode="decimal" dir="ltr" placeholder="0.000"><?= ferr('price', $err) ?></label><label><?= e(t('f_unit')) ?><select name="unit"><?= opts(units(), $v['unit']) ?></select></label></div>
 <label><?= e(t('f_description')) ?><textarea name="description"<?= fattr('description', $err) ?> rows="4" required minlength="10" maxlength="5000" placeholder="<?= e(L('الصنف والعمر والكمية المتوفرة', 'Variety, age and how much is available')) ?>"><?= e($v['description']) ?></textarea><?= ferr('description', $err) ?></label>
+<?= view('listing_contact_fields',['contact'=>$v,'err'=>$err]) ?>
 <?= view('market_areas',compact('areas','err')) ?>
 <fieldset><legend><?= e(t('f_pickup')) ?></legend><?php foreach (pickups() as $k => $n): ?><label class="check"><input type="checkbox" name="pickup[]" value="<?= e($k) ?>" <?= in_array($k, $pk, true) ? 'checked' : '' ?>><span><?= e(L($n[0], $n[1])) ?></span></label><?php endforeach; ?></fieldset>
-<p class="notice info"><?= e(L('من يرى رقمك؟ الأعضاء المسجّلون فقط، وبعد الضغط على «تواصل مع البائع». لا يظهر للزوار ولا لمحركات البحث.', 'Who sees your number? Only signed-in members, after they choose “Contact the seller”. Visitors and search engines never see it.')) ?></p>
+<p class="notice info"><?= e(L('يظهر رقم هاتف حسابك للأعضاء المسجّلين فقط بعد اختيار «تواصل مع البائع»، إلا إذا أضفته أيضاً إلى بيانات التواصل العامة.',
+    'Only signed-in members who choose “Contact the seller” see your account phone number, unless you also enter it in the public fields above.')) ?></p>
 <?= post_translation_notice() ?>
 <button class="btn block" type="submit"><?= e(t('publish_listing')) ?></button><p class="muted small"><?= e(t('listing_free_note')) ?></p></form></div>

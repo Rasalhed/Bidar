@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/seller_documents.php';
+
 // Only admins can approve a shop name or a restricted-product licence.
 // Both allow ordinary listings. A shop approval never confers a licence.
 function seller_can_list(array $user): bool
@@ -8,9 +10,9 @@ function seller_can_list(array $user): bool
     return empty($user['banned']) && (!empty($user['seller_verified']) || trim($user['shop_name'] ?? '')!=='');
 }
 
-function seller_application_pending(int $uid): ?array
+function seller_application_pending(int $uid,string $kind='shop'): ?array
 {
-    return one("SELECT * FROM verif_requests WHERE user_id=? AND kind='shop' AND status='open' ORDER BY id DESC LIMIT 1",[$uid]);
+    return one("SELECT * FROM verif_requests WHERE user_id=? AND kind=? AND status='open' ORDER BY id DESC LIMIT 1",[$uid,$kind]);
 }
 
 function seller_application_fields(array $values): array
@@ -36,19 +38,37 @@ function seller_application_read(array $request): array
     return seller_application_fields($fields);
 }
 
-function seller_application_submit(int $uid,array $values): void
+function seller_application_submit(int $uid,array $values,?string $certificate=null): void
 {
-    $fields = seller_application_fields($values);
-    garden_tx(function () use ($uid,$fields) {
-        $member = expert_application_lock($uid);
-        garden_require(!$member['banned'] && val("SELECT 1 FROM users WHERE id=? AND seller_verified=0 AND shop_name=''",[$uid]),t('err_403'));
-        garden_require(!seller_application_pending($uid),
+    $fields=seller_application_fields($values);
+    seller_request_submit($uid,'shop',$values['cr_number']??null,garden_json($fields),$certificate);
+}
+
+// Both kinds can grant access to listings. Neither can skip the CR check.
+// A member can replace an incomplete legacy request with a fresh review ID.
+function seller_request_submit(int $uid,string $kind,mixed $number,string $note,?string $certificate,?string $licence=null): void
+{
+    garden_require(in_array($kind,['shop','seller'],true));
+    $number=seller_cr_number($number);
+    garden_tx(function () use ($uid,$kind,$number,$note,$certificate,$licence) {
+        $member=expert_application_lock($uid);
+        $pending=seller_application_pending($uid,$kind);
+        garden_require(!$member['banned'] && ($kind==='shop'
+            ? ($member['shop_name']==='' && (!$member['seller_verified'] || $pending))
+            : !$member['seller_verified']),t('err_403'));
+        garden_require(!$pending || !seller_request_complete($pending),
             L('طلبك قيد المراجعة بالفعل.', 'Your application is already under review.'));
-        $key = 'verif:'.$uid;
+        $key='verif:'.$uid;
         garden_require(throttle_count($key,86400)<3,t('err_toomany'));
+        if ($pending) {
+            q("UPDATE verif_requests SET status='replaced' WHERE user_id=? AND kind=? AND status='open' AND (cr_number='' OR id=?)",
+                [$uid,$kind,$pending['id']]);
+            q('DELETE FROM seller_documents WHERE request_id=?',[$pending['id']]);
+        }
+        $id=ins("INSERT INTO verif_requests (user_id,kind,level,note,cr_number,status,created_at) VALUES (?,?,?,?,?,'open',?)",
+            [$uid,$kind,$kind==='shop'?'shop-v1':'',$note,$number,now()]);
+        seller_request_documents($id,$certificate,$licence);
         throttle_hit($key);
-        q("INSERT INTO verif_requests (user_id,kind,level,note,status,created_at) VALUES (?,'shop','shop-v1',?,'open',?)",
-            [$uid,garden_json($fields),now()]);
     });
 }
 
@@ -61,28 +81,33 @@ function h_seller_apply(): void
     $approved = !$pending && seller_can_list($u);
     $err = [];
     $fields = ['shop_name'=>'','note'=>''];
+    $number='';
+    $incomplete=$pending && !seller_request_complete($pending);
     $declined = false;
     if ($pending) {
+        $number=$pending['cr_number'];
         try { $fields = seller_application_read($pending); }
         catch (DomainException $e) { $err[] = $e->getMessage(); }
     } elseif (!$approved) {
         $latest = one("SELECT * FROM verif_requests WHERE user_id=? AND kind='shop' ORDER BY id DESC LIMIT 1",[$uid]);
         $declined = ($latest['status'] ?? '')==='rejected';
         if ($declined) {
+            $number=$latest['cr_number'];
             try { $fields = seller_application_read($latest); }
             catch (DomainException $e) { $err[] = $e->getMessage(); }
         }
     }
     if (is_post()) {
         csrf_check();
-        if ($pending || $approved) redirect('/seller/apply');
+        if (($pending && !$incomplete) || $approved) redirect('/seller/apply');
+        $number=post('cr_number');
         $fields = ['shop_name'=>post('shop_name'),'note'=>post('note')];
         try {
-            seller_application_submit($uid,$fields);
+            seller_application_submit($uid,$fields+['cr_number'=>$number],seller_upload('cr_certificate'));
             redirect('/seller/apply');
         } catch (DomainException $e) { $err[] = $e->getMessage(); }
     }
     $title = L('طلب بائع','Seller application');
-    page($title,view('seller_apply',compact('title','u','approved','pending','declined','fields','err')),
+    page($title,view('seller_apply',compact('title','u','approved','pending','declined','fields','err','incomplete','number')),
         ['noindex'=>true,'back'=>'/account']);
 }

@@ -301,31 +301,44 @@ function h_quote(int $id): void
 /** Request verification as expert or seller (#10, #41). Documents are checked by admin; never public. */
 function h_verify(): void
 {
-    $u = require_login(); $err = [];
+    header('Cache-Control: private, no-store');
+    $u=require_login();
+    $uid=(int)$u['id'];
+    $err=[];
+    $pending=seller_application_pending($uid,'seller');
+    $incomplete=$pending && !seller_request_complete($pending);
+    $number=$pending['cr_number']??'';
+    $note=$pending['note']??'';
     if (is_post()) {
         csrf_check();
         if (post('kind')!=='seller') redirect('/expert/apply');
-        $note = clip(post('note'), 800);
-        if (mb_strlen($note) < 10) $err[] = t('err_body_len');
-        $doc = '';
-        if (!$err && !empty($_FILES['doc']['name'])) { $doc = save_document('doc', $err); }
-        if (throttle_count('verif:' . $u['id'], 86400) >= 3) $err[] = t('err_toomany');
-        if (!$err) {
-            throttle_hit('verif:' . $u['id']);
-            ins('INSERT INTO verif_requests (user_id,kind,level,note,doc_path,status,created_at) VALUES (?,?,?,?,?,?,?)', [$u['id'], 'seller', '', $note, (string)$doc, 'open', now()]);
+        $number=post('cr_number');
+        $note=post('note');
+        try {
+            garden_require(mb_check_encoding($note,'UTF-8') && mb_strlen($note)>=10 && mb_strlen($note)<=800,t('err_body_len'));
+            seller_request_submit($uid,'seller',$number,$note,seller_upload('cr_certificate'),seller_upload('doc'));
             flash('ok', L('وصل طلبك وسيراجعه فريق بيدار.', 'Your request was received and will be reviewed.'));
             redirect('/account');
-        }
+        } catch (DomainException $e) { $err[]=$e->getMessage(); }
     }
     ob_start(); ?>
 <div class="card narrow"><h1><?= e(L('طلب توثيق', 'Request verification')) ?></h1><?= errs($err) ?>
 <a class="btn ghost" href="<?= e(url('/expert/apply')) ?>"><?= e(L('تقديم طلب خبير','Apply as an expert')) ?> <?= icon('forward') ?></a>
 <h2><?= e(L('بائع مبيدات مرخص', 'Licensed pesticide seller')) ?></h2>
+<?php if ($u['is_admin']): ?>
+<p class="notice"><?= e(L('للتقديم، استخدم حساب عضو عادي.', 'Use a member account to apply.')) ?></p>
+<?php elseif ($u['seller_verified']): ?>
+<p class="notice"><?= e(L('تم توثيق ترخيصك مسبقاً.', 'Your licence is already verified.')) ?></p>
+<?php elseif ($pending && !$incomplete): ?>
+<p class="notice"><?= e(L('قيد المراجعة','Under review')) ?></p>
+<?php else: ?>
+<?php if ($incomplete): ?><p class="notice"><?= e(seller_missing_message()) ?></p><?php endif; ?>
 <form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?><input type="hidden" name="kind" value="seller">
-<label><?= e(L('بيانات الترخيص الحكومي', 'Government licence details')) ?><textarea name="note" rows="4" required maxlength="800"></textarea></label>
-<label><?= e(L('مستند داعم (صورة أو PDF، اختياري)', 'Supporting document (photo or PDF, optional)')) ?><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf"></label>
-<div class="notice"><?= e(L('المستندات يراها فريق بيدار فقط ولا تُنشر.', 'Documents are seen by the Bidar team only and never published.')) ?></div>
-<button class="btn" type="submit"><?= e(t('send')) ?></button></form></div>
+<?= view('seller_registration',compact('number')) ?>
+<label><?= e(L('بيانات الترخيص الحكومي', 'Government licence details')) ?><textarea name="note" dir="auto" rows="4" required minlength="10" maxlength="800"><?= e($note) ?></textarea></label>
+<label><?= e(L('مستند الترخيص الداعم (اختياري)', 'Supporting licence document (optional)')) ?><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf"></label>
+<button class="btn" type="submit"><?= e(t('send')) ?></button></form>
+<?php endif; ?></div>
 <?php page(L('طلب توثيق', 'Request verification'), ob_get_clean(), ['noindex' => true]);
 }
 
@@ -333,13 +346,14 @@ function h_verify(): void
 function h_shops(): void
 {
     $u = current_user(); $w = qs('w');
-    $rows = all('SELECT id,name,shop_name,phone,wilayat FROM users WHERE seller_verified = 1 AND banned = 0' . (isset(wilayats()[$w]) ? ' AND wilayat = ?' : '') . ' ORDER BY id', isset(wilayats()[$w]) ? [$w] : []);
+    $rows = all('SELECT id,name,shop_name,registered_name,seller_cr_number,phone,wilayat FROM users WHERE seller_verified = 1 AND banned = 0' . (isset(wilayats()[$w]) ? ' AND wilayat = ?' : '') . ' ORDER BY id', isset(wilayats()[$w]) ? [$w] : []);
     ob_start(); ?>
 <h1><?= e(L('المحلات الموثقة', 'Verified shops')) ?></h1>
 <div class="notice"><?= e(L('محلات تحققنا من ترخيصها. بيدار لا تأخذ عمولة على المبيدات. ملصق المنتج وتوصية المحل هما المرجع في الجرعات.', 'Shops whose licence we checked. Bidar takes no commission on pesticides. The product label and the shop\'s advice are the reference for doses.')) ?></div>
 <form class="filters" method="get"><?= view('wilayat_field',['name'=>'w','value'=>$w,'filter'=>true,'compact'=>true]) ?><button class="btn small"><?= e(t('filter')) ?></button></form>
 <?php if (!$rows): ?><div class="card center"><p><?= e(L('لا محلات موثقة بعد.', 'No verified shops yet.')) ?></p></div><?php endif; ?>
 <?php foreach ($rows as $s): ?><div class="card"><strong><?= e($s['shop_name'] !== '' ? $s['shop_name'] : $s['name']) ?></strong> <span class="muted small"><?= e(wilayat_name((string)$s['wilayat'])) ?></span>
+<?= seller_public_identity($s) ?>
 <div class="cta"><?php if ($u && $s['phone'] !== ''): ?><a class="btn small" href="tel:+<?= e($s['phone']) ?>"><?= e(L('اتصل', 'Call')) ?></a><?php endif; ?><a class="btn ghost small" href="<?= e(maps_link($s)) ?>" target="_blank" rel="noopener"><?= e(L('الاتجاهات', 'Directions')) ?></a></div></div><?php endforeach; ?>
 <?php page(L('المحلات الموثقة', 'Verified shops'), ob_get_clean());
 }
@@ -434,7 +448,7 @@ function h_my_listings(): void
 <?php foreach ($rows as $l): ?><div class="card"><a href="<?= e(url('/market/' . $l['id'])) ?>"><strong><?= listing_title_html((int)$l['id'],$l['title'],$l['status']) ?></strong></a> <span class="badge sand"><?= e($sn[$l['status']] ?? $l['status']) ?></span> <span class="muted small"><?= e(plural((int)val('SELECT COUNT(DISTINCT user_id) FROM taps WHERE listing_id = ?', [$l['id']]), ['طلب رقمك عضو واحد', 'طلب رقمك عضوان', 'طلب رقمك %d أعضاء', 'طلب رقمك %d عضواً'], ['%d member asked for your number', '%d members asked for your number'])) ?></span>
 <p class="small muted"><?= icon('pin') ?> <?= e(market_area_label($l)) ?></p>
 <form method="post" class="actions"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$l['id'] ?>">
-<a class="btn ghost small" href="<?= e(url('/my-listings?areas='.$l['id'])) ?>"><?= e(L('تعديل الولايات','Edit wilayats')) ?></a>
+<a class="btn ghost small" href="<?= e(url('/my-listings?areas='.$l['id'])) ?>"><?= e(L('تعديل الولايات وبيانات التواصل','Edit wilayats and contact details')) ?></a>
 <?php if ($l['status'] === 'active'): ?><button class="btn small" name="act" value="sold"><?= e(L('تم البيع', 'Mark sold')) ?></button><?php endif; ?>
 <?php if (in_array($l['status'], ['active', 'expired'], true)): ?><button class="btn ghost small" name="act" value="renew"><?= e(L('تجديد 30 يوماً', 'Renew 30 days')) ?></button><?php endif; ?>
 <button class="btn ghost small" name="act" value="delete" data-confirm="<?= e(t('confirm_delete')) ?>"><?= e(t('delete')) ?></button></form></div><?php endforeach; ?>

@@ -129,8 +129,27 @@ s, h, _ = req(u, qurl or '/questions/1', {'csrf': tok, 'act': 'answer', 'body': 
 check('answer posted', s == 302, str(s))
 s, h, _ = req(a, '/admin?tab=users&s=salim'); uid = re.search(r'name="id" value="(\d+)"', h)
 tok = csrf(h)
-s, h, _ = req(a, '/admin?tab=users', {'csrf': tok, 'act': 'user', 'id': uid.group(1), 'expert_level': 'certified', 'panel_agronomists': '2', 'seller_verified': '1', 'shop_name': 'Salim Garden'})
+s, h, _ = req(a, '/admin?tab=users', {'csrf': tok, 'act': 'user', 'id': uid.group(1), 'expert_level': 'certified', 'panel_agronomists': '2'})
 s, h, _ = req(a, '/experts'); check('verified expert listed', 'Salim' in h and 'badge ok' in h)
+
+# Seller approval and the additional licence for restricted goods are separate decisions.
+review = '/admin?tab=verify'
+certificate = [('cr_certificate', ('registration.png', 'image/png', png()))]
+for path, fields in [('/seller/apply', dict(shop_name='Salim Garden', note='We sell citrus seedlings.')),
+                     ('/verify', dict(kind='seller', note='Synthetic agricultural supply licence.'))]:
+    s, form, _ = req(u, path)
+    check(path + ' asks for a CR number and certificate', s == 200 and 'name="cr_number"' in form
+          and 'name="cr_certificate"' in form and 'multipart/form-data' in form)
+    s, _, _ = req(u, path, dict(fields, csrf=csrf(form), cr_number='٧١٨٤٩٣٢'), files=certificate)
+    check(path + ' accepts a certificate and Arabic digits', s == 302)
+    s, queue, _ = req(a, review)
+    request = re.search(r'name="id" value="(\d+)"', queue)
+    check(path + ' asks the reviewer to enter the registered name and check the CR', s == 200 and request
+          and '7184932' in queue and 'name="cr_checked"' in queue and 'name="registered_name"' in queue
+          and '/uploads/' not in queue)
+    s, _, _ = req(a, review, dict(csrf=csrf(queue), id=request.group(1), act='verif_ok',
+                                 cr_checked='1', registered_name='Salim Trading'))
+    check(path + ' approval retires the request', s == 302 and '7184932' not in req(a, review)[1])
 
 # --- listings
 s, h, _ = req(u, '/sell'); tok = csrf(h)
@@ -138,6 +157,10 @@ s, h, hd = req(u, '/sell', {'csrf': tok, 'category': 'plants', 'title': 'Lemon s
 check('listing posted', s == 302, str(s))
 lurl = hd.get('Location')
 s, h, _ = req(client(), lurl); check('visitor sees listing but not phone', s == 200 and '91234567' not in h and 'login' in h)
+check('public listing shows shop, registered seller and CR number',
+      all(value in h for value in ('Salim Garden', 'Salim Trading', '7184932')))
+check('public listing excludes private seller evidence', '/admin/seller-document' not in h
+      and 'Synthetic agricultural supply licence.' not in h and 'We sell citrus seedlings.' not in h)
 _o = signup('other-smoke@example.com', 'Other', '99000077')
 s, h, _ = req(_o, lurl); check('number hidden until tap', 'wa.me/96891234567' not in h)
 s, h, _ = req(_o, lurl + '?tap=1'); check('member sees WhatsApp contact after tap', 'wa.me/96891234567' in h)
@@ -177,15 +200,30 @@ s, application, _ = req(n, '/seller/apply')
 palms = {'category': 'plants', 'title': 'Young palms', 'price': '5', 'unit': 'tree', 'wilayat': 'sohar',
          'description': 'Palms ready for planting.', 'pickup[]': ['pickup']}
 check('seller gate retains CSRF protection', req(n, '/sell', dict(palms, csrf='bad'))[0] == 400)
-s, _, hd = req(n, '/seller/apply', {'csrf': csrf(application), 'shop_name': 'Nasser Nursery', 'note': 'We grow young palms in Sohar.'})
+shop = dict(csrf=csrf(application), shop_name='Nasser Nursery', note='We grow young palms in Sohar.',
+            cr_number='8264973', registered_name='Unreviewed Name')
+check('ordinary shop requires a certificate', req(n, '/seller/apply', shop)[0] == 200)
+check('shop cannot omit its CR number', req(n, '/seller/apply', dict(shop, cr_number=''), files=certificate)[0] == 200)
+check('shop rejects a malformed CR number', req(n, '/seller/apply', dict(shop, cr_number='82A4973'), files=certificate)[0] == 200)
+check('invalid shop submissions stay out of review', 'Nasser Nursery' not in req(a, review)[1])
+s, _, hd = req(n, '/seller/apply', shop, files=certificate)
 check('seller application submitted', s == 302 and hd.get('Location') == '/seller/apply')
 s, _, hd = req(n, '/sell', dict(palms, csrf=csrf(req(n, '/account')[1]), seller_verified='1', shop_name='Nasser Nursery'))
 check('pending seller cannot post directly or self-approve', s == 302 and hd.get('Location') == '/seller/apply'
       and 'Young palms' not in req(client(), '/market')[1])
 s, queue, _ = req(a, '/admin?tab=verify')
 request = re.search(r'Nasser Nursery.*?name="id" value="(\d+)"', queue, re.S)
-check('shop application reaches admin review', s == 200 and bool(request))
-s, _, hd = req(a, '/admin?tab=verify', {'csrf': csrf(queue), 'act': 'verif_ok', 'id': request.group(1)})
+check('shop application reaches admin review without a self-approved name',
+      s == 200 and bool(request) and 'Unreviewed Name' not in queue)
+decision = dict(csrf=csrf(queue), act='verif_ok', id=request.group(1), registered_name='Nasser Trading')
+req(a, review, decision)
+check('unchecked CR cannot unlock ordinary listings', 'Nasser Nursery' in req(a, review)[1]
+      and req(n, '/sell')[2].get('Location') == '/seller/apply')
+for invalid in ('', 'Nasser\nTrading'):
+    req(a, review, dict(decision, cr_checked='1', registered_name=invalid))
+    check('shop stays pending without a valid registered name', 'Nasser Nursery' in req(a, review)[1]
+          and req(n, '/sell')[2].get('Location') == '/seller/apply')
+s, _, hd = req(a, review, dict(decision, cr_checked='1'))
 check('admin accepts seller application', s == 302)
 s, h, _ = req(n, '/sell')
 check('approval unlocks listing form', s == 200 and 'name="category"' in h)
@@ -193,6 +231,8 @@ s, _, hd = req(n, '/sell', dict(palms, csrf=csrf(h)))
 check('approved email-only seller can post', s == 302 and hd.get('Location', '').startswith('/market/'))
 req(_o, '/lang/en')
 s, item, _ = req(_o, hd['Location'] + '?tap=1')
+check('ordinary listing shows the approved business details alongside the shop name',
+      all(value in item for value in ('Nasser Nursery', 'Nasser Trading', '8264973')) and 'Unreviewed Name' not in item)
 check('no empty seller contact links', s == 200 and 'The seller hasn’t added a phone number.' in item and 'href="tel:+"' not in item)
 s, h, _ = req(n, '/sell'); s, h, _ = req(n, '/sell', {'csrf': csrf(h), 'category': 'chem', 'title': 'Pesticide', 'wilayat': 'sohar', 'description': 'Some pesticide to sell now.', 'ministry_reg': 'ABC-1'})
 check('shop approval alone cannot list chemicals', s == 200 and 'flash err' in h)

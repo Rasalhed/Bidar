@@ -9,13 +9,62 @@ for t in ['dashboard', 'verify', 'groups', 'alerts', 'events', 'review', 'switch
 s, h, _ = req(u, '/admin?tab=dashboard'); check('non-admin blocked', s in (302, 403), s)
 s, h, hd = req(adm, '/admin?tab=dashboard&csv=users'); check('CSV export users', s == 200 and 's4@example.com' in h and 'text/csv' in (hd.get('Content-Type') or ''))
 
-# verification flow
-s, h, _ = req(v, '/verify'); s, _, _ = req(v, '/verify', {'csrf': csrf(h), 'kind': 'seller', 'note': 'Licensed shop number 12345 in Barka'}, files=[('doc', ('lic.png', 'image/png', png()))])
-s, h, _ = req(adm, '/admin?tab=verify'); check('request in admin queue', 'Seller Four' in h)
-vid = re.search(r'name="id" value="(\d+)"', h).group(1); s, _, _ = req(adm, '/admin?tab=verify', {'csrf': csrf(h), 'act': 'verif_ok', 'id': vid})
-check('seller verified after approval', db.execute("select seller_verified from users where email='s4b@example.com'").fetchone()[0] == 1)
+# A restricted-product licence cannot bypass the ordinary shop's CR requirement.
+seller_id = db.execute("SELECT id FROM users WHERE email='s4b@example.com'").fetchone()[0]
+seller_details = 'SELECT shop_name,seller_verified,registered_name,seller_cr_number FROM users WHERE id=?'
+members = '/admin?tab=users'
+req(adm, members, dict(csrf=csrf(req(adm, members)[1]), act='user', id=seller_id,
+                       expert_level='', shop_name='Unreviewed shop', seller_verified='1',
+                       registered_name='Unreviewed Name', seller_cr_number='1234567'))
+check('member controls cannot directly grant seller privileges',
+      db.execute(seller_details, (seller_id,)).fetchone() == ('', 0, '', ''))
+s, h, _ = req(v, '/verify')
+licence = dict(csrf=csrf(h), kind='seller', note='Synthetic licence for a shop in Barka',
+               cr_number='٦٤٢٨٥١٣', registered_name='Unreviewed Name')
+licence_file = ('doc', ('licence.png', 'image/png', png(50, 40)))
+certificate = ('cr_certificate', ('certificate.png', 'image/png', png()))
+evidence = [certificate, licence_file]
+check('licence document cannot replace the CR certificate', req(v, '/verify', licence, [licence_file])[0] == 200)
+check('licence needs a valid CR number', req(v, '/verify', dict(licence, cr_number='642A513'), evidence)[0] == 200)
+fake = [('cr_certificate', ('certificate.png', 'image/png', b'not an image'))]
+check('certificate content must match an accepted format', req(v, '/verify', licence, fake)[0] == 200)
+lookup = """SELECT r.id,r.cr_number,r.doc_path FROM verif_requests r JOIN users u ON r.user_id=u.id
+            WHERE u.email='s4b@example.com' AND r.kind='seller' AND r.status='open'"""
+check('failed licence submissions leave no open application', not db.execute(lookup).fetchone())
+s, _, _ = req(v, '/verify', licence, evidence)
+rows = db.execute(lookup).fetchall()
+check('one licence request stores normalised CR without public files', s == 302 and len(rows) == 1
+      and rows[0][1] == '6428513' and not rows[0][2])
+vid = rows[0][0]
+stored = db.execute('SELECT purpose FROM seller_documents WHERE request_id=? AND length(CAST(contents AS BLOB))>0', (vid,))
+check('certificate and supporting licence are separate private records', sorted(row[0] for row in stored) == ['cr', 'licence'])
+review = '/admin?tab=verify'
+s, h, _ = req(adm, review)
+check('private licence request reaches admin queue', s == 200 and 'Seller Four' in h and '6428513' in h
+      and 'name="registered_name"' in h and 'name="cr_checked"' in h and 'Unreviewed Name' not in h and '/uploads/' not in h)
+documents = [f'/admin/seller-document?id={vid}&purpose={purpose}' for purpose in ('cr', 'licence')]
+for document in documents:
+    check('review uses a private document link', document.replace('&', '&amp;') in h)
+    check('document unavailable to visitors, applicants and other members',
+          all(req(who, document)[0] in (302, 403, 404) for who in (client(), v, u)))
+    status, content, headers = req(adm, document)
+    check('admin document download is a non-cacheable attachment', status == 200 and content
+          and 'attachment' in headers.get('Content-Disposition', '') and 'no-store' in headers.get('Cache-Control', ''))
+decision = dict(csrf=csrf(h), act='verif_ok', id=vid, registered_name='Seller Four Trading')
+req(adm, review, decision)
+check('admin must confirm CR review before granting a licence', db.execute(lookup).fetchone()
+      and db.execute(seller_details, (seller_id,)).fetchone() == ('', 0, '', ''))
+for invalid in ('', 'X' * 300):
+    req(adm, review, dict(decision, cr_checked='1', registered_name=invalid))
+    check('licence stays pending without a valid registered name', db.execute(lookup).fetchone()
+          and db.execute(seller_details, (seller_id,)).fetchone() == ('', 0, '', ''))
+s, _, _ = req(adm, review, dict(decision, cr_checked='1'))
+check('licence approval saves the reviewed name and normalised CR', s == 302
+      and db.execute(seller_details, (seller_id,)).fetchone()[1:] == (1, 'Seller Four Trading', '6428513'))
+check('documents close when the licence is decided', all(req(adm, path)[0] == 404 for path in documents))
 db.close(); db = sqlite3.connect(os.path.join(os.path.dirname(__file__), '..', 'data', 'test.sqlite'))
 s, h, _ = req(u, '/shops'); check('verified shop listed', 'Seller Four' in h or 'shop' in h.lower())
+check('shop directory excludes private documents and notes', '/admin/seller-document' not in h and licence['note'] not in h)
 
 # groups: suggest -> approve
 s, h, _ = req(u, '/groups/new'); s, _, _ = req(u, '/groups/new', {'csrf': csrf(h), 'name': 'Barka lime growers', 'crop': 'lemon', 'wilayat': 'barka', 'about': 'Lime growers of Barka'})
