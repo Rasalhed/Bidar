@@ -6,20 +6,16 @@
   <?php if (current_user()): ?><a class="btn ghost small" href="<?= e(url('/quotes')) ?>"><?= icon('calendar') ?><?= e(L('حجوزاتي','My bookings')) ?></a><?php endif; ?>
   <p><?= e(L('اختر خبيراً وأرسل طلبك. يكتمل الحجز عندما تقبل الموعد والسعر المقترحين.', 'Choose an expert and send a request. Your booking is confirmed when you accept the proposed time and price.')) ?></p>
 </header>
-<?php if ($total): ?>
 <form class="xb-filters" method="get" action="<?= e(url('/experts')) ?>">
   <label class="field"><?= e(L('بحث','Search')) ?><input name="s" type="search" dir="auto" value="<?= e($query) ?>" maxlength="80" placeholder="<?= e(L('اسم أو محصول أو موضوع','Name, crop or topic')) ?>"></label>
   <label class="field"><?= e(L('التخصص','Expertise')) ?><select name="tag">
     <option value=""><?= e(L('كل التخصصات','All expertise')) ?></option>
     <?php foreach ($tags as $name): ?><option dir="auto" value="<?= e($name) ?>" <?= plain($tag)===plain($name)?'selected':'' ?>><?= e($name) ?></option><?php endforeach; ?>
   </select></label>
-  <label class="field"><?= e(L('ولاية الخبير','Expert’s wilayat')) ?><select name="wilayat">
-    <option value=""><?= e(L('جميع الولايات','All wilayats')) ?></option><?= opts(wilayats(),$wilayat) ?>
-  </select></label>
+  <?= view('wilayat_field',['label'=>L('ولاية الخبير','Expert’s wilayat'),'value'=>$wilayat,'filter'=>true]) ?>
   <button class="btn"><?= icon('search') ?><?= e(L('بحث','Search')) ?></button>
 </form>
 <?php if ($filtered): ?><div class="head"><strong><?= e(sprintf(L('النتائج (%d)','Results (%d)'),count($rows))) ?></strong><a class="link" href="<?= e(url('/experts')) ?>"><?= e(L('إزالة عوامل التصفية','Clear filters')) ?></a></div><?php endif; ?>
-<?php endif; ?>
 <?php if ($rows): ?>
 <div class="xb-grid"><?php foreach ($rows as $x) echo expert_card($x); ?></div>
 <p class="small muted"><?= e(L('تتحقق اللجنة من نتائج الخبراء الميدانيين ومؤهلات الخبراء المعتمدين. تقتصر التقييمات على أصحاب الحجوزات المكتملة.', 'The panel checks field masters’ results and certified experts’ credentials. Only clients with completed bookings can leave ratings.')) ?></p>

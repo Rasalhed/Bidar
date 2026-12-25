@@ -159,7 +159,7 @@ foreach ($expertAssets as $style): ?>
 <a class="skip" href="#content"><?= e(L('تخطّ إلى المحتوى', 'Skip to content')) ?></a>
 <header class="top"><div class="wrap bar">
 <?php if ($back !== false): ?><a class="iconbtn back" href="<?= e(url($back)) ?>" aria-label="<?= e(L('رجوع', 'Back')) ?>"><span class="flip"><?= icon('back') ?></span></a><?php endif; ?>
-<a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>" width="156" height="45"></a>
+<a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>" width="232" height="68"></a>
 <?php if ($expertSite || $adminSite): ?>
 <span class="gap"></span>
 <?php if ($u): ?><a class="link" href="<?= e(url($expertSite ? '/quotes' : '/admin?tab=dashboard')) ?>"><?= e($expertSite ? L('حجوزاتي','My bookings') : t('admin')) ?></a><?php endif; ?>
@@ -217,6 +217,10 @@ foreach ($expertAssets as $style): ?>
 <script src="<?= e(asset('scene-tools.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/scene-tools.js') ?>" defer></script>
 <script src="<?= e(asset('garden-inspect.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-inspect.js') ?>" defer></script>
 <script src="<?= e(asset('garden.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.js') ?>" defer></script><?php endif; ?>
+<?php if (str_contains($html,'class="wilayat-control"')): ?>
+<?= view('wilayat_search') ?>
+<script defer src="<?= e(asset('wilayats.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/wilayats.js') ?>"></script>
+<?php endif; ?>
 <script src="<?= e(asset('app.js')) ?>?v=<?= $js ?>" defer></script>
 <?php if ($path==='/sell' || ($path==='/my-listings' && qs('areas')!=='')): ?>
 <script src="<?= e(asset('market-areas.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/market-areas.js') ?>" defer></script>

@@ -6,7 +6,8 @@
 .ma-all small{display:block;margin-block-start:2px}
 .ma-all .i{margin-inline-start:auto;color:var(--action)}
 .ma-all:has(:checked),.ma-choice:has(:checked){background:var(--action-soft);color:var(--action-deep);border-color:var(--action)}
-.ma-all:has([value="1"]:checked)~.ma-details{display:none}
+/* Without the script to switch coverage on a checkbox tap, use the explicit scope radios. */
+.ma-all:has([value="1"]:checked)~.ma-details:has(.ma-tools[hidden]){display:none}
 .ma-pick{margin-block-start:6px}
 .ma-details{margin-block-start:6px;border-color:var(--field);padding-block-start:10px}
 .ma-result{color:var(--action);font-weight:700;min-height:48px;gap:8px}
@@ -15,6 +16,7 @@
 .ma-count{background:var(--action-soft);border-radius:var(--round);font-size:var(--t-xs);padding:3px 8px}
 .ma-tools{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;padding:0 12px 8px}
 .ma-tools label{flex:1 1 195px;min-width:0}
+.ma-tools input[type=search]{width:100%;min-width:0}
 .ma-tools button{font-size:var(--t-xs)}
 .ma-options{max-height:min(45vh,320px);overflow:auto;padding:4px 10px 10px;scroll-padding-block:8px}
 .ma-group+.ma-group{margin-block-start:10px}

@@ -69,7 +69,7 @@ function h_group_new(): void
 <div class="card narrow"><h1><?= e(L('اقترح مجموعة', 'Suggest a group')) ?></h1><?= errs($err) ?>
 <form method="post" class="form"><?= csrf_field() ?><label><?= e(L('اسم المجموعة', 'Group name')) ?><input name="name" required maxlength="100"></label>
 <label><?= e(t('f_crop')) ?><select name="crop"><option value=""></option><?= opts(crops(), '') ?></select></label>
-<label><?= e(t('f_wilayat')) ?><select name="wilayat"><option value=""></option><?= opts(wilayats(), '') ?></select></label>
+<?= view('wilayat_field',['value'=>post('wilayat')]) ?>
 <label><?= e(L('عن المجموعة', 'About')) ?><textarea name="about" rows="3" maxlength="500"></textarea></label>
 <?= post_translation_notice() ?>
 <button class="btn" type="submit"><?= e(t('send')) ?></button></form></div>
@@ -159,7 +159,7 @@ function h_quote_new(int $eid): void
 <div class="row2">
 <label><?= e(L('نوع الاستشارة','Consultation type')) ?><select name="method"><option value=""><?= e(L('أي نوع','No preference')) ?></option>
 <?php foreach ($formats as $key=>$label): ?><option value="<?= $key ?>" <?= $key===$method?'selected':'' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
-<label><?= e(L('ولاية الحديقة','Garden wilayat')) ?><select name="wilayat"><option value=""><?= e(L('لم تُحدّد','Unspecified')) ?></option><?= opts(wilayats(),$area) ?></select></label>
+<?= view('wilayat_field',['label'=>L('ولاية الحديقة','Garden wilayat'),'value'=>$area,'prompt'=>L('لم تُحدّد','Unspecified')]) ?>
 </div>
 <label><?= e(L('الموعد المفضّل بتوقيت عُمان (اختياري)','Preferred time in Oman (optional)')) ?><input type="datetime-local" name="preferred" min="<?= e(date('Y-m-d\TH:i',now()+60)) ?>" value="<?= e($time) ?>"></label>
 <label><?= e(L('وسيلة تواصل (اختياري)','Contact details (optional)')) ?><input name="contact" dir="auto" maxlength="120" value="<?= e($contact) ?>">
@@ -318,7 +318,7 @@ function h_shops(): void
     ob_start(); ?>
 <h1><?= e(L('المحلات الموثقة', 'Verified shops')) ?></h1>
 <div class="notice"><?= e(L('محلات تحققنا من ترخيصها. بيدار لا تأخذ عمولة على المبيدات. ملصق المنتج وتوصية المحل هما المرجع في الجرعات.', 'Shops whose licence we checked. Bidar takes no commission on pesticides. The product label and the shop\'s advice are the reference for doses.')) ?></div>
-<form class="filters" method="get"><select name="w" aria-label="<?= e(t('f_wilayat')) ?>"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select><button class="btn small"><?= e(t('filter')) ?></button></form>
+<form class="filters" method="get"><?= view('wilayat_field',['name'=>'w','value'=>$w,'filter'=>true,'compact'=>true]) ?><button class="btn small"><?= e(t('filter')) ?></button></form>
 <?php if (!$rows): ?><div class="card center"><p><?= e(L('لا محلات موثقة بعد.', 'No verified shops yet.')) ?></p></div><?php endif; ?>
 <?php foreach ($rows as $s): ?><div class="card"><strong><?= e($s['shop_name'] !== '' ? $s['shop_name'] : $s['name']) ?></strong> <span class="muted small"><?= e(wilayat_name((string)$s['wilayat'])) ?></span>
 <div class="cta"><?php if ($u && $s['phone'] !== ''): ?><a class="btn small" href="tel:+<?= e($s['phone']) ?>"><?= e(L('اتصل', 'Call')) ?></a><?php endif; ?><a class="btn ghost small" href="<?= e(maps_link($s)) ?>" target="_blank" rel="noopener"><?= e(L('الاتجاهات', 'Directions')) ?></a></div></div><?php endforeach; ?>

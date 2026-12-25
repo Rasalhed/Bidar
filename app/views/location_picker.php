@@ -1,18 +1,17 @@
 <?php
 $garden = $garden ?? false;
 $required = $required ?? false;
-$manual = $garden && $place['mode']==='manual';
+$coordinates = $garden && empty($directoryOnly);
+$manual = $coordinates && $place['mode']==='manual';
 [$lat,$lon] = $manual ? explode(',',$place['grid']) : ['',''];
 $w = $place['wilayat'] ?? '';
 $town = $place['town'] ?? '';
 $estimate = $manual ? null : ($place['elevation_m'] ?? null);
 $override = trim((string)($editProfile['elevation'] ?? ''));
 $estimateText = $estimate===null ? '' : L('الارتفاع التقديري عن سطح البحر','Estimated elevation above sea level').' · '.$estimate.L(' م',' m');
-$grouped = [];
-foreach (oman_wilayats() as $slug=>$row) $grouped[L($row['gov_ar'], $row['gov_en'])][$slug] = L($row['ar'], $row['en']);
 ?>
 <div class="location-picker" data-places="<?= e(asset('oman-towns.json').'?v='.filemtime(oman_index_path())) ?>">
-<?php if ($garden): ?>
+<?php if ($coordinates): ?>
 <?php if (!empty($mustLocate)): ?>
 <p class="hint"><?= e(L('حدّد موقع هذه الحديقة. يكفي اختيار الولاية. الطقس اختياري، وهو مطلوب فقط عند إدخال الإحداثيات يدوياً.',
     'Choose this garden’s location. A wilayat is enough. Weather is optional unless you enter coordinates manually.')) ?></p>
@@ -24,16 +23,8 @@ foreach (oman_wilayats() as $slug=>$row) $grouped[L($row['gov_ar'], $row['gov_en
 </select></label>
 <?php endif; ?>
 <div class="place-towns">
-<label><?= e(t('f_wilayat')) ?>
-<select name="wilayat" <?= $garden && !$required && empty($place['saved']) && empty($mustLocate)?'data-optional':'' ?> <?= isset($err)?fattr('wilayat',$err):'' ?>>
-<option value="" <?= $w===''?'selected':'' ?>><?= e(L('اختر الولاية','Select wilayat')) ?></option>
-<?php foreach ($grouped as $gov=>$options): ?>
-<optgroup label="<?= e($gov) ?>"><?php foreach ($options as $slug=>$label): ?>
-<option value="<?= $slug ?>" <?= $slug===$w?'selected':'' ?>><?= e($label) ?></option>
-<?php endforeach; ?></optgroup>
-<?php endforeach; ?>
-<?php if (!$garden && $w==='other'): ?><option value="other" selected><?= e(wilayat_name('other')) ?></option><?php endif; ?>
-</select></label>
+<?= view('wilayat_field',['value'=>$w,'prompt'=>L('اختر الولاية','Select wilayat'),'err'=>$err??[],
+    'required'=>!empty($directoryOnly),'optional'=>$garden && !$required && empty($place['saved']) && empty($mustLocate)]) ?>
 <div class="place-search">
 <label for="place-search"><?= e(L('المدينة أو القرية (اختياري)','City or village (optional)')) ?></label>
 <input type="hidden" name="town" value="<?= e($town) ?>">
@@ -44,7 +35,7 @@ foreach (oman_wilayats() as $slug=>$row) $grouped[L($row['gov_ar'], $row['gov_en
 <span class="hint" data-place-status role="status"><?= e(L('اترك البلدة فارغة لاستخدام مركز الولاية.', 'Leave blank to use the wilayat centre.')) ?></span>
 </div>
 </div>
-<?php if ($garden): ?>
+<?php if ($coordinates): ?>
 <div class="place-coords">
 <label><?= e(L('اسم البلدة أو الموقع (اختياري)','Town or place name (optional)')) ?><input dir="auto" type="text" name="custom" maxlength="80" value="<?= e($manual?($place['custom']??''):'') ?>"></label>
 <div class="garden-fields">

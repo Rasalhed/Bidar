@@ -8,7 +8,7 @@
 <details class="more"<?= ($tag || $w) ? ' open' : '' ?>><summary><?= e(L('تصفية أدق', 'More filters')) ?></summary><form method="get" class="form"><input type="hidden" name="s" value="<?= e($s) ?>"><div class="row2">
 <label><?= e(t('f_crop')) ?><select name="crop"><option value=""><?= e(t('all_crops')) ?></option><?= opts(crops(), $crop) ?></select></label>
 <label><?= e(L('الموضوع', 'Topic')) ?><select name="tag"><option value=""><?= e(L('كل المواضيع', 'All topics')) ?></option><?= opts2(q_tags(), $tag) ?></select></label>
-<label><?= e(t('f_wilayat')) ?><select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select></label></div>
+<?= view('wilayat_field',['name'=>'w','value'=>$w,'filter'=>true]) ?></div>
 <label class="filter-check"><input type="checkbox" name="waiting" value="1" <?= $waiting ? 'checked' : '' ?>><?= e(L('بلا إجابة فقط', 'Unanswered only')) ?></label><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form></details>
 <?php if (!$rows): ?><?= $filtered ? empty_state(L('لا أسئلة تطابق بحثك.', 'No questions match your search.'), '/questions', L('أظهر كل الأسئلة', 'Show all questions')) : empty_state(t('no_questions'), '/ask', t('ask_new'), 'people') ?>
 <?php else: ?><div><?php foreach ($rows as $r) echo forum_row($r); ?></div><?php endif; ?>

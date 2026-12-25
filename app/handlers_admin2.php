@@ -162,11 +162,11 @@ function admin_extra(string $tab, array $me): void
         ?><div class="card"><h2><?= e(L('مجموعة جديدة', 'New group')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="group_new">
 <div class="row2"><label>slug<input name="slug" dir="ltr"></label><label><?= e(t('f_crop')) ?><select name="crop"><option value=""></option><?= opts(crops(), '') ?></select></label></div>
 <div class="row2"><label>العنوان<input name="name_ar"></label><label>Name<input name="name_en" dir="ltr"></label></div>
-<label><?= e(t('f_wilayat')) ?><select name="wilayat"><option value=""></option><?= opts(wilayats(), '') ?></select></label>
+<?= view('wilayat_field',['value'=>post('wilayat')]) ?>
 <label>عن المجموعة<textarea name="about_ar" rows="2"></textarea></label><label>About<textarea name="about_en" rows="2" dir="ltr"></textarea></label><button class="btn"><?= e(t('save')) ?></button></form></div>
 <?php } elseif ($tab === 'alerts') { ?>
 <div class="card"><h2><?= e(L('تنبيه جديد (رسمي أو طقس)', 'New alert (official or weather)')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="alert_new">
-<div class="row2"><label><?= e(L('النوع', 'Type')) ?><select name="kind"><option value="ministry"><?= e(L('رسمي', 'Official')) ?></option><option value="weather"><?= e(L('طقس', 'Weather')) ?></option></select></label><label><?= e(t('f_wilayat')) ?> (<?= e(L('فارغ = كل عُمان', 'blank = all Oman')) ?>)<select name="wilayat"><option value=""></option><?= opts(wilayats(), '') ?></select></label></div>
+<div class="row2"><label><?= e(L('النوع', 'Type')) ?><select name="kind"><option value="ministry"><?= e(L('رسمي', 'Official')) ?></option><option value="weather"><?= e(L('طقس', 'Weather')) ?></option></select></label><?= view('wilayat_field',['value'=>post('wilayat')]) ?></div>
 <label>العنوان<input name="title_ar"></label><label>Title<input name="title_en" dir="ltr"></label><label>التفاصيل<textarea name="body_ar" rows="3"></textarea></label><label>Details<textarea name="body_en" rows="3" dir="ltr"></textarea></label>
 <label><?= e(L('عدد أيام العرض (فارغ = حتى الحذف)', 'Days to show (blank = until deleted)')) ?><input name="days" inputmode="numeric" dir="ltr"></label><button class="btn"><?= e(t('save')) ?></button></form></div>
 <ul class="rows card"><?php foreach (all('SELECT * FROM alerts ORDER BY id DESC LIMIT 30') as $a): ?><li><span class="badge sand"><?= e($a['kind']) ?></span> <?= e(pick($a, 'title')) ?> <?= $del('alert_del', (int)$a['id']) ?></li><?php endforeach; ?></ul>

@@ -123,11 +123,11 @@
         if (score>=0) ranked.push([score*8+(local?0:4)+(row.primary?0:1),row]);
       }
       ranked.sort((a,b)=>a[0]-b[0]);
-      results=ranked.slice(0,40).map(r=>r[1]);
+      // Browsing one wilayat should include every locality. Limit only national typeahead results.
+      results=(query ? ranked.slice(0,40) : ranked).map(r=>r[1]);
       matches.replaceChildren();
       if (!results.length) {
-        status.textContent=query ? tr('No match. Try another spelling or use coordinates on the Weather page.',
-          'لا توجد نتائج. جرّب تهجئة أخرى أو أدخل الإحداثيات في صفحة الطقس.') : hint;
+        status.textContent=query ? error : hint;
         return;
       }
       for (const [i,row] of results.entries()) {

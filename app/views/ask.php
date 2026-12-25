@@ -13,7 +13,7 @@
 <?php else: ?><div<?= fattr('crop', $err) ?>><?= crop_picker('crop', array_keys(crops()), [$v['crop']], t('f_crop'), 'radio', true) ?><?= ferr('crop', $err) ?></div><?php endif; ?>
 <details class="card"<?= $v['tag'] !== '' ? ' open' : '' ?>><summary><?= e(L('الموضوع والولاية وتقرير المختبر (اختياري)', 'Topic, wilayat and lab report (optional)')) ?></summary><div class="form"><div class="row2">
 <label><?= e(L('الموضوع', 'Topic')) ?><select name="tag"><option value=""><?= e(L('غير محدد', 'Not set')) ?></option><?= opts2(q_tags(), $v['tag']) ?></select></label>
-<label><?= e(t('f_wilayat')) ?><select name="wilayat"><option value=""><?= e(L('لا تُظهر ولايتي', 'Do not show my wilayat')) ?></option><?= opts(wilayats(), $v['wilayat']) ?></select></label></div>
+<?= view('wilayat_field',['value'=>$v['wilayat'],'prompt'=>L('لا تُظهر ولايتي', 'Do not show my wilayat')]) ?></div>
 <label><?= e(L('تقرير مختبر (صورة أو PDF)', 'Lab report (photo or PDF)')) ?><input type="file" name="lab" accept="image/jpeg,image/png,application/pdf"><span class="hint"><?= e(L('سيظهر التقرير للجميع. احذف الاسم ورقم الهاتف منه أولاً.', 'The report will be public. Remove your name and phone number first.')) ?></span></label></div></details>
 <?= post_translation_notice() ?>
 <button class="btn block" type="submit"><?= e($v['group'] !== '' ? L('انشر في المجموعة', 'Post to the group') : t('post_question')) ?></button>

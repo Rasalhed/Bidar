@@ -13,6 +13,17 @@ function wilayats(): array
     }
     return $names;
 }
+// The same grouping drives the single-select fields and seller checkboxes.
+// Use the stable governorate key even if two translations happen to coincide.
+function wilayat_groups(): array
+{
+    static $groups = [];
+    if (!$groups) {
+        foreach (oman_wilayats() as $slug => $place) $groups[$place['gov_en']][$slug] = $place;
+    }
+    return $groups;
+}
+
 function wilayat_name(string $slug): string { $w = wilayats()[$slug] ?? null; return $w ? L($w[0], $w[1]) : ''; }
 
 function crops(): array

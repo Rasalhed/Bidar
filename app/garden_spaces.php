@@ -144,6 +144,9 @@ function garden_profile_save(int $key,bool $basic=false,bool $create=false): int
     $name=garden_value('name',120);
     garden_require($name!=='',L('أدخل اسم الحديقة.','Enter a garden name.'));
     $connect=post('consent')==='1';
+    if ($create) {
+        garden_require(post('place_mode','town')==='town' && isset(oman_wilayats()[post('wilayat')]),t('err_wilayat'));
+    }
     $choice=isset($_POST['place_mode']) || $create || $basic ? garden_place_input($connect) : null;
     $notes=garden_value('location',160);
     // The old profile form used one free-text location field.
@@ -204,12 +207,7 @@ function h_garden_new(): void
     $profile=[];
     if ($error) {
         $profile=['name'=>post('name'),'elevation'=>post('elevation_auto')==='1'?'':post('elevation')];
-        if (post('place_mode')==='manual') {
-            $place=['mode'=>'manual','grid'=>garden_value('lat',25).','.garden_value('lon',25),
-                'custom'=>garden_value('custom',80),'town'=>'','wilayat'=>''];
-        } else {
-            $place=oman_place(post('wilayat'),post('town'))??oman_place(post('wilayat'))??['mode'=>'town','wilayat'=>'','town'=>''];
-        }
+        $place=oman_place(post('wilayat'),post('town'))??oman_place(post('wilayat'))??['mode'=>'town','wilayat'=>'','town'=>''];
         $place['setting']=post('setting');
         $place['connected']=post('consent')==='1';
     }

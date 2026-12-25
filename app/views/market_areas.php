@@ -1,8 +1,5 @@
 <?php
-$groups = [];
-foreach (oman_wilayats() as $slug => $place) {
-    $groups[$place['gov_en']][$slug] = $place;
-}
+$groups = wilayat_groups();
 if (in_array('other', $areas, true)) {
     [$ar, $en] = wilayats()['other'];
     $groups['']['other'] = compact('ar','en');
@@ -28,7 +25,7 @@ if (in_array('other', $areas, true)) {
 </div>
 <div class="ma-tools" hidden>
 <label><span class="sr"><?= e(L('ابحث باسم الولاية أو المحافظة', 'Search by wilayat or governorate')) ?></span>
-<input type="search" autocomplete="off" placeholder="<?= e(L('ابحث باسم الولاية أو المحافظة', 'Search by wilayat or governorate')) ?>"></label>
+<input type="search" autocomplete="off" dir="auto" placeholder="<?= e(L('ابحث باسم الولاية أو المحافظة', 'Search by wilayat or governorate')) ?>"></label>
 <button type="button" class="link"><?= e(L('مسح الاختيار', 'Clear selection')) ?></button>
 </div>
 <fieldset class="ma-options">

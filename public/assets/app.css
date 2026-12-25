@@ -57,8 +57,8 @@ html[dir=rtl] :is(h1,h2,h3,b,p.meta,.pagehead p)[dir=auto]{text-align:right} htm
 /* ---------- shell: header, tabs, footer ---------- */
 .top{position:sticky;inset-block-start:0;z-index:30;background:var(--page);border-block-end:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:var(--s1);min-height:var(--bar)}
-.bar .brand{display:flex;flex:none;align-items:center;min-height:44px}
-.bar .brand img{display:block;width:156px;height:auto}
+.bar .brand{display:flex;flex:0 1 190px;min-width:0;align-items:center;min-height:44px}
+.bar .brand img{display:block;width:100%;height:auto}
 .bar .gap{flex:1}
 .iconbtn{position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;border-radius:var(--round);background:none;color:var(--ink);text-decoration:none;font-size:var(--t-sm);font-weight:700;font-family:inherit}
 .iconbtn:hover{background:var(--action-soft);color:var(--action)}
@@ -426,11 +426,12 @@ legend{padding:0;margin-block-end:var(--s2);font-weight:700}
 /* ---------- desktop ---------- */
 @media(min-width:700px){.pgrid,.pests{grid-template-columns:repeat(3,minmax(0,1fr))}.wrap{max-width:760px}.visiting main.wrap{max-width:760px}}
 @media(min-width:1040px){
-  :root{--bar:72px;--t-xl:24px;--t-xxl:34px}
+  :root{--bar:80px;--t-xl:24px;--t-xxl:34px}
   body{padding-block-end:0}
   .wrap,.visiting main.wrap{max-width:1180px;padding-inline:var(--s5)}
   .tabs-nav,.bar .back,.bar .findbtn{display:none}
-  .bar{gap:var(--s2)} .bar .brand img{width:176px}
+  .top .bar{max-width:1240px;gap:var(--s2)}
+  .bar .brand{flex:0 0 232px}
   .topnav{display:flex;align-items:center;margin-inline-start:var(--s4)}
   .topnav a{display:flex;align-items:center;gap:6px;min-height:44px;padding-inline:12px;border-radius:var(--r-s);color:var(--ink);font-size:var(--t-sm);font-weight:700;text-decoration:none;white-space:nowrap}
   .topnav a:hover{background:var(--action-soft)} .topnav a.on{color:var(--action);box-shadow:inset 0 -3px var(--action);border-radius:0}
@@ -572,19 +573,22 @@ html[dir=rtl] .chat-compose textarea:placeholder-shown{direction:rtl}
 /* Expert Advice stays in the header alongside the existing five phone tabs. */
 .expert-mobile{display:inline-flex;align-items:center;min-height:44px;padding-inline:8px;font-size:14px;font-weight:800;color:var(--action);text-decoration:none;line-height:1.22}
 .expert-mobile[aria-current]{box-shadow:inset 0 -3px var(--action)}
-@media(max-width:480px){.expert-mobile{padding-inline:2px}}
-@media(min-width:350px) and (max-width:500px){.top .bar .iconbtn{width:40px}}
-@media(max-width:464px){
-  .top .bar{padding-inline:10px;gap:2px}
-  .top .bar .brand img{width:116px}
-  .expert-mobile{font-size:13px}
+@media(max-width:530px){
+  .top .bar{padding-inline:8px;gap:2px}
+  .top .bar .back{margin-inline-start:-8px}
+  .top .bar .iconbtn{width:40px}
+  .expert-mobile{flex:none;max-width:76px;padding-inline:2px;text-align:center;font-size:13px}
+  .expert-mobile:lang(ar),.expert-mobile:lang(en){max-width:60px}
 }
 @media(max-width:399px){
-  .top .bar .brand img{content:url(img/logo-icon.svg);width:46px;height:46px}
   .top .bar{padding-inline:6px}
   .top .bar .back{margin-inline-start:-6px}
+  .top .bar .iconbtn{width:38px}
 }
-@media(max-width:349px){.top .bar .iconbtn{width:38px}.expert-mobile{max-width:78px}}
+@media(max-width:349px){
+  .top .bar:has(.expert-mobile):has(.back):has(.av) .brand{flex:0 0 52px}
+  .top .bar:has(.expert-mobile):has(.back):has(.av) .brand img{content:url(img/logo-icon.svg);height:52px}
+}
 @media(min-width:1040px){
   .expert-mobile{display:none}
   .bar .topnav{margin-inline-start:4px}
@@ -593,6 +597,7 @@ html[dir=rtl] .chat-compose textarea:placeholder-shown{direction:rtl}
   .bar .topsearch{width:166px}
 }
 @media(min-width:1040px) and (max-width:1179px){
+  .bar .brand{flex-basis:212px}
   .bar .topsearch{display:none}
   .bar .findbtn{display:grid}
   .bar .topnav a{padding-inline:7px}
@@ -646,3 +651,24 @@ a.application-card{text-decoration:none}
 a.application-card strong{text-decoration:underline;text-underline-offset:4px}
 .flash .link{margin-inline-start:var(--s2)}
 [dir=rtl] :is(.application-card strong,.flash .link) .i{transform:scaleX(-1)}
+
+/* Preserve the native wilayat field alongside an optional searchable list. */
+.wilayat-control{display:flex;align-items:center;min-width:0;gap:6px}
+.wilayat-control select{flex:1;min-width:0;text-overflow:ellipsis}
+.wilayat-control button{display:grid;place-items:center;flex:none;padding:0;width:44px;min-height:46px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--action-soft);color:var(--action);font:inherit}
+.wilayat-control button:hover{border-color:var(--action)}
+.filters>.wilayat-field{flex:1 1 220px}
+.market-search .wilayat-field{flex:0 1 290px}
+.market-search .wilayat-control select{width:100%;max-width:100%}
+@media(max-width:620px){.market-search .wilayat-field{grid-column:1/3}}
+#wilayat-search{padding:var(--s4);width:min(94vw,520px);max-height:90vh;max-height:88dvh;overflow:hidden;background:var(--surface);color:var(--ink);border:0;border-radius:var(--r-m)}
+#wilayat-search[open]{display:flex;flex-direction:column;gap:var(--s3)}
+#wilayat-search::backdrop{background:rgba(14,35,22,.45)}
+#wilayat-search .head{flex:none;margin:0}
+#wilayat-search input{flex:none}
+.wilayat-results{min-height:0;overflow:auto;overscroll-behavior:contain}
+.wilayat-results h3{font-size:var(--t-sm);padding:6px 10px;background:var(--page);border-radius:6px;color:var(--muted)}
+.wilayat-results button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:start;padding:8px 12px;border:0;border-radius:8px;font:inherit;background:transparent;color:inherit}
+.wilayat-results button:is(:hover,:focus-visible,[aria-current]){background:var(--action-soft);color:var(--action-deep)}
+.wilayat-results button:focus-visible{outline-offset:-2px}
+.wilayat-results button[aria-current]::after{content:"✓";font-weight:800}

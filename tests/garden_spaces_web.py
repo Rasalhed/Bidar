@@ -30,7 +30,13 @@ def run_garden_spaces(member, other, db):
     inventory = '/garden/plants'
     layout = '/garden/layout'
     switch = '/garden/switch'
-    coast = dict(place_mode='town', wilayat='muscat', town='g289311')
+    new_form = read(create)
+    check('new gardens go directly to wilayat selection', 'name="wilayat"' in new_form and
+          all('name="' + key + '"' not in new_form for key in ('place_mode', 'lat', 'lon', 'custom')))
+    check('new gardens require a wilayat even with coordinates',
+          save(create, name='Without wilayat', place_mode='manual', lat='23.61', lon='58.59', consent='1') == 200
+          and not db.execute("SELECT 1 FROM garden_profiles WHERE name='Without wilayat'").fetchone())
+    coast = dict(wilayat='muscat', town='g289311')
     hills = dict(place_mode='town', wilayat='hamra', town='jabal_shams')
     check('garden creation requires a location', save(create, name='Missing place', place_mode='town') == 200
           and not db.execute("SELECT 1 FROM garden_profiles WHERE name='Missing place'").fetchone())

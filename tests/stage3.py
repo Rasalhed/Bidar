@@ -112,5 +112,7 @@ from market_areas import run_market_areas
 run_market_areas(farmer, buyer, db)
 from signup_levels import run_signup_levels
 run_signup_levels(db, buyer)
+from wilayat_options import run_wilayat_options
+run_wilayat_options(buyer, adm, eid)
 db.close()
 done()
