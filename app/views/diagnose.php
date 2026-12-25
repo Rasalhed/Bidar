@@ -11,7 +11,7 @@
 </section>
 <section class="group" data-step>
 <h2><?= e(L('ما النبتة؟', 'Which plant is it?')) ?></h2>
-<?php if ($plants): ?><fieldset class="croppick"><legend><?= e(L('من نباتاتي', 'From My plants')) ?></legend><?php foreach ($plants as $p): ?><label><input type="radio" name="what" value="p<?= (int)$p['id'] ?>"<?= $what === 'p' . $p['id'] ? ' checked' : '' ?> required><span class="tile" dir="auto"><?= crop_art($p['crop']) ?><?= e(plant_name($p)) ?></span></label><?php endforeach; ?></fieldset><?php endif; ?>
+<?php if ($plants): ?><fieldset class="croppick"><legend><?= e(L('من نباتاتي', 'From My plants')) ?></legend><?php foreach ($plants as $p): ?><label><input type="radio" name="what" value="p<?= (int)$p['id'] ?>"<?= $what === 'p' . $p['id'] ? ' checked' : '' ?> required><span class="tile" dir="auto"><?= plant_art($p) ?><?= e(plant_name($p)) ?></span></label><?php endforeach; ?></fieldset><?php endif; ?>
 <fieldset class="croppick"><legend><?= e($plants ? L('أو نبتة أخرى', 'Or another plant') : L('اختر المحصول', 'Choose the crop')) ?></legend><?php foreach (array_diff(array_keys(crops()), ['bee']) as $k): ?><label><input type="radio" name="what" value="<?= e($k) ?>"<?= $what === $k ? ' checked' : '' ?> required><span class="tile"><?= crop_art($k) ?><?= e(crop_name($k)) ?></span></label><?php endforeach; ?></fieldset>
 <label><span><?= e(L('ماذا لاحظت، ومنذ متى؟', 'What did you notice, and since when?')) ?> <span class="optional"><?= e(L('(اختياري)', '(optional)')) ?></span></span><textarea name="note" rows="3" maxlength="1000"><?= e($note) ?></textarea></label>
 <?php if ($canAssess): ?>

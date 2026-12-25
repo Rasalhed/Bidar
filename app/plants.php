@@ -58,6 +58,24 @@ function user_crops(int $uid): array
 }
 function plant_of(int $uid, int $id): ?array { return $id > 0 ? one('SELECT * FROM garden_plants WHERE user_id = ? AND id = ?', [$uid, $id]) : null; }
 
+// Imported plants can have a name but no formal crop assignment. Use an
+// exact name match for artwork only, without modifying inventory or advice.
+function plant_art(array $plant): string
+{
+    $crop=farm_crop_slug($plant);
+    if ($crop!=='') return crop_art($crop);
+    foreach (['name_en','name_ar'] as $field) {
+        $slug=match (farm_name_key($plant[$field]??'')) {
+            'cinnamon','قرفة'=>'cinnamon',
+            'cardamom','هيل','هال'=>'cardamom',
+            'mulberry','mulberries','توت'=>'mulberry',
+            default=>'',
+        };
+        if ($slug!=='') return botanical($slug);
+    }
+    return crop_art('other');
+}
+
 /** Name in the reader's language, else any name given, else the crop. */
 function plant_name(array $p): string
 {
@@ -188,7 +206,7 @@ function plant_cards(array $plants, int $current = 0): string
     $h = '';
     foreach ($plants as $p) {
         $next = work_for((int)$p['user_id'], $p)['due'][0]['text'] ?? '';
-        $h .= '<a class="plantcard" href="' . e(url('/garden/plant/' . $p['id'])) . '"' . ((int)$p['id'] === $current ? ' aria-current="page"' : '') . '><span class="ico">' . crop_art($p['crop']) . '</span><span class="grow"><b dir="auto">' . e(plant_name($p)) . '</b><span class="sub">' . e(implode(' · ', array_filter([plants_text((int)$p['qty']), $p['place']]))) . '</span>'
+        $h .= '<a class="plantcard" href="' . e(url('/garden/plant/' . $p['id'])) . '"' . ((int)$p['id'] === $current ? ' aria-current="page"' : '') . '><span class="ico">' . plant_art($p) . '</span><span class="grow"><b dir="auto">' . e(plant_name($p)) . '</b><span class="sub">' . e(implode(' · ', array_filter([plants_text((int)$p['qty']), $p['place']]))) . '</span>'
             . ($next !== '' ? '<span class="next">' . e($next) . '</span>' : '') . '</span></a>';
     }
     return $h;

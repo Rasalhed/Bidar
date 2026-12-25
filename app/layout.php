@@ -117,7 +117,7 @@ foreach ($expertAssets as $style): ?>
 <a class="skip" href="#content"><?= e(L('تخطّ إلى المحتوى', 'Skip to content')) ?></a>
 <header class="top"><div class="wrap bar">
 <?php if ($back !== false): ?><a class="iconbtn back" href="<?= e(url($back)) ?>" aria-label="<?= e(L('رجوع', 'Back')) ?>"><span class="flip"><?= icon('back') ?></span></a><?php endif; ?>
-<a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>" width="132" height="34"></a>
+<a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('img/logo-wide.svg')) ?>" alt="<?= e(t('site_name')) ?>" width="156" height="45"></a>
 <?php if ($expertSite): ?>
 <span class="gap"></span>
 <?php if ($u): ?><a class="link" href="<?= e(url('/quotes')) ?>"><?= e(L('حجوزاتي','My bookings')) ?></a><?php endif; ?>

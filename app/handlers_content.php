@@ -3,19 +3,37 @@ declare(strict_types=1);
 
 function not_found(): void { http_response_code(404); page(t('err_404'), '<div class="stack solo"><h1>' . e(t('err_404')) . '</h1><p>' . e(L('ربما حُذفت الصفحة أو تغيّر عنوانها. ابحث عمّا تريد أو عد إلى البداية.', 'It may have been removed or its address changed. Search for it, or go back to the start.')) . '</p><div class="cta"><a class="btn" href="' . e(url('/')) . '">' . e(t('nav_home')) . '</a><a class="btn ghost" href="' . e(url('/search')) . '">' . e(t('search')) . '</a></div></div>', ['noindex' => true, 'back' => '/']); }
 
-/** Site illustrations are separate from member-uploaded photographs. */
-function botanical(string $key): string {
+// Each sheet is a 4 × 3 grid in physical left-to-right order in both languages.
+// Keys are stable across catalogue translations, additions and reordering.
+const BOTANICAL_SHEETS = [
+    'orchard' => ['date','lemon','mango','grape','sidr','banana','papaya','pomegranate','guava','fig','coconut','bitterorange'],
+    'temperate' => ['rose','olive','apricot','peach','apple','pear','plum','cherry','loquat','kiwi','mulberry','tamarind'],
+    'vegetables' => ['tomato','cucumber','pepper','eggplant','garlic','onion','potato','radish','beet','carrot','broccoli','cauliflower'],
+    'kitchen' => ['thyme','basil','coriander','dill','mint','kale','lettuce','spinach','turmeric','cinnamon','cardamom','salicornia'],
+    'field' => ['wheat','barley','rice','millet','maize','quinoa','sesame','alfalfa','chickpea','bean','pea','squash'],
+    'garden' => ['almond','walnut','hazelnut','pecan','pistachio','muskmelon','watermelon','bougainvillea','bee','veg','orn','other'],
+];
+
+/** Decorative catalogue images always accompany a text label. */
+function botanical(string $key): string
+{
     if (in_array($key, ['garden-rows', 'market-nursery'], true)) {
         return '<img class="plant-art" src="'.e(asset('img/'.$key.'.webp')).'" width="256" height="256" alt="">';
     }
-    $keys = ['date','lemon','mango','grape','pomegranate','banana','fig','guava','papaya','sidr','bee','people','produce'];
-    $i = array_search($key,$keys,true);
-    if ($i === false) return isset(page_crops()[$key]) ? icon('leaf') : '';
-    $n = $i < 9 ? 3 : 2;
-    if ($n === 2) $i -= 9;
-    $x = ($i % $n) * 100 / ($n-1);
-    $y = intdiv($i,$n) * 100 / ($n-1);
-    return '<span aria-hidden="true" class="plant-art sheet'.$n.'" style="background-position:'.$x.'% '.$y.'%"></span>';
+    // The two non-crop illustrations occupy the bottom row of extra.webp.
+    if ($key==='people' || $key==='produce') {
+        $left=$key==='people' ? 0 : 100;
+        return '<span aria-hidden="true" class="plant-art sheet2" style="background-position:'.$left.'% 100%"></span>';
+    }
+    foreach (BOTANICAL_SHEETS as $sheet=>$keys) {
+        $index=array_search($key,$keys,true);
+        if ($index===false) continue;
+        $x=($index%4)*100/3;
+        $y=intdiv($index,4)*50;
+        return '<span aria-hidden="true" class="plant-art botanical botanical-'.$sheet.'" style="background-position:'.$x.'% '.$y.'%"></span>';
+    }
+    // A newly published species can precede its own artwork.
+    return isset(page_crops()[$key]) ? icon('leaf') : '';
 }
 
 /** Visitors: what Bidar is, one real example, and what they can read straight away. */

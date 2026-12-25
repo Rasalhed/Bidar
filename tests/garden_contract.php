@@ -59,6 +59,18 @@ verify(schema_current() && column_exists('questions','plant_note') && val('SELEC
 verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT name FROM garden_profiles')==='بستان'
     && val('SELECT name_bn FROM garden_plants')==='লেবু' && (int)val('SELECT COUNT(*) FROM users')===1,'repeat migration preserves existing multilingual data');
 
+(function () {
+    $keys=array_merge(...array_values(BOTANICAL_SHEETS));
+    verify(!array_diff(array_keys(crops()),$keys) && count(array_unique(array_map('botanical',$keys)))===count($keys),
+        'each built-in crop and picker category has distinct artwork');
+    foreach (BOTANICAL_SHEETS as $sheet=>$entries) {
+        [$w,$h]=getimagesize(ROOT_DIR.'/public/assets/img/botanical/'.$sheet.'.webp');
+        verify(count($entries)===12 && $w*3===$h*4 && $w%4===0,'four by three botanical sheet '.$sheet);
+    }
+    verify(plant_art(['name_ar'=>'الزعتر'])===crop_art('thyme') && plant_art(['name_en'=>'Mulberry'])===botanical('mulberry')
+        && plant_art(['crop'=>'apple','name_en'=>'Cinnamon'])===crop_art('apple'),'named imports use matching artwork and explicit crops take priority');
+})();
+
 $date=one("SELECT * FROM garden_plants WHERE crop='date'");
 verify((int)val('SELECT COUNT(*) FROM garden_plants')===3 && (int)$date['qty']===12 && $date['irrigation']==='drip' && $date['age_band']==='mid','care calendar entry copied into the plant list once');
 verify((int)val("SELECT qty FROM garden_plants WHERE crop='mango'")===0,'crop from My crops joins without an invented quantity');

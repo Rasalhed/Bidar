@@ -57,7 +57,7 @@ function first_photo(string $type, int $id): ?string
     return $p ? photo_url($p['path']) : null;
 }
 
-/** A crop drawing, or a leaf for plants without one. */
+/** Use the same crop image as the guide in every plant picker and list. */
 function crop_art(string $crop): string { return botanical($crop) ?: icon('leaf'); }
 
 /** One question in a list. */
