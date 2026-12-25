@@ -10,7 +10,9 @@ function valid_member_password(mixed $pass): bool
 
 function h_signup(): void
 {
-    if (current_user()) redirect('/account');
+    $expertSignup = bidar_expert_host() || qs('expert') === '1';
+    if (current_user()) redirect($expertSignup ? '/expert/apply' : '/account');
+    if ($expertSignup) $_SESSION['next'] = '/expert/apply';
     header('Cache-Control: no-store');
     if (qs('step') === 'verify') { h_verify_email(); return; }
     $err = []; $v = ['name' => '', 'contact' => '', 'wilayat' => '', 'town'=>'', 'kind' => 'hobbyist'];
@@ -58,7 +60,8 @@ function h_signup(): void
 
 function h_login(): void
 {
-    if (current_user()) redirect('/account');
+    if (current_user()) redirect(bidar_expert_host() ? '/expert/apply' : '/account');
+    if (bidar_expert_host() && !isset($_SESSION['next'])) $_SESSION['next'] = '/expert/apply';
     if (!is_post() && qs('next') !== '') $_SESSION['next'] = safe_next(qs('next'));
     $err = []; $id = '';
     if (is_post()) {
@@ -76,7 +79,7 @@ function h_login(): void
                 if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) q('UPDATE users SET pass_hash=? WHERE id=? AND pass_hash=? AND banned=0',
                     [password_hash($pass, PASSWORD_DEFAULT), $u['id'], $u['pass_hash']]);
                 $next = safe_next($_SESSION['next'] ?? '/');
-                unset($_SESSION['pending_signup'], $_SESSION['signup_code']);
+                unset($_SESSION['pending_signup'], $_SESSION['signup_code'], $_SESSION['next']);
                 login_user((int)$u['id'],$u['login_version']);
                 redirect($next);
             }
@@ -185,9 +188,9 @@ function h_account(): void
         } elseif ($act === 'notify_toggle') {
             q('UPDATE users SET notify=? WHERE id=?', [$u['notify'] ? 0 : 1, $u['id']]);
             flash('ok', t('saved'));
-        } elseif ($act === 'expert' && is_expert($u)) {
-            q('UPDATE users SET expert_title=?, expert_specialties=?, expert_bio=? WHERE id=?', [clip(post('expert_title'), 120), clip(post('expert_specialties'), 255), clip(post('expert_bio'), 2000), $u['id']]);
-            flash('ok', t('saved'));
+        } elseif ($act === 'expert') {
+            // Older account forms must go through the same review as new applications.
+            redirect('/expert/apply');
         } elseif ($act === 'listing_status') {
             $lid = (int)post('id'); $s = post('status');
             if (in_array($s, ['active', 'sold', 'hidden'], true)) q('UPDATE listings SET status = ? WHERE id = ? AND user_id = ? AND status <> \'pending\'', [$s, $lid, $u['id']]);

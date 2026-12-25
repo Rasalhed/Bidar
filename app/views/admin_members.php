@@ -40,7 +40,11 @@
 <?php if (!$r['is_admin']): ?>
 <details class="more"><summary><?= e(L('صلاحيات الخبير والبائع','Expert and seller permissions')) ?></summary>
 <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="user"><input type="hidden" name="id" value="<?= $id ?>">
-<div class="row2"><label><?= e(t('adm_expert_level')) ?><select name="expert_level"><option value="">—</option><?= opts(expert_levels(),$r['expert_level']) ?></select></label>
+<div class="row2"><label><?= e(t('adm_expert_level')) ?><select name="expert_level">
+<option value=""><?= e(L('بدون صلاحيات خبير','No expert access')) ?></option>
+<option value="field" <?= $r['expert_level']==='field'?'selected':'' ?>><?= e(L('خبير دون شارة','Expert without badge')) ?></option>
+<option value="certified" <?= $r['expert_level']==='certified'?'selected':'' ?>><?= e(L('خبير مع شارة التوثيق','Expert with verified badge')) ?></option>
+</select></label>
 <label><?= e(t('adm_shop_name')) ?><input name="shop_name" maxlength="120" value="<?= e($r['shop_name']) ?>"></label></div>
 <label class="check"><input type="checkbox" name="seller_verified" value="1" <?= $r['seller_verified']?'checked':'' ?>> <span><?= e(t('adm_seller_verified')) ?></span></label>
 <button class="btn small"><?= e(t('save')) ?></button></form></details>

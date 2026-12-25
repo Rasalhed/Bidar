@@ -102,8 +102,17 @@ function admin_member_change(array $me, int $id, string $action): string
     }
     if ($action==='user') {
         $level = isset(expert_levels()[post('expert_level')]) ? post('expert_level') : '';
-        q('UPDATE users SET expert_level=?, seller_verified=?, shop_name=? WHERE id=? AND is_admin=0',
-            [$level,post('seller_verified')==='1'?1:0,clip(post('shop_name'),120),$id]);
+        garden_tx(function () use ($admin,$id,$level) {
+            $member = expert_application_lock($id);
+            if ($level!==$member['expert_level'] && expert_application_pending($id)) {
+                garden_require($level==='',L('راجع طلب الخبير المعلّق أولاً.', 'Review the pending expert application first.'));
+                // Revocation invalidates older profile updates and any open approval page.
+                q("UPDATE verif_requests SET status='rejected',decided_by=? WHERE user_id=? AND kind='expert' AND status='open'",
+                    [$admin,$id]);
+            }
+            q('UPDATE users SET expert_level=?, seller_verified=?, shop_name=? WHERE id=? AND is_admin=0',
+                [$level,post('seller_verified')==='1'?1:0,clip(post('shop_name'),120),$id]);
+        });
         return t('saved');
     }
     garden_require(in_array($action,['ban','unban'],true));

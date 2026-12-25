@@ -23,7 +23,7 @@ foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'ui', 'data', 'menu'
 if (cfg('debug')) { ini_set('display_errors', '1'); error_reporting(E_ALL); }
 else { ini_set('display_errors', '0'); }
 
-foreach (['admin_access','oman_catalog','knowledge','admin_knowledge','knowledge_context'] as $module) {
+foreach (['admin_access','oman_catalog','knowledge','admin_knowledge','knowledge_context','expert_booking','expert_applications','expert_advice'] as $module) {
     require_once APP_DIR . "/$module.php";
 }
 
@@ -36,11 +36,15 @@ function bidar_run(): void
         return;
     }
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    if (bidar_expert_host() && !$https) {
+        header('Location: https://expert.thebidar.com/', true, 303);
+        return;
+    }
     if (bidar_admin_host() && !$https) {
         header('Location: https://admin.thebidar.com/', true, 303);
         return;
     }
-    session_name(bidar_admin_host() ? '__Host-bidar-admin' : 'bidar');
+    session_name(bidar_admin_host() ? '__Host-bidar-admin' : (bidar_expert_host() ? '__Host-bidar-expert' : 'bidar'));
     session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
     session_start();
     header('X-Content-Type-Options: nosniff');

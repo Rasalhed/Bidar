@@ -525,3 +525,28 @@ html[dir=rtl] .chat-compose textarea:placeholder-shown{direction:rtl}
  .garden-choice-actions{border:0;border-top:1px solid var(--line);padding:8px 0 0;margin-block-start:8px;justify-content:space-between}
 }
 @media print{.garden-choice{display:none}}
+
+/* Expert Advice stays in the header alongside the existing five phone tabs. */
+.expert-mobile{display:inline-flex;align-items:center;min-height:44px;padding-inline:8px;font-size:14px;font-weight:800;color:var(--action);text-decoration:none;line-height:1.22}
+.expert-mobile[aria-current]{box-shadow:inset 0 -3px var(--action)}
+@media(max-width:464px){
+  .top .bar{padding-inline:10px;gap:2px}
+  .top .bar .brand img{width:86px}
+  .expert-mobile{padding-inline:4px;font-size:13px}
+}
+@media(max-width:399px){
+  .top .bar .brand img{content:url(img/logo-icon.svg);width:34px;height:34px}
+  .top .bar{padding-inline:6px}
+}
+@media(max-width:349px){.top .bar .iconbtn{width:38px}.expert-mobile{max-width:78px}}
+@media(min-width:1040px){
+  .expert-mobile{display:none}
+  .bar .topnav{margin-inline-start:4px}
+  .bar .topnav a{padding-inline:9px}
+  .bar .topsearch{width:166px}
+}
+@media(min-width:1040px) and (max-width:1179px){
+  .bar .topsearch{display:none}
+  .bar .findbtn{display:grid}
+  .bar .topnav a{padding-inline:8px}
+}

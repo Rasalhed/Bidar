@@ -13,7 +13,7 @@
 <a href="<?= e(url($href)) ?>"><?= botanical($art) ?><span class="welcome-link"><?= e($title) ?></span><span class="welcome-description"><?= e($text) ?></span></a><?php endforeach; ?></nav>
 <div class="duo">
 <?php if ($example): ?><section class="example"><p class="eyebrow"><?= e(L('سؤال حقيقي من بيدار', 'A real question from Bidar')) ?></p><h2 dir="auto"><?= e($example['title']) ?></h2>
-<div class="who"><span class="av g"><?= e(initial($example['uname'])) ?></span><div><b><?= e($example['uname']) ?></b><span class="trust expert"><?= icon('shield') ?><?= e(expert_level_name($example['expert_level'])) ?></span></div></div><p dir="auto"><?= e(clip($example['answer'], 220)) ?></p>
+<div class="who"><span class="av g"><?= e(initial($example['uname'])) ?></span><div><b><?= e($example['uname']) ?></b><?= user_badge($example) ?></div></div><p dir="auto"><?= e(clip($example['answer'], 220)) ?></p>
 <a class="link" href="<?= e(url('/questions/' . $example['id'])) ?>"><?= e(L('اقرأ السؤال كاملاً', 'Read the full question')) ?></a></section>
 <?php elseif ($problem): ?><section class="example"><p class="eyebrow"><?= e(L('مثال من مكتبة الآفات والأمراض', 'An example from the pest and disease library')) ?></p><h2><?= e(L($problem['name_ar'], $problem['name_en'])) ?></h2><p><strong><?= e(L('ما تراه:', 'What you see:')) ?></strong> <?= e(pick($problem, 'symptoms')) ?></p>
 <?= trust((int)$problem['reviewed_by'] > 0 ? 'expert' : 'draft') ?><a class="link" href="<?= e(url('/library/' . $problem['slug'])) ?>"><?= e(L('ما العمل؟', 'What to do about it')) ?></a></section><?php endif; ?>

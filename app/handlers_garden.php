@@ -180,8 +180,8 @@ function garden_services(string $cat): void
 {
     $links = [
       'watering'=>[['/care','Care calendar','تقويم العناية'],['/alerts','Weather & official alerts','تنبيهات الطقس والتنبيهات الرسمية'],['/soil','Soil and water explainer','شرح تحليل التربة والمياه']],
-      'pruning'=>[['/crops','Crop guides','أدلة المحاصيل'],['/experts','Verified experts','خبراء موثقون'],['/groups','Growers’ groups','مجموعات المزارعين']],
-      'nutrition'=>[['/soil','Explain soil tests','شرح تحليل التربة'],['/heal','Heal your plant','عالج نبتتك'],['/library','Pest library','مكتبة الآفات'],['/experts','Verified experts','خبراء موثقون'],['/market?cat=fert','Fertiliser & soil marketplace','سوق الأسمدة والتربة']],
+      'pruning'=>[['/crops','Crop guides','أدلة المحاصيل'],['/experts','Book an expert','احجز مع خبير'],['/groups','Growers’ groups','مجموعات المزارعين']],
+      'nutrition'=>[['/soil','Explain soil tests','شرح تحليل التربة'],['/heal','Heal your plant','عالج نبتتك'],['/library','Pest library','مكتبة الآفات'],['/experts','Book an expert','احجز مع خبير'],['/market?cat=fert','Fertiliser & soil marketplace','سوق الأسمدة والتربة']],
     ]; ?>
 <div class="card"><h2><?= e(garden_words('Before you start','قبل أن تبدأ')) ?></h2><p><?= e(garden_checks($cat)) ?></p>
 <div class="garden-links"><?php foreach ($links[$cat] as [$href,$en,$ar]): ?><a href="<?= e(url($href)) ?>"><?= e(garden_words($en,$ar)) ?> <?= icon('forward') ?></a><?php endforeach; ?></div></div>

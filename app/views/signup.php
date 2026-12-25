@@ -1,5 +1,9 @@
 <?php /** Account and profile details, followed by the email code. */ ?>
-<div class="solo stack signup"><div class="pagehead"><h1><?= e(L('انضم إلى بيدار', 'Join Bidar')) ?></h1><p><?= e(L('التسجيل مجاني. سنرسل رمزاً من 6 أرقام إلى بريدك الإلكتروني لتأكيد حسابك.', 'Joining is free. We’ll email you a 6-digit code to verify your account.')) ?></p></div>
+<div class="solo stack signup"><div class="pagehead">
+<?php if (($_SESSION['next'] ?? '') === '/expert/apply'): ?>
+<h1><?= e(L('سجّل كخبير في بيدار','Join Bidar as an expert')) ?></h1>
+<p><?= e(L('أكّد بريدك برمز من ستة أرقام، ثم أضف نبذتك وتخصصاتك. يظهر ملفك بعد موافقة الإدارة.','Verify your email with a six-digit code, then add your summary and expertise tags. Your profile goes live after admin approval.')) ?></p>
+<?php else: ?><h1><?= e(L('انضم إلى بيدار', 'Join Bidar')) ?></h1><p><?= e(L('التسجيل مجاني. سنرسل رمزاً من 6 أرقام إلى بريدك الإلكتروني لتأكيد حسابك.', 'Joining is free. We’ll email you a 6-digit code to verify your account.')) ?></p><?php endif; ?></div>
 <?= view('signup_progress', ['verify'=>false]) ?>
 <?= errs($err) ?>
 <form method="post" class="form" data-wizard><?= csrf_field() ?>

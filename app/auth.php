@@ -59,7 +59,8 @@ function is_expert(?array $u): bool { return $u && $u['expert_level'] !== ''; }
 
 function user_badge(array $u): string
 {
-    if ($u['expert_level'] !== '') return ' <span class="badge ok">' . e(expert_level_name($u['expert_level'])) . '</span>';
+    if ($u['expert_level'] === 'certified') return ' ' . expert_booking_badge($u);
+    if ($u['expert_level'] === 'field') return ' <span class="badge">' . e(L('خبير','Expert')) . '</span>';
     if (!empty($u['seller_verified'])) return ' <span class="badge sand">' . e(t('verified_seller')) . '</span>';
     return '';
 }

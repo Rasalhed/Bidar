@@ -214,3 +214,6 @@ require __DIR__.'/weather_provider.php';
 require __DIR__.'/garden_locations.php';
 require __DIR__.'/garden_spaces_admin.php';
 require __DIR__.'/garden_spaces.php';
+require __DIR__.'/expert_applications.php';
+require __DIR__.'/expert_booking.php';
+require __DIR__.'/expert_advice.php';

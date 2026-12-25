@@ -92,7 +92,7 @@ function mini_listing(array $r): string
 
 function expert_row(array $x): string
 {
-    return '<a href="' . e(url('/expert/' . $x['id'])) . '"><span class="av g">' . e(initial((string)$x['name'])) . '</span><span class="grow"><b>' . e($x['name']) . '</b><span class="sub"><span class="badge ok">' . e(expert_level_name((string)$x['expert_level'])) . '</span> ' . e((string)($x['expert_title'] ?? '')) . '</span>'
+    return '<a href="' . e(url('/expert/' . $x['id'])) . '"><span class="av g">' . e(initial((string)$x['name'])) . '</span><span class="grow"><b>' . e($x['name']) . '</b><span class="sub">' . user_badge($x) . ' ' . e((string)($x['expert_title'] ?? '')) . '</span>'
         . (!empty($x['expert_specialties']) ? '<span class="sub">' . e($x['expert_specialties']) . '</span>' : '') . '</span><span class="end">' . icon('chev') . '</span></a>';
 }
 

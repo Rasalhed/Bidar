@@ -11,7 +11,7 @@ function admin_extra_tabs(): array
 
 function admin_other_tabs(): array
 {
-    return ['dashboard' => L('اللوحة', 'Dashboard'), 'verify' => L('التوثيق', 'Verification'), 'groups' => L('المجموعات', 'Groups'), 'alerts' => L('التنبيهات', 'Alerts'), 'events' => L('الفعاليات', 'Events'), 'review' => L('مراجعة المحتوى', 'Content review'), 'switches' => L('الإعدادات', 'Settings')];
+    return ['dashboard' => L('اللوحة', 'Dashboard'), 'verify' => L('طلبات الخبراء والباعة', 'Expert & seller requests'), 'groups' => L('المجموعات', 'Groups'), 'alerts' => L('التنبيهات', 'Alerts'), 'events' => L('الفعاليات', 'Events'), 'review' => L('مراجعة المحتوى', 'Content review'), 'switches' => L('الإعدادات', 'Settings')];
 }
 
 /** What is waiting for an admin: [tab => [label, count, href]]. */
@@ -21,7 +21,7 @@ function admin_work(): array
     return [
         'reports' => [t('adm_reports'), $n('SELECT COUNT(*) FROM reports WHERE resolved = 0'), '/admin?tab=reports'],
         'listings' => [t('adm_listings'), $n("SELECT COUNT(*) FROM listings WHERE status = 'pending'"), '/admin?tab=listings'],
-        'verify' => [L('طلبات التوثيق', 'Verification requests'), $n("SELECT COUNT(*) FROM verif_requests WHERE status = 'open'"), '/admin?tab=verify'],
+        'verify' => [L('طلبات الخبراء والباعة', 'Expert & seller requests'), $n("SELECT COUNT(*) FROM verif_requests v JOIN users u ON v.user_id=u.id WHERE v.status='open' AND u.is_admin=0"), '/admin?tab=verify'],
         'groups' => [L('مجموعات مقترحة', 'Suggested groups'), $n("SELECT COUNT(*) FROM groups_ WHERE status = 'pending'"), '/admin?tab=groups'],
         'heal' => [L('صور بانتظار خبير', 'Photos waiting for an expert'), $n("SELECT COUNT(*) FROM diagnoses WHERE status = 'review'"), '/heal/expert'],
     ];
@@ -62,15 +62,20 @@ function admin_extra(string $tab, array $me): void
         csrf_check(); $act = post('act'); $id = (int)post('id');
         switch ($act) {
             case 'verif_ok': case 'verif_no':
-                $v = one("SELECT * FROM verif_requests WHERE id = ? AND status = 'open' AND user_id IN (SELECT id FROM users WHERE is_admin=0)", [$id]);
-                if ($v) {
-                    q('UPDATE verif_requests SET status = ?, decided_by = ? WHERE id = ?', [$act === 'verif_ok' ? 'approved' : 'rejected', $me['id'], $id]);
-                    if ($act === 'verif_ok') {
-                        if ($v['kind'] === 'seller') q('UPDATE users SET seller_verified = 1 WHERE id = ? AND is_admin=0', [$v['user_id']]);
-                        else q('UPDATE users SET expert_level = ? WHERE id = ? AND is_admin=0', [isset(expert_levels()[$v['level']]) ? $v['level'] : array_key_first(expert_levels()), $v['user_id']]);
-                    }
-                    notify((int)$v['user_id'], 'replies', $act === 'verif_ok' ? L('تم قبول طلب التوثيق', 'Your verification was approved') : L('لم يُقبل طلب التوثيق', 'Your verification request was not approved'), '', '/account');
+                $approve = $act==='verif_ok';
+                try {
+                    $v = expert_application_decide($me,$id,$approve,post('expert_level','field'));
+                } catch (DomainException $e) {
+                    flash('err',$e->getMessage());
+                    redirect('/admin?tab=verify');
                 }
+                $expert = $v['kind']==='expert';
+                $message = $expert
+                    ? ($approve ? L('تمت الموافقة على ملفك المهني','Your expert profile was approved')
+                        : L('لم يُقبل طلب الخبير، يمكنك تعديله وإعادة التقديم','Your expert application was declined. You can revise and resubmit.'))
+                    : ($approve ? L('تم قبول طلب التوثيق','Your verification was approved')
+                        : L('لم يُقبل طلب التوثيق','Your verification request was not approved'));
+                notify((int)$v['user_id'],'replies',$message,'',$expert?'/expert/apply':'/account');
                 break;
             case 'group_ok': q("UPDATE groups_ SET status = 'active' WHERE id = ?", [$id]); $g = one('SELECT admin_id FROM groups_ WHERE id = ?', [$id]); if ($g) q('INSERT INTO group_members (group_id,user_id,role,created_at) VALUES (?,?,?,?)', [$id, $g['admin_id'], 'admin', now()]); break;
             case 'group_no': q("UPDATE groups_ SET status = 'hidden' WHERE id = ?", [$id]); break;
@@ -134,11 +139,10 @@ function admin_extra(string $tab, array $me): void
         $top = all("SELECT crop, COUNT(*) c FROM questions WHERE crop <> '' GROUP BY crop ORDER BY c DESC LIMIT 5");
         if ($top) { echo '<div class="card"><h2>' . e(L('أكثر المحاصيل سؤالاً', 'Most asked crops')) . '</h2><ul class="rows">'; foreach ($top as $t) echo '<li>' . e(crop_name($t['crop'])) . ' · ' . (int)$t['c'] . '</li>'; echo '</ul></div>'; }
     } elseif ($tab === 'verify') {
-        $rows = all("SELECT v.*, u.name, u.email FROM verif_requests v JOIN users u ON u.id = v.user_id WHERE v.status = 'open' ORDER BY v.id");
-        if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
-        foreach ($rows as $v) { echo '<div class="card"><strong>' . e($v['name']) . '</strong> <span class="muted small" dir="ltr">' . e($v['email']) . '</span> <span class="badge sand">' . e($v['kind'] === 'seller' ? L('بائع مبيدات', 'Pesticide seller') : L('خبير', 'Expert') . ($v['level'] !== '' ? ' · ' . expert_level_name($v['level']) : '')) . '</span>' . nl2p((string)$v['note']);
-            if ($v['doc_path'] !== '') echo '<p><a href="' . e(url('/uploads/' . $v['doc_path'])) . '" target="_blank" rel="noopener">' . e(L('المستند', 'Document')) . '</a></p>';
-            echo '<form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$v['id'] . '"><button class="btn small" name="act" value="verif_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="verif_no" data-confirm="' . e(L('رفض هذا الطلب؟', 'Reject this request?')) . '">' . e(L('رفض', 'Reject')) . '</button></form></div>'; }
+        $rows = all("SELECT v.*,u.name,u.email,u.wilayat,u.expert_level,u.banned
+            FROM verif_requests v JOIN users u ON u.id=v.user_id
+            WHERE v.status='open' AND u.is_admin=0 ORDER BY v.id");
+        echo view('admin_expert_requests',compact('rows'));
     } elseif ($tab === 'groups') {
         foreach (all("SELECT g.*, u.name AS uname FROM groups_ g LEFT JOIN users u ON u.id = g.admin_id WHERE g.status = 'pending' ORDER BY g.id") as $g) echo '<div class="card"><strong>' . e(gname($g)) . '</strong> <span class="muted small">' . e(implode(' · ', array_filter([(string)$g['uname'], crop_name((string)$g['crop']), wilayat_name((string)$g['wilayat'])]))) . '</span><p>' . e(pick($g, 'about')) . '</p> <span class="badge sand">' . e(L('بانتظار الموافقة', 'Pending')) . '</span><form method="post" class="inline">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$g['id'] . '"><button class="btn small" name="act" value="group_ok">' . e(t('adm_approve')) . '</button> <button class="btn small danger" name="act" value="group_no" data-confirm="' . e(L('رفض هذه المجموعة؟', 'Reject this group?')) . '">' . e(L('رفض', 'Reject')) . '</button></form></div>';
         ?><div class="card"><h2><?= e(L('مجموعة جديدة', 'New group')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="group_new">

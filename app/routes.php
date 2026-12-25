@@ -17,6 +17,7 @@ function dispatch(): void
 
     ensure_schema();
     if (bidar_admin_host() && admin_dispatch($path)) return;
+    if (bidar_expert_host() && expert_dispatch($path)) return;
     if ($path==='/admin') header('Cache-Control: private, no-store');
     if ($path === '/garden/device') { garden_device(); return; }
     maybe_housekeeping();
@@ -44,6 +45,8 @@ function dispatch(): void
 
     switch ($path) {
         case '/': h_home(); break;
+        case '/expert-advice': h_expert_advice(); break;
+        case '/expert/apply': h_expert_entry(); break;
         case '/menu': h_menu(); break;
         case '/saved': h_saved(); break;
         case '/garden/do': h_garden_do(); break;

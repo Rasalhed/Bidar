@@ -1,5 +1,7 @@
 <div class="stack">
 <?= community_top('questions') ?>
+<div class="head"><span class="muted small"><?= e(L('هل تحتاج إلى استشارة خاصة؟', 'Need one-to-one advice?')) ?></span>
+<a class="btn ghost small" href="<?= e(url('/experts')) ?>"><?= icon('calendar') ?><?= e(L('احجز مع خبير', 'Book an expert')) ?></a></div>
 <div class="split"><div class="stack">
 <form class="sbox" method="get"><?= icon('search') ?><input type="search" name="s" value="<?= e($s) ?>" placeholder="<?= e(L('ابحث في الأسئلة', 'Search questions')) ?>" aria-label="<?= e(L('ابحث في الأسئلة', 'Search questions')) ?>"><?php foreach (['crop' => $crop, 'tag' => $tag, 'w' => $w] as $k => $vv) if ($vv !== '') echo '<input type="hidden" name="' . $k . '" value="' . e($vv) . '">'; ?><button type="submit"><?= e(t('search')) ?></button></form>
 <nav class="pills" aria-label="<?= e(t('f_crop')) ?>"><a href="<?= e(url('/questions')) ?>" class="<?= !$filtered ? 'on' : '' ?>"><?= e(t('all')) ?></a><a href="<?= e(url('/questions?waiting=1')) ?>" class="<?= $waiting ? 'on' : '' ?>"><?= e(L('بلا إجابة', 'Unanswered')) ?></a><?php foreach ($quick as $c): ?><a href="<?= e(url('/questions?crop=' . $c)) ?>" class="<?= $crop === $c ? 'on' : '' ?>"><?= e(crop_name($c)) ?></a><?php endforeach; ?></nav>
@@ -12,5 +14,5 @@
 <?php else: ?><div><?php foreach ($rows as $r) echo q_row($r); ?></div><?php endif; ?>
 <?= $pager ?>
 </div>
-<aside class="stack deskonly"><?php if ($wait): ?><section><h2><?= e(L('تنتظر من يساعد', 'Waiting for help')) ?></h2><div><?php foreach ($wait as $r) echo q_row($r); ?></div></section><?php endif; ?><?php if ($experts): ?><section><?= sh(L('خبراء موثّقون', 'Verified experts'), '/experts') ?><div class="lc"><?php foreach ($experts as $x) echo expert_row($x); ?></div></section><?php endif; ?></aside>
+<aside class="stack deskonly"><?php if ($wait): ?><section><h2><?= e(L('تنتظر من يساعد', 'Waiting for help')) ?></h2><div><?php foreach ($wait as $r) echo q_row($r); ?></div></section><?php endif; ?><?php if ($experts): ?><section><?= sh(L('الخبراء', 'Experts'), '/experts') ?><div class="lc"><?php foreach ($experts as $x) echo expert_row($x); ?></div></section><?php endif; ?></aside>
 </div></div>

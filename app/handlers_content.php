@@ -83,22 +83,39 @@ function h_guide(string $slug): void
 
 function h_experts(): void
 {
-    $rows = all("SELECT id,name,expert_level,expert_title,expert_specialties,wilayat FROM users WHERE expert_level <> '' AND banned = 0 ORDER BY (expert_level = 'certified') DESC, id");
-    page(t('nav_experts'), '<div class="stack solo">' . community_top('experts')
-        . ($rows ? '<div class="lc">' . implode('', array_map('expert_row', $rows)) . '</div>' : empty_state(t('experts_soon'), '/ask', t('ask_new'), 'people'))
-        . '<p class="muted small">' . e(t('experts_note')) . '</p><div class="cta"><a class="link" href="' . e(url('/growers')) . '">' . e(L('اطلب مساعدة فردية من مزارع متمرس', 'Get one-to-one help from an experienced grower')) . '</a></div></div>');
+    $all=expert_directory_rows();
+    $query=mb_substr(qs('s'),0,80);
+    $tag=mb_substr(qs('tag'),0,255);
+    $wilayat=qs('wilayat');
+    if (!isset(wilayats()[$wilayat])) $wilayat='';
+    $tags=[];
+    foreach ($all as $x) {
+        foreach (expert_booking_tags($x['expert_specialties']) as $name) $tags[plain($name)] ??= $name;
+    }
+    if ($tag!=='') $tags[plain($tag)] ??= $tag;
+    natcasesort($tags);
+    $rows=expert_directory_filter($all,$query,$tag,$wilayat);
+    $total=count($all);
+    page(L('احجز مع خبير','Book an expert'),view('experts',compact('rows','query','tag','tags','wilayat','total')),
+        ['back'=>'/expert-advice']);
 }
 
 function h_expert(int $id): void
 {
-    $x = one("SELECT * FROM users WHERE id = ? AND expert_level <> '' AND banned = 0", [$id]);
+    $x=expert_directory_rows($id)[0] ?? null;
     if (!$x) { not_found(); return; }
-    page($x['name'], view('expert', ['x' => $x,
-        'n' => (int)val("SELECT COUNT(*) FROM answers WHERE user_id = ? AND status = 'visible'", [$id]),
-        'best' => (int)val('SELECT COUNT(*) FROM questions q JOIN answers a ON a.id = q.best_answer WHERE a.user_id = ?', [$id]),
-        'ans' => all("SELECT a.id, a.question_id, a.body, q.title FROM answers a JOIN questions q ON q.id = a.question_id WHERE a.user_id = ? AND a.status = 'visible' AND q.status = 'visible' AND q.group_id = 0 ORDER BY a.id DESC LIMIT 5", [$id]),
-        'gs' => all('SELECT slug,title_ar,title_en FROM guides WHERE author_id = ? AND published = 1 ORDER BY id DESC LIMIT 10', [$id]),
-        'tags' => array_slice(array_values(array_filter(array_map('trim', preg_split('/[,،]/u', (string)$x['expert_specialties']) ?: []))), 0, 5)]));
+    $uid=(int)(current_user()['id'] ?? 0);
+    $ratingDue=$uid && $uid!==$id ? val("SELECT q.id FROM quotes q LEFT JOIN reviews r ON r.quote_id=q.id
+        WHERE q.user_id=? AND q.expert_id=? AND q.status='done' AND q.client_done=1 AND q.expert_done=1
+        AND r.id IS NULL ORDER BY q.id DESC LIMIT 1",[$uid,$id]) : null;
+    $ans=all("SELECT a.id,a.question_id,a.body,q.title FROM answers a JOIN questions q ON q.id=a.question_id
+        WHERE a.user_id=? AND a.status='visible' AND q.status='visible' AND q.group_id=0 ORDER BY a.id DESC LIMIT 5",[$id]);
+    $gs=all('SELECT slug,title_ar,title_en FROM guides WHERE author_id=? AND published=1 ORDER BY id DESC LIMIT 10',[$id]);
+    $stats=one("SELECT COUNT(*) AS answers,COUNT(CASE WHEN q.best_answer=a.id THEN 1 END) AS best
+        FROM answers a JOIN questions q ON q.id=a.question_id
+        WHERE a.user_id=? AND a.status='visible' AND q.status='visible' AND q.group_id=0",[$id]);
+    $stats['guides']=(int)val('SELECT COUNT(*) FROM guides WHERE author_id=? AND published=1',[$id]);
+    page($x['name'],view('expert',compact('x','uid','ratingDue','ans','gs','stats')),['back'=>'/experts']);
 }
 
 function h_static(string $which): void
@@ -137,7 +154,7 @@ function h_sitemap(): void
 {
     header('Content-Type: application/xml; charset=utf-8');
     $b = rtrim((string)cfg('base_url', ''), '/') . base_path();
-    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/experts', $b . '/crops', $b . '/library', $b . '/research', $b . '/groups', $b . '/events', $b . '/growers', $b . '/shops', $b . '/garden'];
+    $u = [$b . '/', $b . '/questions', $b . '/market', $b . '/guides', $b . '/expert-advice', $b . '/experts', $b . '/crops', $b . '/library', $b . '/research', $b . '/groups', $b . '/events', $b . '/growers', $b . '/shops', $b . '/garden'];
     foreach (all('SELECT slug FROM library WHERE published = 1') as $r) $u[] = $b . '/library/' . $r['slug'];
     foreach (page_crops() as $k => $_) $u[] = $b . '/crops/' . $k;
     foreach (all("SELECT id FROM questions WHERE status='visible' AND group_id=0 ORDER BY id DESC LIMIT 2000") as $r) $u[] = $b . '/questions/' . $r['id'];

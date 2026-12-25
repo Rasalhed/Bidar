@@ -99,103 +99,185 @@ function h_events(): void
 <?php page(L('الفعاليات', 'Events'), ob_get_clean());
 }
 
-/** Experienced growers (#35): the verified expert ladder, with the one-to-one help request behind a risk notice. */
-function h_growers(): void
-{
-    $crop = qs('crop');
-    $rows = all("SELECT u.id,u.name,u.expert_level,u.expert_title,u.expert_specialties,u.wilayat, (SELECT AVG(rating) FROM reviews r WHERE r.expert_id = u.id) AS rating, (SELECT COUNT(*) FROM reviews r WHERE r.expert_id = u.id) AS nrev FROM users u WHERE u.expert_level <> '' AND u.banned = 0 ORDER BY (u.expert_level = 'certified') DESC, u.id");
-    ob_start(); ?>
-<h1><?= e(L('مزارعون ذوو خبرة', 'Experienced growers')) ?></h1>
-<div class="notice"><?= e(L('الاستشارة المجانية في الأسئلة والإجابات متاحة دائماً. يمكنك أيضاً طلب مساعدة فردية أو زيارة ميدانية بسعر يتفق عليه الطرفان خارج بيدار. لا تحصّل بيدار مبالغ ولا تتحمل مسؤولية العمل المتفق عليه.', 'Free Q&A advice is always available. You can also request one-to-one help or a site visit at a price you agree between you outside Bidar. Bidar collects no money and is not responsible for the agreed work.')) ?></div>
-<?php if (!$rows): ?><div class="card center"><p><?= e(t('experts_soon')) ?></p></div><?php endif; ?>
-<div class="list"><?php foreach ($rows as $x): ?><a class="qcard" href="<?= e(url('/expert/' . $x['id'])) ?>"><div><strong><?= e($x['name']) ?></strong> <span class="badge ok"><?= e(expert_level_name($x['expert_level'])) ?></span>
-<?php if ((int)$x['nrev'] > 0): ?><span class="small">★ <?= e(number_format((float)$x['rating'], 1)) ?> (<?= (int)$x['nrev'] ?>)</span><?php endif; ?>
-<div class="muted small"><?= e($x['expert_title']) ?><?= $x['wilayat'] ? ' · ' . e(wilayat_name($x['wilayat'])) : '' ?></div><div class="small"><?= e($x['expert_specialties']) ?></div></div></a><?php endforeach; ?></div>
-<p><a href="<?= e(url('/verify')) ?>"><?= e(L('هل أنت خبير؟ اطلب التوثيق', 'Are you an expert? Request verification')) ?></a></p>
-<?php page(L('مزارعون ذوو خبرة', 'Experienced growers'), ob_get_clean());
-}
+// Preserve links to the former growers directory.
+function h_growers(): void { h_experts(); }
 
 function h_quote_new(int $eid): void
 {
-    $u = require_login(); $x = one("SELECT id,name FROM users WHERE id = ? AND expert_level <> '' AND banned = 0", [$eid]);
-    if (!$x || $eid === (int)$u['id']) { not_found(); return; }
-    $err = [];
+    $u=require_login();
+    $uid=(int)$u['id'];
+    $x=expert_directory_rows($eid)[0] ?? null;
+    if (!$x || $eid===$uid) { not_found(); return; }
+    $err=[];
+    $formats=['remote'=>L('استشارة عن بُعد','Remote consultation'),'visit'=>L('زيارة ميدانية','Site visit')];
+    $area=post('wilayat',(string)$u['wilayat']);
+    $method=post('method');
+    $time=post('preferred');
+    $job=clip(post('job'),1500);
+    $contact=clip(post('contact'),120);
     if (is_post()) {
         csrf_check();
-        $job = clip(post('job'), 1500);
-        if (mb_strlen($job) < 10) $err[] = t('err_body_len');
-        if (post('risk') !== '1') $err[] = L('يجب الموافقة على إشعار المسؤولية.', 'You must accept the responsibility notice.');
-        if (throttle_count('quote:' . $u['id'], 86400) >= 5) $err[] = t('err_toomany');
+        if (mb_strlen($job)<10) $err[]=L('صف سؤالك في ١٠ أحرف على الأقل.','Describe your question in at least 10 characters.');
+        if ($method!=='' && !isset($formats[$method])) $err[]=L('اختر نوع الاستشارة.','Select a consultation type.');
+        if ($area!=='' && !isset(wilayats()[$area])) $err[]=t('err_wilayat');
+        if ($time!=='') {
+            $when=preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/D',$time)
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$time) : false;
+            if (!$when || $when->format('Y-m-d\TH:i')!==$time || $when->getTimestamp()<=now())
+                $err[]=L('اختر موعداً قادماً بتوقيت عُمان.','Choose a future time in Oman.');
+        }
+        if (post('risk')!=='1') $err[]=L('يجب الموافقة على إشعار المسؤولية.', 'You must accept the responsibility notice.');
+        if (throttle_count('quote:'.$uid,86400)>=5) $err[]=t('err_toomany');
         if (!$err) {
-            throttle_hit('quote:' . $u['id']);
-            $id = ins('INSERT INTO quotes (expert_id,user_id,job,wilayat,status,created_at) VALUES (?,?,?,?,?,?)', [$eid, $u['id'], $job, (string)$u['wilayat'], 'open', now()]);
-            notify($eid, 'market', L('طلب مساعدة جديد', 'New request for help'), $job, '/quotes/' . $id);
-            flash('ok', L('أُرسل طلبك. سيرد عليك الخبير بسعر وموعد.', 'Request sent. The expert will reply with a price and date.'));
-            redirect('/quotes/' . $id);
+            $details=[];
+            if ($method!=='') $details[]=$formats[$method];
+            if ($time!=='') $details[]=L('الموعد المطلوب','Preferred time').' · '.str_replace('T',' ',$time).' GST';
+            if ($contact!=='') $details[]=L('التواصل','Contact').' · '.$contact;
+            $description=$job.($details ? "\n\n".implode("\n",$details) : '');
+            $id=expert_booking_request($eid,$uid,$description,$area);
+            if (!$id) { not_found(); return; }
+            throttle_hit('quote:'.$uid);
+            notify($eid,'market',L('طلب حجز جديد','New booking request'),'','/quotes/'.$id);
+            flash('ok',L('أرسلنا طلبك للخبير لاقتراح السعر والموعد.','Request sent. The expert can now propose a price and time.'));
+            redirect('/quotes/'.$id);
         }
     }
     ob_start(); ?>
-<div class="card narrow"><h1><?= e(L('طلب مساعدة فردية من ', 'Request one-to-one help from ') . $x['name']) ?></h1><?= errs($err) ?>
-<form method="post" class="form"><?= csrf_field() ?><label><?= e(L('ما المطلوب؟ المحصول والولاية والمشكلة', 'What do you need? Crop, wilayat and the problem')) ?><textarea name="job" rows="5" required maxlength="1500"></textarea></label>
-<div class="notice"><?= e(L('الاتفاق على السعر والعمل يتم بينك وبين الخبير. بيدار لا تحصّل المبالغ ولا تضمن العمل. لا تُنفّذ أي علاج بمبيدات دون ملصق المنتج وتوصية محل مرخص.', 'Price and work are agreed between you and the expert. Bidar collects no money and does not guarantee the work. Never apply pesticides without the product label and a licensed shop\'s advice.')) ?></div>
-<label class="check"><input type="checkbox" name="risk" value="1"> <span><?= e(L('أفهم وأوافق', 'I understand and agree')) ?></span></label>
-<button class="btn" type="submit"><?= e(t('send')) ?></button></form></div>
-<?php page(L('طلب مساعدة', 'Request help'), ob_get_clean(), ['noindex' => true]);
+<div class="stack solo">
+<a class="xb-parent" href="<?= e(url('/expert/'.$eid)) ?>"><?= e(L('ملف الخبير','Expert profile')) ?></a>
+<section class="xb-card">
+<h1><?= e(L('احجز مع خبير','Book an expert')) ?></h1>
+<div class="xb-who">
+<span class="av g" aria-hidden="true"><?= e(initial($x['name'])) ?></span>
+<div><strong dir="auto"><?= e($x['name']) ?></strong> <?= expert_booking_badge($x) ?>
+<div class="xb-meta"><?= expert_booking_rating($x) ?> <span dir="auto"><?= e($x['expert_title']) ?></span></div></div>
+</div>
+<p class="muted small"><?= e(L('يرسل الخبير الموعد والسعر لتوافق عليهما قبل تأكيد الحجز.', 'You’ll get a proposed time and price to accept before your booking is confirmed.')) ?></p>
+<?= errs($err) ?>
+<form method="post" class="form"><?= csrf_field() ?>
+<label><?= e(L('ما الذي تحتاج مساعدة فيه؟','What would you like help with?')) ?>
+<textarea name="job" dir="auto" rows="4" required minlength="10" maxlength="1500" placeholder="<?= e(L('اذكر المحصول والمشكلة وما جربته.','Describe the crop, the problem and what you’ve tried.')) ?>"><?= e($job) ?></textarea></label>
+<div class="row2">
+<label><?= e(L('نوع الاستشارة','Consultation type')) ?><select name="method"><option value=""><?= e(L('أي نوع','No preference')) ?></option>
+<?php foreach ($formats as $key=>$label): ?><option value="<?= $key ?>" <?= $key===$method?'selected':'' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
+<label><?= e(L('ولاية الحديقة','Garden wilayat')) ?><select name="wilayat"><option value=""><?= e(L('لم تُحدّد','Unspecified')) ?></option><?= opts(wilayats(),$area) ?></select></label>
+</div>
+<label><?= e(L('الموعد المفضّل بتوقيت عُمان (اختياري)','Preferred time in Oman (optional)')) ?><input type="datetime-local" name="preferred" min="<?= e(date('Y-m-d\TH:i',now()+60)) ?>" value="<?= e($time) ?>"></label>
+<label><?= e(L('وسيلة تواصل (اختياري)','Contact details (optional)')) ?><input name="contact" dir="auto" maxlength="120" value="<?= e($contact) ?>">
+<span class="hint"><?= e(L('سيرى هذا الخبير وسيلة التواصل التي تكتبها هنا.','This expert will see any contact details you enter here.')) ?></span></label>
+<div class="notice"><?= e(L('تتفق مع الخبير مباشرةً على السعر والعمل. لا يحصّل بيدار مبالغ ولا يضمن العمل. لا تستخدم المبيدات دون الرجوع إلى ملصق المنتج وتوصية محل مرخص.', 'You agree on the price and work directly with the expert. Bidar collects no money and does not guarantee the work. Never apply pesticides without the product label and advice from a licensed shop.')) ?></div>
+<label class="check"><input type="checkbox" name="risk" value="1" required <?= post('risk')==='1'?'checked':'' ?>><span><?= e(L('أفهم وأوافق','I understand and agree')) ?></span></label>
+<button class="btn" type="submit"><?= icon('calendar') ?><?= e(L('أرسل طلب الحجز','Send booking request')) ?></button>
+</form>
+</section></div>
+<?php page(L('احجز مع خبير','Book an expert'),ob_get_clean(),['noindex'=>true,'back'=>'/expert/'.$eid]);
 }
 
 function quote_status_label(string $s): string
 {
-    return ['open' => L('بانتظار رد الخبير', 'Waiting for the expert'), 'quoted' => L('بانتظار موافقتك', 'Waiting for client'), 'agreed' => L('متفق عليه', 'Agreed'), 'done' => L('منجز', 'Completed'), 'declined' => L('مرفوض', 'Declined')][$s] ?? $s;
+    return ['open'=>L('بانتظار رد الخبير','Awaiting expert reply'),'quoted'=>L('بانتظار موافقة العميل','Awaiting client approval'),
+        'agreed'=>L('حجز مؤكد','Confirmed'),'done'=>L('مكتمل','Completed'),'declined'=>L('مرفوض','Declined')][$s] ?? $s;
 }
 
 function h_quotes(): void
 {
-    $u = require_login();
-    $rows = all('SELECT q.*, e.name AS ename, c.name AS cname FROM quotes q JOIN users e ON e.id = q.expert_id JOIN users c ON c.id = q.user_id WHERE q.expert_id = ? OR q.user_id = ? ORDER BY q.id DESC LIMIT 50', [$u['id'], $u['id']]);
-    ob_start();
-    echo '<h1>' . e(L('طلبات المساعدة والعروض', 'Help requests and quotes')) . '</h1>';
-    if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p><a class="btn" href="' . e(url('/growers')) . '">' . e(L('مزارعون ذوو خبرة', 'Experienced growers')) . '</a></div>';
-    echo '<div class="list">';
-    foreach ($rows as $r) echo '<a class="qcard" href="' . e(url('/quotes/' . $r['id'])) . '"><div><strong>' . e((int)$r['expert_id'] === (int)$u['id'] ? $r['cname'] : $r['ename']) . '</strong> <span class="badge sand">' . e(quote_status_label($r['status'])) . '</span><div class="small">' . e(clip((string)$r['job'], 100)) . '</div><div class="muted small">' . e(ago((int)$r['created_at'])) . '</div></div></a>';
-    echo '</div>';
-    page(L('طلباتي', 'My requests'), ob_get_clean(), ['noindex' => true]);
+    $uid=(int)require_login()['id'];
+    $rows=all('SELECT q.*,e.name AS ename,c.name AS cname,r.rating FROM quotes q JOIN users e ON e.id=q.expert_id
+        JOIN users c ON c.id=q.user_id LEFT JOIN reviews r ON r.quote_id=q.id
+        WHERE q.expert_id=? OR q.user_id=? ORDER BY q.id DESC LIMIT 50',[$uid,$uid]);
+    ob_start(); ?>
+<div class="stack solo">
+<div class="head"><h1><?= e(L('حجوزاتي','My bookings')) ?></h1><a class="btn small" href="<?= e(url('/experts')) ?>"><?= icon('calendar') ?><?= e(L('احجز مع خبير','Book an expert')) ?></a></div>
+<?php if (!$rows): ?><p class="card center"><?= e(L('لا توجد حجوزات بعد.','No bookings yet.')) ?></p><?php endif; ?>
+<div class="list">
+<?php foreach ($rows as $r): $isx=(int)$r['expert_id']===$uid; ?>
+<a class="qcard" href="<?= e(url('/quotes/'.$r['id'])) ?>"><div class="grow">
+<div class="head"><strong dir="auto"><?= e($isx?$r['cname']:$r['ename']) ?></strong>
+<span class="badge sand"><?= e(quote_status_label($r['status'])) ?></span></div>
+<div class="small" dir="auto"><?= e(clip(explode("\n",$r['job'])[0],100)) ?></div>
+<div class="xb-meta"><span><?= e($isx ? L('طلب عميل','Client request') : L('طلبك','Your request')) ?> · <?= e(ago((int)$r['created_at'])) ?></span>
+<?php if ($r['rating']): ?><bdi dir="ltr">★ <?= (int)$r['rating'] ?>/5</bdi>
+<?php elseif (!$isx && $r['status']==='done'): ?><strong><?= e(L('قيّم الخبير','Rate this expert')) ?></strong><?php endif; ?>
+</div></div><?= icon('chev') ?></a>
+<?php endforeach; ?>
+</div>
+</div>
+<?php page(L('حجوزاتي','My bookings'),ob_get_clean(),['noindex'=>true,'back'=>'/experts']);
 }
 
 function h_quote(int $id): void
 {
-    $u = require_login();
-    $r = one('SELECT q.*, e.name AS ename, c.name AS cname FROM quotes q JOIN users e ON e.id = q.expert_id JOIN users c ON c.id = q.user_id WHERE q.id = ?', [$id]);
-    if (!$r || ((int)$r['expert_id'] !== (int)$u['id'] && (int)$r['user_id'] !== (int)$u['id'])) { not_found(); return; }
-    $isx = (int)$r['expert_id'] === (int)$u['id']; $other = $isx ? (int)$r['user_id'] : (int)$r['expert_id'];
-    $rev = one('SELECT * FROM reviews WHERE quote_id = ?', [$id]);
+    $uid=(int)require_login()['id'];
+    $r=one('SELECT q.*,e.name AS ename,c.name AS cname FROM quotes q JOIN users e ON e.id=q.expert_id
+        JOIN users c ON c.id=q.user_id WHERE q.id=? AND (q.expert_id=? OR q.user_id=?)',[$id,$uid,$uid]);
+    if (!$r) { not_found(); return; }
+    $isx=(int)$r['expert_id']===$uid;
+    $other=(int)($isx ? $r['user_id'] : $r['expert_id']);
+    $active=expert_booking_eligible((int)$r['expert_id'],(int)$r['user_id']);
+    $rev=one('SELECT * FROM reviews WHERE quote_id=?',[$id]);
     if (is_post()) {
-        csrf_check(); $act = post('act');
-        if ($isx && $act === 'quote' && $r['status'] === 'open') { q('UPDATE quotes SET price_text = ?, date_text = ?, status = ? WHERE id = ?', [clip(post('price'), 80), clip(post('date'), 80), 'quoted', $id]); notify($other, 'market', L('وصلك عرض سعر', 'You received a quote'), '', '/quotes/' . $id); }
-        elseif (!$isx && $act === 'accept' && $r['status'] === 'quoted') { q("UPDATE quotes SET status = 'agreed' WHERE id = ?", [$id]); notify($other, 'market', L('وافق العميل على العرض', 'The client accepted'), '', '/quotes/' . $id); }
-        elseif ($act === 'decline' && in_array($r['status'], ['open', 'quoted'], true)) { q("UPDATE quotes SET status = 'declined' WHERE id = ?", [$id]); notify($other, 'market', L('رُفض الطلب', 'Request declined'), '', '/quotes/' . $id); }
-        elseif ($act === 'done' && $r['status'] === 'agreed') {
-            q('UPDATE quotes SET ' . ($isx ? 'expert_done' : 'client_done') . ' = 1 WHERE id = ?', [$id]);
-            q("UPDATE quotes SET status = 'done' WHERE id = ? AND expert_done = 1 AND client_done = 1", [$id]);
-        }
-        elseif (!$isx && $act === 'review' && $r['status'] === 'done' && !$rev) {
-            $rt = max(1, min(5, (int)post('rating')));
-            q('INSERT INTO reviews (quote_id,user_id,expert_id,rating,body,created_at) VALUES (?,?,?,?,?,?)', [$id, $u['id'], $r['expert_id'], $rt, clip(post('body'), 500), now()]);
-        }
-        redirect('/quotes/' . $id);
+        csrf_check();
+        $act=post('act');
+        if ($act==='review') {
+            if (expert_booking_review($id,$uid,post('rating'),post('body')))
+                flash('ok',L('شكراً لتقييمك.','Thanks for your rating.'));
+            else flash('err',L('اختر تقييماً من نجمة إلى خمس لحجز مكتمل لم يسبق تقييمه.', 'Choose one to five stars for a completed, unrated booking.'));
+        } elseif (expert_booking_transition($id,$uid,$act,post('price'),post('date'))) {
+            $notice=match ($act) {
+                'quote'=>L('وصلك موعد وسعر مقترحان','Your expert proposed a time and price'),
+                'accept'=>L('تأكّد الحجز','Booking confirmed'),
+                'done'=>L('أكّد الطرف الآخر إتمام الاستشارة','The other party confirmed completion'),
+                'decline'=>L('رُفض طلب الحجز','Booking declined')
+            };
+            notify($other,'market',$notice,'','/quotes/'.$id);
+        } else flash('err',L('تحقق من البيانات وحالة الحجز وحاول مجدداً.', 'Check the details and current booking status, then try again.'));
+        redirect('/quotes/'.$id);
     }
     ob_start(); ?>
-<article class="card"><div class="head"><h1><?= e($isx ? $r['cname'] : $r['ename']) ?></h1><span class="badge sand"><?= e(quote_status_label($r['status'])) ?></span></div>
-<?= nl2p((string)$r['job']) ?><p class="muted small"><?= e(wilayat_name((string)$r['wilayat'])) ?> · <?= e(ago((int)$r['created_at'])) ?></p>
-<?php if ($r['price_text'] !== '' || $r['date_text'] !== ''): ?><div class="notice"><strong><?= e(L('عرض الخبير', 'Expert\'s quote')) ?>:</strong> <?= e($r['price_text']) ?> · <?= e($r['date_text']) ?></div><?php endif; ?>
+<div class="stack solo">
+<a class="xb-parent" href="<?= e(url('/quotes')) ?>"><?= e(L('حجوزاتي','My bookings')) ?></a>
+<article class="xb-card">
+<div class="head"><h1 dir="auto"><?= e($isx?$r['cname']:$r['ename']) ?></h1><span class="badge sand"><?= e(quote_status_label($r['status'])) ?></span></div>
+<p class="muted small"><?= e(implode(' · ',array_filter([wilayat_name($r['wilayat']),fmt_date((int)$r['created_at'])]))) ?></p>
+<div class="prose" dir="auto"><?= nl2p($r['job']) ?></div>
+<?php if ($r['price_text']!=='' || $r['date_text']!==''): ?>
+<div class="xb-offer"><strong><?= e(L('عرض الخبير','Expert proposal')) ?></strong>
+<bdi dir="auto"><?= e($r['date_text']) ?></bdi><bdi dir="auto"><?= e($r['price_text']) ?></bdi></div>
+<?php endif; ?>
+<?php if (!$active): ?><p class="notice"><?= e(L('هذا الخبير غير متاح حالياً.','This expert is currently unavailable.')) ?></p><?php endif; ?>
+<?php if (in_array($r['status'],['open','quoted','agreed'],true)): ?>
 <form method="post" class="form"><?= csrf_field() ?>
-<?php if ($isx && $r['status'] === 'open'): ?><div class="row2"><label><?= e(L('السعر المقترح', 'Proposed price')) ?><input name="price" maxlength="80"></label><label><?= e(L('الموعد', 'Date')) ?><input name="date" maxlength="80"></label></div><button class="btn" name="act" value="quote"><?= e(L('أرسل العرض', 'Send quote')) ?></button><?php endif; ?>
-<?php if (!$isx && $r['status'] === 'quoted'): ?><button class="btn" name="act" value="accept"><?= e(L('أقبل العرض', 'Accept quote')) ?></button><?php endif; ?>
-<?php if (in_array($r['status'], ['open', 'quoted'], true)): ?><button class="btn ghost" name="act" value="decline"><?= e(L('رفض', 'Decline')) ?></button><?php endif; ?>
-<?php if ($r['status'] === 'agreed'): $mine = $isx ? $r['expert_done'] : $r['client_done']; ?><?php if (!$mine): ?><button class="btn" name="act" value="done"><?= e(L('أؤكد إنجاز العمل', 'I confirm the job is done')) ?></button><?php else: ?><p class="muted"><?= e(L('بانتظار تأكيد الطرف الآخر.', 'Waiting for the other side to confirm.')) ?></p><?php endif; ?><?php endif; ?>
+<?php if ($active && $isx && $r['status']==='open'): ?>
+<div class="row2"><label><?= e(L('السعر المقترح','Proposed price')) ?><input name="price" required maxlength="80"></label>
+<label><?= e(L('التاريخ والوقت بتوقيت عُمان','Date and time in Oman')) ?><input name="date" required maxlength="80"></label></div>
+<button class="btn" name="act" value="quote"><?= e(L('أرسل العرض','Send proposal')) ?></button>
+<?php elseif ($active && !$isx && $r['status']==='quoted'): ?>
+<button class="btn" name="act" value="accept"><?= e(L('اقبل العرض وأكّد الحجز','Accept and confirm booking')) ?></button>
+<?php elseif ($active && $r['status']==='agreed'): ?>
+<?php if (!($isx ? $r['expert_done'] : $r['client_done'])): ?>
+<button class="btn" name="act" value="done"><?= e(L('أؤكد إتمام الاستشارة','Confirm consultation completed')) ?></button>
+<?php else: ?><p class="muted"><?= e(L('بانتظار تأكيد الطرف الآخر.','Waiting for the other party to confirm.')) ?></p><?php endif; ?>
+<?php endif; ?>
+<?php if (in_array($r['status'],['open','quoted'],true)): ?>
+<button type="submit" class="btn ghost" name="act" value="decline" formnovalidate><?= e($isx || $r['status']==='quoted' ? L('رفض','Decline') : L('سحب الطلب','Withdraw request')) ?></button>
+<?php endif; ?>
 </form>
-<?php if ($r['status'] === 'done'): ?><?php if ($rev): ?><p>★ <?= (int)$rev['rating'] ?>/5 <?= e($rev['body']) ?></p><?php elseif (!$isx): ?><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="review"><h2><?= e(L('قيّم الخبير', 'Review the expert')) ?></h2><label><?= e(L('التقييم', 'Rating')) ?><select name="rating"><?php for ($i = 5; $i >= 1; $i--) echo '<option>' . $i . '</option>'; ?></select></label><label><?= e(L('تعليقك (اختياري)', 'Your comment (optional)')) ?><textarea name="body" rows="2" maxlength="500"></textarea></label><button class="btn small"><?= e(t('send')) ?></button></form><?php endif; ?><?php endif; ?>
-<div class="notice"><?= e(L('الاتفاق بينكما خارج بيدار. التقييمات تأتي فقط من أعمال مؤكدة من الطرفين.', 'The agreement is between you outside Bidar. Reviews only come from jobs both sides confirmed.')) ?></div></article>
-<?php page(L('طلب مساعدة', 'Help request'), ob_get_clean(), ['noindex' => true]);
+<?php endif; ?>
+<?php if ($rev): ?>
+<p class="xb-score"><bdi dir="ltr">★ <?= (int)$rev['rating'] ?>/5</bdi> <bdi dir="auto"><?= e($rev['body']) ?></bdi></p>
+<?php elseif (!$isx && $active && $r['status']==='done'): ?>
+<form method="post" class="form" id="rate"><?= csrf_field() ?><input type="hidden" name="act" value="review">
+<h2><?= e(L('قيّم الخبير','Review the expert')) ?></h2>
+<fieldset><legend><?= e(L('تقييمك من خمس نجوم','Your rating out of five')) ?></legend>
+<div class="xb-stars"><?php for ($i=1;$i<=5;$i++): ?><label><input type="radio" name="rating" value="<?= $i ?>" required><span dir="ltr"><?= $i ?> ★</span></label><?php endfor; ?></div>
+</fieldset>
+<label><?= e(L('تعليقك للخبير (اختياري)','Comment for the expert (optional)')) ?><textarea name="body" rows="2" maxlength="500" dir="auto"></textarea>
+<span class="hint"><?= e(L('يدخل تقييمك في المتوسط العام. يبقى التعليق ضمن الحجز.', 'Your rating contributes to the public average. The comment stays in this booking.')) ?></span></label>
+<button class="btn"><?= e(L('أرسل التقييم','Submit rating')) ?></button></form>
+<?php endif; ?>
+<p class="muted small"><?= e(L('يتفق الطرفان مباشرةً على الدفع. التقييم متاح بعد تأكيد الطرفين إتمام الاستشارة.', 'You arrange payment directly. Ratings open once both parties confirm completion.')) ?></p>
+</article></div>
+<?php page(L('تفاصيل الحجز','Booking details'),ob_get_clean(),['noindex'=>true,'back'=>'/quotes']);
 }
 
 /** Request verification as expert or seller (#10, #41). Documents are checked by admin; never public. */
@@ -204,7 +286,7 @@ function h_verify(): void
     $u = require_login(); $err = [];
     if (is_post()) {
         csrf_check();
-        $kind = post('kind') === 'seller' ? 'seller' : 'expert'; $level = array_key_exists(post('level'), expert_levels()) ? post('level') : '';
+        if (post('kind')!=='seller') redirect('/expert/apply');
         $note = clip(post('note'), 800);
         if (mb_strlen($note) < 10) $err[] = t('err_body_len');
         $doc = '';
@@ -212,17 +294,17 @@ function h_verify(): void
         if (throttle_count('verif:' . $u['id'], 86400) >= 3) $err[] = t('err_toomany');
         if (!$err) {
             throttle_hit('verif:' . $u['id']);
-            ins('INSERT INTO verif_requests (user_id,kind,level,note,doc_path,status,created_at) VALUES (?,?,?,?,?,?,?)', [$u['id'], $kind, $level, $note, (string)$doc, 'open', now()]);
+            ins('INSERT INTO verif_requests (user_id,kind,level,note,doc_path,status,created_at) VALUES (?,?,?,?,?,?,?)', [$u['id'], 'seller', '', $note, (string)$doc, 'open', now()]);
             flash('ok', L('وصل طلبك وسيراجعه فريق بيدار.', 'Your request was received and will be reviewed.'));
             redirect('/account');
         }
     }
     ob_start(); ?>
 <div class="card narrow"><h1><?= e(L('طلب توثيق', 'Request verification')) ?></h1><?= errs($err) ?>
-<form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?>
-<label><?= e(L('نوع الطلب', 'Type')) ?><select name="kind"><option value="expert"><?= e(L('خبير أو مزارع ذو خبرة', 'Expert / experienced grower')) ?></option><option value="seller"><?= e(L('بائع مبيدات مرخص', 'Licensed pesticide seller')) ?></option></select></label>
-<label><?= e(L('المستوى المطلوب (للخبراء)', 'Requested level (experts)')) ?><select name="level"><option value=""></option><?php foreach (expert_levels() as $k => $n): ?><option value="<?= e($k) ?>"><?= e($n[lang() === 'ar' ? 0 : 1]) ?></option><?php endforeach; ?></select></label>
-<label><?= e(L('نبذة عن خبرتك أو رقم ترخيص الوزارة', 'About your experience, or your Ministry licence number')) ?><textarea name="note" rows="4" required maxlength="800"></textarea></label>
+<a class="btn ghost" href="<?= e(url('/expert/apply')) ?>"><?= e(L('تقديم طلب خبير','Apply as an expert')) ?> <?= icon('forward') ?></a>
+<h2><?= e(L('بائع مبيدات مرخص', 'Licensed pesticide seller')) ?></h2>
+<form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?><input type="hidden" name="kind" value="seller">
+<label><?= e(L('بيانات ترخيص الوزارة', 'Ministry licence details')) ?><textarea name="note" rows="4" required maxlength="800"></textarea></label>
 <label><?= e(L('مستند داعم (صورة أو PDF، اختياري)', 'Supporting document (photo or PDF, optional)')) ?><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf"></label>
 <div class="notice"><?= e(L('المستندات يراها فريق بيدار فقط ولا تُنشر.', 'Documents are seen by the Bidar team only and never published.')) ?></div>
 <button class="btn" type="submit"><?= e(t('send')) ?></button></form></div>

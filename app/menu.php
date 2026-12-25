@@ -40,11 +40,15 @@ function menu_def(): array
             ['اسأل محلاً مرخصاً', 'Ask a licensed shop', '/heal/shops'],
             ['تأكيد من خبير', 'Expert confirmation', '/heal/expert'],
         ]],
+        ['book', 'استشارة الخبراء', 'Expert Advice', [
+            ['الأدلة والمراجع', 'Guides and resources', '/expert-advice'],
+            ['احجز مع خبير', 'Book an expert', '/experts'],
+            ['حجوزاتي', 'My bookings', '/quotes'],
+            ['قدّم طلبك كخبير', 'Apply as an expert', '/expert/apply'],
+        ]],
         ['community', 'المجتمع', 'Community', [
             ['اسأل المجتمع والخبراء', 'Ask the community & experts', '/questions'],
             ['مجموعات المزارعين', "Growers' groups", '/groups', $groupSub],
-            ['الخبراء', 'Verified experts', '/experts'],
-            ['مزارعون متمرسون', 'Experienced growers', '/growers'],
             ['الفعاليات والورش', 'Events & workshops', '/events'],
         ]],
         ['market', 'السوق', 'Marketplace', [
@@ -122,7 +126,7 @@ function main_tabs(): array
         ['/', $u ? 'calendar' : 'home', $u ? L('اليوم', 'Today') : t('nav_home'), ['/']],
         $u ? ['/garden', 'garden', L('نباتاتي', 'My plants'), array_merge($plants, ['/care'])] : ['/crops', 'book', L('دليلك', 'Daleeluk'), $guides],
         ['/heal', 'cam', L('شخّص', 'Diagnose'), ['/heal']],
-        ['/questions', 'community', L('المجتمع', 'Community'), ['/groups', '/questions', '/expert', '/ask', '/growers', '/events', '/quotes', '/my-groups']],
+        ['/questions', 'community', L('المجتمع', 'Community'), ['/groups', '/questions', '/ask', '/events', '/my-groups']],
         ['/market', 'market', L('السوق', 'Market'), ['/market', '/sell', '/shops', '/orders', '/my-listings']],
     ];
 }
@@ -149,6 +153,7 @@ function top_nav(string $path): string
 {
     $tabs = main_tabs(); $heal = $tabs[2]; unset($tabs[2]);
     if (current_user()) $tabs[] = ['/crops', 'book', L('دليلك', 'Daleeluk'), ['/crops', '/library', '/research', '/guides', '/soil', '/alerts']];
+    $tabs[] = ['/expert-advice', 'book', L('استشارة الخبراء', 'Expert Advice'), ['/expert','/growers','/quotes']];
     $tabs[] = $heal;
     $h = '<nav class="topnav" aria-label="' . e(L('التنقل الرئيسي', 'Main navigation')) . '">';
     foreach ($tabs as [$href, $ic, $label, $pre]) {
