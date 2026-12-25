@@ -225,6 +225,7 @@ require __DIR__.'/scene_integration.php';
 require __DIR__.'/oman_places.php';
 require __DIR__.'/weather_advice.php';
 require __DIR__.'/weather_provider.php';
+require __DIR__.'/oman_observations.php';
 require __DIR__.'/garden_locations.php';
 require __DIR__.'/garden_spaces_admin.php';
 require __DIR__.'/garden_spaces.php';

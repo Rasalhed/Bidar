@@ -82,7 +82,8 @@ function garden_forecast_view(int $uid): void
     $place=garden_place($uid);
     $f=garden_forecast($uid);
     $changes=garden_changes($uid,$f);
-    if ($f) echo view('local_weather',compact('place','f')+['size'=>'full']); ?>
+    $observation=oman_observation($uid,$place);
+    if ($f) echo view('local_weather',compact('place','f','observation')+['size'=>'full']); ?>
 <?php if ($f): ?><details id="weather-location" class="card weather-edit">
 <summary><?= icon('pin') ?> <?= e(L('تعديل موقع الحديقة','Change garden location')) ?></summary>
 <?php else: ?><section class="card weather-edit"><h2><?= e(L('الطقس في حديقتك','Weather for your garden')) ?></h2><?php endif; ?>
