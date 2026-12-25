@@ -20,6 +20,25 @@ function rejected(callable $fn,string $label): void
     throw new RuntimeException($label);
 }
 
+// A fresh CI database grants ALTER. Krystal's runtime does not. Ensure every
+// application upgrade is covered by the separately staged MariaDB script.
+(function () {
+    $sql=file_get_contents(__DIR__.'/../ops/schema6-mariadb.sql');
+    $staged=trim(preg_replace('/\s+/', ' ', preg_replace('/^--.*$/m', '', $sql)));
+    $expected=[];
+    foreach (schema6_columns() as $table=>$columns) {
+        $changes=[];
+        foreach ($columns as $name=>$type) {
+            $changes[]="ADD COLUMN IF NOT EXISTS $name $type";
+        }
+        $expected[]="ALTER TABLE $table ".implode(', ', $changes).';';
+    }
+    if ($staged!==implode(' ', $expected)) {
+        throw new RuntimeException('Krystal cannot ALTER tables. Update ops/schema6-mariadb.sql and stage the missing columns before deploying to main.');
+    }
+    echo "PASS Krystal staging script covers all schema6_columns definitions\n";
+})();
+
 // First bring up the pre-garden tables, then populate the v4 foundation.
 foreach([schema_sql(),schema_sql2()] as $group) {
     foreach($group['tables'] as $ddl) {
