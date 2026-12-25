@@ -13,32 +13,33 @@ function price_text(array $r): string
 function h_market(): void
 {
     $cat = qs('cat'); $w = qs('w'); $s = qs('s'); $pg = page_no(); $per = 12;
-    $sort = qs('sort'); $verified = qs('verified') === '1';
+    $sort = qs('sort');
     $order = match ($sort) {
         'low' => 'price IS NULL, price ASC, id DESC',
         'high' => 'price IS NULL, price DESC, id DESC',
         default => 'id DESC',
     };
     $where = ["status = 'active'"];
-    if ($verified) $where[] = "user_id IN (SELECT id FROM users WHERE seller_verified=1 AND banned=0)"; $args = [];
+    $args = [];
     if (isset(categories()[$cat])) { $where[] = 'category = ?'; $args[] = $cat; }
     if (isset(wilayats()[$w])) { $where[] = MARKET_AREA_FILTER; array_push($args,$w,$w); }
     if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')"; $args[] = $like; $args[] = $like; }
     $W = implode(' AND ', $where);
     $total = (int)val("SELECT COUNT(*) FROM listings WHERE $W", $args);
     $rows = all("SELECT listings.*, (SELECT seller_verified FROM users WHERE users.id=listings.user_id AND banned=0) AS trusted FROM listings WHERE $W ORDER BY $order LIMIT $per OFFSET " . (($pg - 1) * $per), $args);
-    $qsKeep = fn(array $x) => http_build_query(array_filter(array_merge(['cat' => $cat, 's' => $s, 'w' => $w, 'sort' => $sort, 'verified' => $verified], $x)));
-    page(L('السوق', 'Marketplace'), view('market', ['cat' => $cat, 'w' => $w, 's' => $s, 'sort' => $sort, 'verified' => $verified, 'rows' => market_with_areas($rows), 'keep' => $qsKeep, 'pager' => pager($total, $pg, $per, url('/market') . '?' . $qsKeep([]))]));
+    $qsKeep = fn(array $x) => http_build_query(array_filter(array_merge(['cat' => $cat, 's' => $s, 'w' => $w, 'sort' => $sort], $x)));
+    page(L('السوق', 'Marketplace'), view('market', ['cat' => $cat, 'w' => $w, 's' => $s, 'sort' => $sort, 'rows' => market_with_areas($rows), 'keep' => $qsKeep, 'pager' => pager($total, $pg, $per, url('/market') . '?' . $qsKeep([]))]));
 }
 
 function h_sell(): void
 {
     $u = require_login();
+    if (is_post()) csrf_check();
+    if (!seller_can_list($u)) redirect('/seller/apply');
     $err = []; $v = ['category' => '', 'title' => '', 'price' => '', 'unit' => 'piece', 'description' => '', 'ministry_reg' => ''];
     $areas=['all'];
     $pk = [];
     if (is_post()) {
-        csrf_check();
         foreach ($v as $k => $_) $v[$k] = post($k);
         $pk = array_values(array_intersect(array_keys(pickups()), (array)($_POST['pickup'] ?? [])));
         if (!isset(categories()[$v['category']])) $err['category'] = t('err_category');

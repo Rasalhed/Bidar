@@ -55,10 +55,13 @@ for path, fragment in [('/', 'dir="rtl"'), ('/', 'id="free"'),
                        ('/heal', 'action="/library"'), ('/search?s=mango', '/crops/mango'),
                        ('/questions?waiting=1','name="waiting" value="1" checked'),
                        ('/groups?crop=mango','class="seg"'),
-                       ('/market?verified=1&sort=low','name="verified" value="1" checked'),
                        ('/market?sort=high','value="high" selected')]:
     s, h, _ = req(guest,path)
     check('visitor ' + path, s == 200 and fragment in h, s)
+s, h, _ = req(guest, '/market?verified=1&sort=low')
+check('old seller filter is ignored and sorting remains active',
+      s == 200 and 'value="low" selected' in h and 'name="verified"' not in h
+      and not re.search(r'href="/market\?[^"]*verified=', h))
 req(guest,'/lang/en')
 s,h,_ = req(guest,'/')
 check('English home', s == 200 and 'dir="ltr"' in h and 'Heal your plant' in h and 'Free to read, no sign-in needed' in h)

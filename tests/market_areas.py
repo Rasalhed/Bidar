@@ -44,8 +44,8 @@ def run_market_areas(farmer, buyer, db):
     check('owner can open the listing area editor', status == 200 and controls(page))
     update = {'act': 'areas', 'id': listing, 'csrf': csrf(page), 'wilayats[]': ['salalah']}
     check('area change requires CSRF', req(farmer, edit, dict(update, csrf=''))[0] == 400)
-    req(buyer, edit, dict(update, csrf=csrf(req(buyer, '/sell')[1])))
-    check('another seller cannot change coverage', results('salalah') == (0, 0, 1))
+    status, _, _ = req(buyer, edit, dict(update, csrf=csrf(req(buyer, '/account')[1])))
+    check('another member cannot change coverage', status == 404 and results('salalah') == (0, 0, 1))
     req(farmer, edit, {**update, 'wilayats[]': ['salalah', 'invalid-area']})
     req(farmer, edit, {**update, 'wilayats[]': []})
     check('invalid area leaves the entire selection intact',

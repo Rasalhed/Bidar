@@ -41,6 +41,11 @@ for i,(e,crops) in enumerate([('a@example.com',['date','mango']),('b@example.com
     s,h,_=req(c,'/care'); req(c,'/care',{'csrf':csrf(h),'act':'add','crop':'date','qty':'12','age':'old','irrigation':'flood','water':'falaj'})
     s,h,_=req(c,'/garden/plants'); req(c,'/garden/plants',{'csrf':csrf(h),'act':'plant','plant_ref':'P1','name_ar':'ليمون','qty':'2','crop':'lemon'})
     s,h,_=req(c,'/ask'); s,_,hd=req(c,'/ask',{'csrf':csrf(h),'crop':'date','title':'سؤال عن النخيل','body':'السعف يصفرّ منذ أسبوع تقريباً.'}); assert s==302
+    if i==0:
+        s,h,_=req(c,'/sell')
+        s,_,hd=req(c,'/sell',dict(csrf=csrf(h),category='plants',title='Legacy lime saplings',
+                                description='Healthy saplings in Barka.',wilayat='barka',unit='tree',price='3'))
+        assert s==302 and hd['Location'].startswith('/market/')
 print('old version filled')
 P
 stop
@@ -81,8 +86,12 @@ g=client()
 for p in ['/','/about','/crops','/crops/date','/library','/questions','/questions/1','/market','/groups','/experts','/heal','/login','/signup','/care','/search?s=lime','/ask/similar?s=palm']:
     s,h,_=req(g,p); check('visitor '+p, s==200, (s, re.sub(r'<[^>]+>',' ',h)[-900:]))
 c=client(); s,h,_=req(c,'/login'); s,_,_=req(c,'/login',{'csrf':csrf(h),'id':'a@example.com','password':'a-long-password-1'}); check('member can log in',s==302)
-for p in ['/','/garden','/garden/plants','/garden/plant/1','/garden/tasks','/garden/zones','/garden/lab','/garden/plan','/garden/layout','/garden/forecast','/heal','/ask','/sell','/account','/notifications','/my-crops','/my-listings','/quotes','/search?s=date']:
+for p in ['/','/garden','/garden/plants','/garden/plant/1','/garden/tasks','/garden/zones','/garden/lab','/garden/plan','/garden/layout','/garden/forecast','/heal','/ask','/seller/apply','/account','/notifications','/my-crops','/my-listings','/quotes','/search?s=date']:
     s,h,_=req(c,p); check('member '+p, s==200, (s, re.sub(r'<[^>]+>',' ',h)[-900:]))
+s,_,hd=req(c,'/sell')
+check('existing member needs approval for new listings', s==302 and hd.get('Location')=='/seller/apply')
+s,h,_=req(g,'/market')
+check('existing listing remains public after upgrade', s==200 and 'Legacy lime saplings' in h)
 s,h,_=req(c,'/garden'); check('older plants are joined', h.count('class="plantcard"')==3, h.count('class="plantcard"'))
 s,h,_=req(c,'/'); m=re.search(r'value="care"><input type="hidden" name="id" value="([^"]+)"',h); s,_,_=req(c,'/garden/do',{'csrf':csrf(h),'src':'care','id':m[1] if m else '','act':'done'}); check('task can be done',s==302 and bool(m),s)
 c=login_admin()

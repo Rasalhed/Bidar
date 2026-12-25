@@ -1,8 +1,13 @@
 <?php
 declare(strict_types=1);
 
-// A shop request concerns the public trading name only. Existing 'seller'
-// requests are the separate licensing process for restricted products.
+// Only admins can approve a shop name or a restricted-product licence.
+// Both allow ordinary listings. A shop approval never confers a licence.
+function seller_can_list(array $user): bool
+{
+    return empty($user['banned']) && (!empty($user['seller_verified']) || trim($user['shop_name'] ?? '')!=='');
+}
+
 function seller_application_pending(int $uid): ?array
 {
     return one("SELECT * FROM verif_requests WHERE user_id=? AND kind='shop' AND status='open' ORDER BY id DESC LIMIT 1",[$uid]);
@@ -53,7 +58,7 @@ function h_seller_apply(): void
     $u = require_login();
     $uid = (int)$u['id'];
     $pending = seller_application_pending($uid);
-    $approved = !$pending && ($u['seller_verified'] || trim($u['shop_name'])!=='');
+    $approved = !$pending && seller_can_list($u);
     $err = [];
     $fields = ['shop_name'=>'','note'=>''];
     $declined = false;

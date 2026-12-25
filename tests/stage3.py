@@ -1,4 +1,4 @@
-import sys, os, re, time
+import sys, os, re, time, sqlite3
 sys.path.insert(0, os.path.dirname(__file__))
 from lib import *
 
@@ -53,8 +53,15 @@ s, _, _ = req(farmer, durl, {'csrf': csrf(h), 'act': 'request'}) if False else (
 # --- verified shop + share
 s, h, _ = req(adm, '/admin'); check('admin page', s == 200)
 
-# --- listings: order flow, mark sold
+# An existing licensed seller can list without a second shop application.
+db = sqlite3.connect(os.path.join(os.path.dirname(__file__), '..', 'data', 'test.sqlite'))
+eid = db.execute("SELECT id FROM users WHERE email='f3@example.com'").fetchone()[0]
+db.execute("UPDATE users SET seller_verified=1 WHERE id=?", (eid,))
+db.commit()
 s, h, _ = req(farmer, '/sell')
+check('existing licensed seller can post directly', s == 200 and 'name="category"' in h)
+
+# --- listings: order flow, mark sold
 s, _, hd = req(farmer, '/sell', {'csrf': csrf(h), 'category': 'plants', 'title': 'Date seedlings', 'price': '2', 'unit': 'piece', 'wilayat': 'barka', 'description': 'Healthy khalas seedlings available.'}, files=[('photos[]', ('a.png', 'image/png', png()))])
 lurl = (hd.get('Location') or '').replace(BASE, ''); check('listing created', '/market/' in lurl, lurl); lid = lurl.rsplit('/', 1)[-1]
 s, h, _ = req(buyer, lurl); check('listing shows order + tap buttons', '/orders/new/' + lid in h and 'tap=1' in h)
@@ -68,9 +75,6 @@ s, _, _ = req(farmer, '/my-listings', {'csrf': csrf(h), 'id': lid, 'act': 'sold'
 check('stranger cannot view order', req(signup('x3@example.com', 'Stranger', '99000039'), ourl)[0] == 404)
 
 # --- Expert privileges and paid quotes require a matching panel decision.
-import sqlite3
-db = sqlite3.connect(os.path.join(os.path.dirname(__file__), '..', 'data', 'test.sqlite'))
-eid = db.execute("SELECT id FROM users WHERE email='f3@example.com'").fetchone()[0]
 db.execute("UPDATE users SET expert_level='certified', expert_title='Agronomist' WHERE id=?", (eid,))
 db.commit()
 check('legacy expert title alone does not publish a profile', req(buyer, f'/expert/{eid}')[0] == 404)

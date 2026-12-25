@@ -121,7 +121,7 @@ function application_roles(): array
         'certified'=>['shield',expert_level_name('certified'),
             L('قدّم مؤهلاتك المهنية لتراجعها اللجنة.', 'Submit your professional credentials for panel review.')],
         'shop'=>['store',L('بائع','Seller'),
-            L('اعرض اسم متجرك على إعلاناتك في السوق.', 'Use your shop name on marketplace listings.')],
+            L('بعد موافقة الإدارة، يمكنك نشر إعلانات باسم متجرك.', 'Once approved by an admin, you can post listings under your shop name.')],
     ];
 }
 
@@ -137,7 +137,7 @@ function account_applications(array $user): array
     $cards=[];
     foreach (application_roles() as $role=>[$icon,$name,$description]) {
         $seller=$role==='shop';
-        $approved=$seller ? ($user['seller_verified'] || trim($user['shop_name'])!=='') : $active===$role;
+        $approved=$seller ? seller_can_list($user) : $active===$role;
         $status=($seller ? $shop : $expert)['status'] ?? '';
         $path=$seller ? '/seller/apply' : '/expert/apply?level='.$role;
         $action=L('قدّم الآن','Apply now');

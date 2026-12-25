@@ -77,7 +77,8 @@ function plant_art_names(): array
     // Short names used on drawings, including illustrated spices without guides.
     foreach ($pictures as $slug=>$_) $names[$slug] ??= $slug;
     foreach ([
-        'cherry'=>'cherries|كرز', 'hazelnut'=>'hazelnuts|بندق', 'pecan'=>'pecans|بيكان',
+        'cherry'=>'cherries|كرز', 'hazelnut'=>'hazelnuts|بندق',
+        'pecan'=>'pecans|american pecan|american pecans|carya illinoinensis|بيكان|بيكان أمريكي|بيكان الأمريكي|جوز البيكان الأمريكي',
         'pistachio'=>'pistachios|فستق', 'loquat'=>'loquats|بشملة|اسكدنيا|eriobotrya japonica',
         'kiwi'=>'kiwis|kiwi fruit', 'mulberry'=>'mulberries|توت', 'cinnamon'=>'قرفة', 'cardamom'=>'هيل|هال',
         'bean'=>'beans', 'beet'=>'beets|بنجر', 'squash'=>'قرع|كوسا', 'watermelon'=>'بطيخ|جح',

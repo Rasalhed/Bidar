@@ -153,7 +153,7 @@ s, h, _ = req(a, '/admin?tab=listings'); lid = re.search(r'name="id" value="(\d+
 check('admin sees pending chem listing', bool(lid))
 s, h, _ = req(a, '/admin?tab=listings', {'csrf': csrf(h), 'act': 'approve', 'id': lid.group(1)})
 s, h, _ = req(client(), '/market?cat=chem'); check('approved chem visible with reg no on detail', 'Insecticide X' in h)
-# unverified user cannot list chem
+# Email verification, seller approval and chemical licensing are separate.
 n = client(); req(n, '/lang/en'); s, h, _ = req(n, '/signup')
 s, h, hd = req(n, '/signup', {'csrf': csrf(h), 'name': 'Nasser', 'contact': 'n@example.com', 'wilayat': 'sohar', 'kind': 'hobbyist', 'password': 'ابجدهوزح', 'terms': '1'})
 check('email only and exactly eight Arabic characters accepted', s == 302 and hd.get('Location') == '/signup?step=verify')
@@ -171,14 +171,31 @@ login_email = client()
 _, login_view, _ = req(login_email, '/login')
 check('digits in an email never match another member’s phone', req(login_email, '/login', {'csrf':csrf(login_view), 'id':'91234567@example.com','password':'password123'})[0] == 200)
 check('email-only member can sign in', req(login_email, '/login', {'csrf':csrf(login_view), 'id':'n@example.com','password':'ابجدهوزح'})[0] == 302)
+s, _, hd = req(n, '/sell')
+check('new seller needs admin approval', s == 302 and hd.get('Location') == '/seller/apply')
+s, application, _ = req(n, '/seller/apply')
+palms = {'category': 'plants', 'title': 'Young palms', 'price': '5', 'unit': 'tree', 'wilayat': 'sohar',
+         'description': 'Palms ready for planting.', 'pickup[]': ['pickup']}
+check('seller gate retains CSRF protection', req(n, '/sell', dict(palms, csrf='bad'))[0] == 400)
+s, _, hd = req(n, '/seller/apply', {'csrf': csrf(application), 'shop_name': 'Nasser Nursery', 'note': 'We grow young palms in Sohar.'})
+check('seller application submitted', s == 302 and hd.get('Location') == '/seller/apply')
+s, _, hd = req(n, '/sell', dict(palms, csrf=csrf(req(n, '/account')[1]), seller_verified='1', shop_name='Nasser Nursery'))
+check('pending seller cannot post directly or self-approve', s == 302 and hd.get('Location') == '/seller/apply'
+      and 'Young palms' not in req(client(), '/market')[1])
+s, queue, _ = req(a, '/admin?tab=verify')
+request = re.search(r'Nasser Nursery.*?name="id" value="(\d+)"', queue, re.S)
+check('shop application reaches admin review', s == 200 and bool(request))
+s, _, hd = req(a, '/admin?tab=verify', {'csrf': csrf(queue), 'act': 'verif_ok', 'id': request.group(1)})
+check('admin accepts seller application', s == 302)
 s, h, _ = req(n, '/sell')
-s, _, hd = req(n, '/sell', {'csrf': csrf(h), 'category': 'plants', 'title': 'Young palms', 'price': '5', 'unit': 'tree', 'wilayat': 'sohar', 'description': 'Palms ready for planting.', 'pickup[]': ['pickup']})
-check('email-only seller can post', s == 302)
+check('approval unlocks listing form', s == 200 and 'name="category"' in h)
+s, _, hd = req(n, '/sell', dict(palms, csrf=csrf(h)))
+check('approved email-only seller can post', s == 302 and hd.get('Location', '').startswith('/market/'))
 req(_o, '/lang/en')
 s, item, _ = req(_o, hd['Location'] + '?tap=1')
 check('no empty seller contact links', s == 200 and 'The seller hasn’t added a phone number.' in item and 'href="tel:+"' not in item)
 s, h, _ = req(n, '/sell'); s, h, _ = req(n, '/sell', {'csrf': csrf(h), 'category': 'chem', 'title': 'Pesticide', 'wilayat': 'sohar', 'description': 'Some pesticide to sell now.', 'ministry_reg': 'ABC-1'})
-check('unverified user cannot list chemicals', s == 200 and 'flash err' in h)
+check('shop approval alone cannot list chemicals', s == 200 and 'flash err' in h)
 
 # --- guides
 s, h, _ = req(a, '/admin?tab=guides'); tok = csrf(h)

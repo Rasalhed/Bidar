@@ -22,7 +22,8 @@ declare(strict_types=1);
     }
     foreach (['Pistachio'=>'pistachio', 'Hazelnut'=>'hazelnut', 'Cherry'=>'cherry', 'Kiwi'=>'kiwi',
               'Loquat'=>'loquat', 'Nashi pear'=>'pear', 'Donut peach'=>'peach', 'Omani walnut'=>'walnut',
-              'Dwarf plum'=>'plum', 'Green apple'=>'apple', 'شجرة الكرز'=>'cherry'] as $name => $slug) {
+              'American pecan'=>'pecan', 'American Pecan Tree'=>'pecan', 'Carya illinoinensis'=>'pecan',
+              'جوز البيكان الأمريكي'=>'pecan', 'Dwarf plum'=>'plum', 'Green apple'=>'apple', 'شجرة الكرز'=>'cherry'] as $name => $slug) {
         verify(plant_art([preg_match('/\p{Arabic}/u', $name) ? 'name_ar' : 'name_en' => $name]) === botanical($slug), "Plant illustration for $name");
     }
     verify(plant_art(['crop'=>'other','name_en'=>'Pistachio']) === botanical('pistachio')
@@ -32,12 +33,14 @@ declare(strict_types=1);
         && plant_art(['name_en'=>'Grapefruit']) !== botanical('grape'),
         'similar names do not silently select an unrelated crop');
 
-    $id = add_plant($owner, ['name_en'=>'Kiwi', 'crop'=>'']);
-    try {
-        $row = plant_of($owner, $id);
-        verify(str_contains(plant_cards([$row]), botanical('kiwi')) && plant_of($owner, $id) === $row,
-            'existing garden cards display the illustration without changing the plant record');
-    } finally {
-        q('DELETE FROM garden_plants WHERE user_id=? AND id=?', [$owner,$id]);
+    foreach (['Kiwi'=>'kiwi', 'American pecan'=>'pecan'] as $name=>$slug) {
+        $id = add_plant($owner, ['name_en'=>$name, 'crop'=>'']);
+        try {
+            $row = plant_of($owner, $id);
+            verify(str_contains(plant_cards([$row]), botanical($slug)) && plant_of($owner, $id) === $row,
+                "existing $name cards display the illustration without changing the plant record");
+        } finally {
+            q('DELETE FROM garden_plants WHERE user_id=? AND id=?', [$owner,$id]);
+        }
     }
 })($uid);

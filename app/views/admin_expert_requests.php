@@ -26,7 +26,7 @@
 <?php elseif ($shop): ?>
 <p><?= e(t('adm_shop_name')) ?> · <strong><bdi><?= e($profile['shop_name']) ?></bdi></strong></p>
 <div class="xa-private"><strong><?= e(L('ملاحظة خاصة للإدارة','Private note for the review team')) ?></strong><p dir="auto"><?= e($profile['note']) ?></p></div>
-<p class="small muted"><?= e(L('الموافقة تنشر اسم المحل فقط. يبقى توثيق بيع المبيدات والأسمدة منفصلاً.', 'Approval publishes the shop name only. Pesticides and fertilisers require separate verification.')) ?></p>
+<p class="small muted"><?= e(L('تتيح الموافقة للعضو نشر إعلانات باسم المحل. يتطلب بيع المنتجات المقيّدة توثيقاً منفصلاً.', 'Approval lets this member post listings under the shop name. Restricted products require separate verification.')) ?></p>
 <?php elseif ($profile): ?>
 <?php if ($profile['expert_title']!==''): ?><strong dir="auto"><?= e($profile['expert_title']) ?></strong><?php endif; ?>
 <p dir="auto"><?= e($profile['expert_bio']) ?></p>

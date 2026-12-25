@@ -7,8 +7,8 @@
 <details class="card grower-levels">
 <summary><?= e(L('كيف يميّز بيدار بين مستويات الأعضاء؟','How do Bidar’s four member levels work?')) ?></summary>
 <dl>
-<dt><?= e(L('عضو','Member')) ?></dt><dd><?= e(L('يمكن لكل من ينضم طرح الأسئلة والإجابة عنها والانضمام إلى المجموعات ونشر الإعلانات.',
-    'Anyone who joins can ask and answer questions, join groups and post listings.')) ?></dd>
+<dt><?= e(L('عضو','Member')) ?></dt><dd><?= e(L('يمكن للأعضاء طرح الأسئلة والإجابة عنها والانضمام إلى المجموعات. ويمكنهم نشر الإعلانات بعد موافقة الإدارة عليهم كبائعين.',
+    'Members can ask and answer questions and join groups. They can post listings once an admin approves them as sellers.')) ?></dd>
 <dt><?= e(grower_label()) ?></dt><dd><?= e(grower_help_notice()) ?></dd>
 <dt><?= e(expert_level_name('field')) ?></dt><dd><?= e(expert_evidence('field')) ?></dd>
 <dt><?= e(expert_level_name('certified')) ?></dt><dd><?= e(expert_evidence('certified')) ?></dd>
