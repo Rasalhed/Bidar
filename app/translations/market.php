@@ -2,7 +2,6 @@
 declare(strict_types=1);
 
 return [
-    'Sponsored' => ['স্পনসরকৃত', 'प्रायोजित', 'اشتہار'],
     'Oman Water Week' => ['ওমান ওয়াটার উইক', 'ओमान वॉटर वीक', 'عمان واٹر ویک'],
     '2–6 May 2027' => ['২–৬ মে ২০২৭', '२–६ मई २०२७', '۲ تا ۶ مئی ۲۰۲۷'],
     'Oman Convention and Exhibition Centre, Muscat, Oman' => [

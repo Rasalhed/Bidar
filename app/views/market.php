@@ -6,12 +6,10 @@
 $eventName=L('أسبوع عُمان للمياه','Oman Water Week');
 $eventDates=L('٢–٦ مايو ٢٠٢٧','2–6 May 2027');
 $eventVenue=L('مركز عُمان للمؤتمرات والمعارض، مسقط، عُمان','Oman Convention and Exhibition Centre, Muscat, Oman');
-$sponsored=L('إعلان ممول','Sponsored');
 ?>
-<a class="market-sponsor" href="https://omanwaterweek.com/" target="_blank" rel="sponsored noopener noreferrer"
-   aria-label="<?= e(implode(' · ',[$sponsored,$eventName,$eventDates,$eventVenue,L('يفتح في علامة تبويب جديدة','Opens in a new tab')])) ?>">
+<a class="market-sponsor" href="https://omanwaterweek.com/" target="_blank" rel="noopener noreferrer"
+   aria-label="<?= e(implode(' · ',[$eventName,$eventDates,$eventVenue,L('يفتح في علامة تبويب جديدة','Opens in a new tab')])) ?>">
     <img src="<?= e(asset('img/oman-water-week-2027.png')) ?>" width="2780" height="300" alt="<?= e($eventName.' · '.$eventDates.' · '.$eventVenue) ?>">
-    <span class="sponsor-label"><?= e($sponsored) ?> <?= icon('forward') ?></span>
     <span class="sponsor-details"><strong><?= e($eventName) ?></strong><b><?= e($eventDates) ?></b><span><?= e($eventVenue) ?></span></span>
 </a>
 <div class="split lead-aside"><aside><details class="card" data-wide <?= $sort ? 'open' : '' ?>><summary id="market-sort-label"><?= e(L('الترتيب', 'Sort by')) ?></summary><form method="get" class="form"><input type="hidden" name="cat" value="<?= e($cat) ?>"><input type="hidden" name="s" value="<?= e($s) ?>"><input type="hidden" name="w" value="<?= e($w) ?>">
