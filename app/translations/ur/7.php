@@ -238,7 +238,6 @@ return [
     'Separate fermenting figs from intact fruit and record which cultivars are most affected.' => 'خمیر کرنے والے انمروں کو برقرار پھل سے الگ کریں اور درج کریں کہ کون سی اقسام سب سے زیادہ متاثر ہوتی ہیں۔',
     'Separating date lots for the packing house' => 'پیکنگ ہاؤس کے لیے الگ ڈیٹ لاٹس',
     'Sesame witches’ broom' => 'تل کی جادوگروں کی جھاڑو',
-    'Share the photos, crop and my note with OpenAI for an AI suggestion.' => 'اے آئی تجویز کے لیے اوپن اے آئی کے ساتھ تصاویر، فصل اور میرے نوٹ کا اشتراک کریں۔',
     'Shared planting positions' => 'پودے لگانے کی مشترکہ جگہیں',
     'Show an adviser the trunk base and affected branches for a joint assessment of root disease and drainage.' => 'جڑ کی بیماری اور نکاسی کے مشترکہ جائزے کے لیے کسی مشیر کو ٹرنک بیس اور متاثرہ شاخیں دکھائیں۔',
     'Sketch a route from shaded reception through maturity and size grading to packing and loading. Mark waiting areas so crates do not double back. Check that graders can see defects without glare. On a peak day, measure waiting time at each step and move staff to the bottleneck.' => 'شیڈڈ استقبالیہ سے لے کر پختگی اور سائز کی درجہ بندی تک پیکنگ اور لوڈنگ تک کا راستہ بنائیں۔ انتظار کے علاقوں کو نشان زد کریں تاکہ کریٹ دوگنا نہ ہوں۔ چیک کریں کہ گریڈرز کو بغیر کسی چمک کے نقائص نظر آ سکتے ہیں۔ چوٹی کے دن، ہر قدم پر انتظار کے وقت کی پیمائش کریں اور عملے کو رکاوٹ کی طرف منتقل کریں۔',

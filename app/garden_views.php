@@ -52,14 +52,14 @@ function garden_plan_view(int $uid): void
 <p class="muted small"><?= e(garden_words('Starts in the selected month. Review the checks before adding them to tasks. Dates are for inspections and reviews only.', 'يبدأ البرنامج في الشهر المحدد. راجع الفحوص قبل إضافتها للمهام. المواعيد للفحص والمراجعة فقط.')) ?></p>
 <button class="btn ghost" name="method" value="guide"><?= e(garden_words('Draft from Daleeluk','مسودة من دليلك')) ?></button>
 <p class="small muted"><?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></p>
-<?php garden_ai_status(); garden_confirm('consent','Share this plant’s crop or name, age, quantity, area type, elevation, any short-term forecast, last moisture and rain check, lab values and guide tags with OpenAI for this draft.','أوافق على إرسال نوع النبات أو اسمه وعمره وعدده ونوع المنطقة والارتفاع والتوقعات القصيرة المدى إن توفرت وآخر رصد للرطوبة والأمطار ونتائج المختبر ووسوم الدليل إلى OpenAI لهذه المسودة.',false); ?>
-<button class="btn" name="method" value="ai"><?= e(garden_words('Personalise with OpenAI','خصّص البرنامج مع OpenAI')) ?></button>
+<?php garden_ai_status(); garden_confirm('consent','Share this plant’s crop or name, age, quantity, area type, elevation, any short-term forecast, last moisture and rain check, lab values and guide tags with our AI processing partners for this draft.','أوافق على إرسال نوع النبات أو اسمه وعمره وعدده ونوع المنطقة والارتفاع والتوقعات القصيرة المدى إن توفرت وآخر رصد للرطوبة والأمطار ونتائج المختبر ووسوم الدليل إلى شركائنا في معالجة البيانات بالذكاء الاصطناعي لهذه المسودة.',false); ?>
+<button class="btn" name="method" value="ai"><?= e(garden_words('Personalise with AI','خصّص البرنامج بالذكاء الاصطناعي')) ?></button>
 </form><?php endif; ?></section>
 <?php foreach($plans as $index=>$plan):
     $input=json_decode($plan['evidence'],true);
     $draft=!$plan['approved_at'];
     $checks=json_decode($plan['items'],true); ?>
-<details class="card garden-detail" <?= $index===0?'open':'' ?>><summary><?= e($plan['plant_ref'].' · '.$plan['first_day'].' · '.$plan['source'].' · '.($draft?garden_words('Draft','مسودة'):garden_words('Approved','معتمد'))) ?></summary>
+<details class="card garden-detail" <?= $index===0?'open':'' ?>><summary><?= e($plan['plant_ref'].' · '.$plan['first_day'].' · '.($plan['source']==='OpenAI' ? garden_words('AI','الذكاء الاصطناعي') : $plan['source']).' · '.($draft?garden_words('Draft','مسودة'):garden_words('Approved','معتمد'))) ?></summary>
 <?php if (!empty($input['variety']['key'])) echo variety_tip(['crop'=>$input['species'],'variety'=>$input['variety']['key']]); ?>
 <p class="small"><?= e(garden_words('Based on','استناداً إلى').' '.implode(' · ',array_filter([$input['species'],$input['age'],$input['town']??'',$input['elevation_m']!==null && $input['elevation_m']!==''?(!empty($input['elevation_estimated'])?'≈ ':'').$input['elevation_m'].L(' م',' m'):'',
      garden_words('Last field check','آخر فحص').' '.($input['latest_observation']['observed_date']??'—'),garden_words('Latest lab','آخر تحليل').' '.($input['latest_lab']['date']??'—')]))) ?></p>
@@ -127,11 +127,11 @@ function garden_lab_view(int $uid): void
     $labs=all('SELECT * FROM garden_lab WHERE user_id=? ORDER BY measured DESC,id DESC',[$uid]); ?>
 <section class="card">
 <h2><?= e(garden_words('Soil and water tests','تحاليل التربة والماء')) ?></h2>
-<details class="garden-detail"><summary><?= e(garden_words('Read a lab report with OpenAI','قراءة تقرير مختبر باستخدام OpenAI')) ?></summary>
+<details class="garden-detail"><summary><?= e(garden_words('Read a lab report with AI','قراءة تقرير مختبر بالذكاء الاصطناعي')) ?></summary>
 <form class="form" method="post" enctype="multipart/form-data"><?php garden_hidden('extract'); garden_ai_status(); ?>
 <label><?= e(garden_words('Remove personal details first','احذف البيانات الشخصية أولاً')) ?> · PDF / JPEG / PNG / WebP · 5 MB
 <input type="file" name="report" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
-<?php garden_confirm('consent','Send this report to OpenAI once. Bidar keeps only readings I confirm.', 'أوافق على إرسال التقرير مرة واحدة إلى OpenAI. يحتفظ بيدار بالقراءات التي أؤكدها فقط.'); garden_button('Preview readings','معاينة القراءات'); ?></form></details>
+<?php garden_confirm('consent','Send this report to our AI processing partners once. Bidar keeps only readings I confirm.', 'أوافق على إرسال التقرير مرة واحدة إلى شركائنا في معالجة البيانات بالذكاء الاصطناعي. يحتفظ بيدار بالقراءات التي أؤكدها فقط.'); garden_button('Preview readings','معاينة القراءات'); ?></form></details>
 <form method="post" class="form"><?php garden_hidden('sample'); ?>
 <div class="garden-fields">
 <label><?= e(garden_words('Sample date','تاريخ العينة')) ?><input name="measured" type="date" max="<?= date('Y-m-d') ?>" required></label>

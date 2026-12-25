@@ -87,7 +87,6 @@ return [
     'Comparing pomegranate growth across terraces' => 'छतों पर अनार की वृद्धि की तुलना',
     'Comparing salt-tolerant cultivars' => 'नमक - सहिष्णु किस्मों की तुलना करना',
     'Confirm new password' => 'नए कूटशब्द की पुष्टि करें',
-    'Confirm sharing these inputs with OpenAI.' => 'इन निवेशों को ओपनएआई के साथ साझा करने की पुष्टि करें।',
     'Contact plant health services before moving suspect plants or budwood. Specialist testing is needed for confirmation.' => 'संदिग्ध पौधों या बडवुड को स्थानांतरित करने से पहले पादप स्वास्थ्य सेवाओं से संपर्क करें। पुष्टि के लिए विशेषज्ञ परीक्षण की आवश्यकता है।',
     'Coordinates start at the top left. X runs from 0 to 1200 and Y from 0 to 900 in drawing units.' => 'निर्देशांक ऊपर बाईं ओर से शुरू होते हैं। एक्स 0 से 1200 तक और ड्राइंग इकाइयों में वाई 0 से 900 तक चलता है।',
     'Cottony scale on pomegranate' => 'अनार पर कपास का पैमाना',
@@ -291,4 +290,5 @@ return [
     'planting positions' => 'रोपण की स्थिति',
     'seasonal positions' => 'मौसमी स्थिति',
     'Farm Plan Design' => 'फ़ार्म प्लान डिज़ाइन',
+    'The AI response was incomplete. No changes were made.' => 'एआई का जवाब अधूरा था। कोई बदलाव नहीं किया गया।',
 ];

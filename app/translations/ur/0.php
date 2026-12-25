@@ -252,7 +252,6 @@ return [
     'Send your adviser photos of the entry point and any visible internal injury before moving fruit.' => 'پھل منتقل کرنے سے پہلے اپنے مشیر کو داخلی مقام کی تصاویر اور کسی بھی اندرونی چوٹ کی تصاویر بھیجیں۔',
     'Separate damaged fruit and have the interior and rind assessed together.' => 'خراب شدہ پھل کو الگ کریں اور اندرونی اور چھلکے کا ایک ساتھ جائزہ لیں۔',
     'Several mealybug species produce honeydew that supports sooty mould.' => 'ملی بگ کی کئی انواع ہنی ڈیو تیار کرتی ہیں جو سوٹی مولڈ کو سپورٹ کرتی ہیں۔',
-    'Share mapped plant names and types, ages, quantities, groups, seasonal crops, layout, levels, outlets and network specifications with OpenAI for this proposal.' => 'اس تجویز کے لیے اوپن اے آئی کے ساتھ نقشے کے مطابق پودوں کے نام اور اقسام، عمر، مقدار، گروپ، موسمی فصلیں، ترتیب، سطح، آؤٹ لیٹس اور نیٹ ورک کی وضاحتیں شیئر کریں۔',
     'Shwaithi and Sayer ripening at khalal' => 'شویتی اور سیئر کھلال میں پک رہے ہیں',
     'Sidr and grafting' => 'سدر اور کرافٹنگ',
     'Site visit' => 'سائٹ کا دورہ',

@@ -54,7 +54,7 @@ def run_rebuild_checks(db):
 
     # diagnosis
     s, h, _ = req(a, '/heal'); check('no crop is preselected', s == 200 and not re.search(r'name="what"[^>]*checked', h))
-    check('members choose the photo recipient explicitly', 'OpenAI' in h and h.count('name="consent"') == 2 and not re.search(r'name="consent"[^>]*checked', h))
+    check('members choose the photo recipient explicitly', 'our AI processing partners' in h and 'OpenAI' not in h and h.count('name="consent"') == 2 and not re.search(r'name="consent"[^>]*checked', h))
     s, h, _ = req(a, f'/heal?plant={pid}'); check('checking from a plant selects it', bool(re.search(rf'value="p{pid}" checked', h)))
     photo = [('photos[]', ('leaf.png', 'image/png', png()))]
     s, h, _ = post(a, '/heal', '/heal', {'note': 'spots'}, photo)

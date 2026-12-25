@@ -166,7 +166,6 @@ return [
     'Only the imported drawing will change. Your manual edits, garden profile and plant inventory stay as they are.' => 'केवल आयातित चित्र ही बदलेंगे। आपके हस्तलिखित संपादन, उद्यान विवरण और पौधों की सूची जैसी है वैसी ही रहेगी।',
     'Only through a Ministry-licensed shop: the shop advises the right product and is responsible for its advice under its licence. Always follow the product label. Bidar gives no doses and takes no commission on pesticides.' => 'केवल मंत्रालय द्वारा लाइसेंस प्राप्त दुकान के माध्यम सेः दुकान सही उत्पाद को सलाह देती है और अपने लाइसेंस के तहत इसकी सलाह के लिए जिम्मेदार है। हमेशा उत्पाद लेबल का पालन करें। बीदर कोई खुराक नहीं देता है और कीटनाशकों पर कोई कमीशन नहीं लेता है।',
     'Open field protocol' => 'ओपन फील्ड प्रोटोकॉल',
-    'OpenAI could not return a complete result. No changes made.' => 'ओपनएआई पूर्ण परिणाम नहीं दे सका। कोई परिवर्तन नहीं किया गया।',
     'Organic matter and a balanced fertiliser in split applications. Watch for zinc and boron shortage and ask a verified expert.' => 'जैविक पदार्थ और एक संतुलित उर्वरक विभाजित अनुप्रयोगों में। जस्ता और बोरॉन की कमी पर ध्यान दें और एक सत्यापित विशेषज्ञ से पूछें।',
     'Pale green insects carry a dusty white wax. Fruit below may turn sooty.' => 'पीला हरा कीड़ा एक धूल भरा सफेद मोम ले जाता है। नीचे का फल सूटी हो सकता है।',
     'Peach leaf curl' => 'पीच लीफ कर्ल',

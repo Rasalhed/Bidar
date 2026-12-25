@@ -252,7 +252,7 @@
     const share = () => {
       if (form.dataset.sharing === '1' || consent?.checked) return true;
       (consent || form.querySelector('a[href*="#ai-chat"]'))?.focus();
-      status(form, say('وافق على مشاركة التسجيل مع OpenAI أولاً.', 'Confirm sharing the recording with OpenAI first.'), true);
+      status(form, say('فعّل مشاركة بيانات المحادثة الذكية قبل إرسال التسجيل.', 'Enable AI chat sharing before sending a recording.'), true);
       return false;
     };
     const transcribe = async blob => {

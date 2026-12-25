@@ -238,7 +238,6 @@ return [
     'Separate fermenting figs from intact fruit and record which cultivars are most affected.' => 'অপরিবর্তিত ফল থেকে গাঁজনকারী ডুমুর আলাদা করে রাখুন এবং কোন জাতের ফল সবচেয়ে বেশি প্রভাবিত হয় তা নথিভুক্ত করুন।',
     'Separating date lots for the packing house' => 'প্যাকিং হাউসের জন্য আলাদা ডেট লট',
     'Sesame witches’ broom' => 'তিলের ডাইনিদের ঝাড়ু',
-    'Share the photos, crop and my note with OpenAI for an AI suggestion.' => 'এআই পরামর্শের জন্য ছবি, ক্রপ এবং আমার নোটটি ওপেনএআই - এর সঙ্গে শেয়ার করুন।',
     'Shared planting positions' => 'যৌথ রোপণের অবস্থান',
     'Show an adviser the trunk base and affected branches for a joint assessment of root disease and drainage.' => 'শিকড়ের রোগ এবং নিষ্কাশনের যৌথ মূল্যায়নের জন্য একজন পরামর্শদাতাকে ট্রাঙ্ক বেস এবং আক্রান্ত শাখা দেখান।',
     'Sketch a route from shaded reception through maturity and size grading to packing and loading. Mark waiting areas so crates do not double back. Check that graders can see defects without glare. On a peak day, measure waiting time at each step and move staff to the bottleneck.' => 'ছায়াযুক্ত অভ্যর্থনা থেকে পরিপক্কতা এবং আকারের গ্রেডিং থেকে প্যাকিং এবং লোডিং পর্যন্ত একটি পথ আঁকুন। অপেক্ষার জায়গাগুলি চিহ্নিত করুন যাতে ক্রেটগুলি দ্বিগুণ না হয়। গ্রেডাররা কোনও ত্রুটি দেখতে পায় কিনা তা পরীক্ষা করুন। একটি শীর্ষ দিনে, প্রতিটি ধাপে অপেক্ষার সময় পরিমাপ করুন এবং কর্মীদের বাধায় সরিয়ে নিন।',

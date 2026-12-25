@@ -87,7 +87,6 @@ return [
     'Comparing pomegranate growth across terraces' => 'چھتوں پر انار کی نشوونما کا موازنہ',
     'Comparing salt-tolerant cultivars' => 'نمک برداشت کرنے والی اقسام کا موازنہ',
     'Confirm new password' => 'نئے پاس ورڈ کی تصدیق کریں',
-    'Confirm sharing these inputs with OpenAI.' => 'ان ان پٹوں کو اوپن اے آئی کے ساتھ شیئر کرنے کی تصدیق کریں۔',
     'Contact plant health services before moving suspect plants or budwood. Specialist testing is needed for confirmation.' => 'مشتبہ پودوں یا بڈ ووڈ کو منتقل کرنے سے پہلے پودوں کی صحت کی خدمات سے رابطہ کریں۔ تصدیق کے لیے ماہر جانچ کی ضرورت ہے۔',
     'Coordinates start at the top left. X runs from 0 to 1200 and Y from 0 to 900 in drawing units.' => 'نقاط اوپری بائیں طرف سے شروع ہوتے ہیں۔ X ڈرائنگ یونٹس میں 0 سے 1200 اور Y 0 سے 900 تک چلتا ہے۔',
     'Cottony scale on pomegranate' => 'انار پر کپاس کا پیمانہ',
@@ -291,4 +290,5 @@ return [
     'planting positions' => 'پودے لگانے کی جگہیں',
     'seasonal positions' => 'موسمی پوزیشن',
     'Farm Plan Design' => 'فارم کے نقشے کا ڈیزائن',
+    'The AI response was incomplete. No changes were made.' => 'اے آئی کا جواب نامکمل تھا۔ کوئی تبدیلی نہیں کی گئی۔',
 ];

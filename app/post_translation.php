@@ -21,8 +21,8 @@ const POST_PUBLIC_FIELDS = [
 function post_translation_notice(): string
 {
     return '<p class="hint">'.e(L(
-        'قد يترجم بيدار النص المنشور تلقائياً باستخدام OpenAI. يمكن للقرّاء عرض النص الأصلي في أي وقت.',
-        'Bidar may automatically translate published text using OpenAI. Readers can always view the original.'
+        'قد نرسل النص المنشور إلى شركائنا في معالجة البيانات بالذكاء الاصطناعي للترجمة الآلية. يمكن للقرّاء عرض النص الأصلي في أي وقت.',
+        'We may send published text to our AI processing partners for automatic translation. Readers can always view the original.'
     )).'</p>';
 }
 

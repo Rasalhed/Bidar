@@ -252,7 +252,6 @@ return [
     'Send your adviser photos of the entry point and any visible internal injury before moving fruit.' => 'फल को स्थानांतरित करने से पहले प्रवेश बिंदु और किसी भी दिखाई देने वाली आंतरिक चोट की अपने सलाहकार की तस्वीरें भेजें।',
     'Separate damaged fruit and have the interior and rind assessed together.' => 'क्षतिग्रस्त फल को अलग करें और अंदर के हिस्से और छाल का एक साथ मूल्यांकन करें।',
     'Several mealybug species produce honeydew that supports sooty mould.' => 'कई मीलीबग प्रजातियाँ हनीड्यू का उत्पादन करती हैं जो सूटी मोल्ड का समर्थन करती हैं।',
-    'Share mapped plant names and types, ages, quantities, groups, seasonal crops, layout, levels, outlets and network specifications with OpenAI for this proposal.' => 'इस प्रस्ताव के लिए ओपनएआई के साथ मानचित्रित पौधों के नाम और प्रकार, आयु, मात्रा, समूह, मौसमी फसलें, लेआउट, स्तर, आउटलेट और नेटवर्क विनिर्देश साझा करें।',
     'Shwaithi and Sayer ripening at khalal' => 'खलाल में श्वेत और सायर पक रहे हैं',
     'Sidr and grafting' => 'सिदर और कलम बनाना',
     'Site visit' => 'साइट का दौरा करें',

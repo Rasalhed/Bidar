@@ -87,7 +87,6 @@ return [
     'Comparing pomegranate growth across terraces' => 'ছাদ জুড়ে ডালিমের বৃদ্ধির তুলনা করা হচ্ছে',
     'Comparing salt-tolerant cultivars' => 'লবণ - সহনশীল চাষের তুলনা',
     'Confirm new password' => 'নতুন পাসওয়ার্ড নিশ্চিত করুন',
-    'Confirm sharing these inputs with OpenAI.' => 'এই ইনপুটগুলি ওপেনএআই - এর সঙ্গে ভাগ করে নেওয়ার বিষয়টি নিশ্চিত করুন।',
     'Contact plant health services before moving suspect plants or budwood. Specialist testing is needed for confirmation.' => 'সন্দেহজনক গাছ বা বডউড সরানোর আগে উদ্ভিদ স্বাস্থ্য পরিষেবার সঙ্গে যোগাযোগ করুন। নিশ্চিত করার জন্য বিশেষজ্ঞ পরীক্ষার প্রয়োজন।',
     'Coordinates start at the top left. X runs from 0 to 1200 and Y from 0 to 900 in drawing units.' => 'স্থানাঙ্কগুলি উপরের বাম দিক থেকে শুরু হয়। অঙ্কন ইউনিটে X 0 থেকে 1200 এবং Y 0 থেকে 900 পর্যন্ত চলে।',
     'Cottony scale on pomegranate' => 'ডালিমের উপর তুলোর স্কেল',
@@ -291,4 +290,5 @@ return [
     'planting positions' => 'রোপণের অবস্থান',
     'seasonal positions' => 'মৌসুমী অবস্থান',
     'Farm Plan Design' => 'খামারের নকশা',
+    'The AI response was incomplete. No changes were made.' => 'এআই থেকে অসম্পূর্ণ উত্তর এসেছে। কোনো পরিবর্তন করা হয়নি।',
 ];

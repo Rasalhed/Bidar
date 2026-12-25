@@ -96,8 +96,8 @@ $hasTank = in_array('tank',$network['features'],true) || in_array('tank',array_c
 <form method="post" action="<?= e(url('/garden/layout')) ?>" class="form" id="advice-form">
 <p class="small muted"><?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></p>
 <?php garden_hidden('optimise'); garden_ai_status();
-garden_confirm('consent','Share mapped plant names and types, ages, quantities, groups, seasonal crops, layout, levels, outlets and network specifications with OpenAI for this proposal.',
-    'أوافق على مشاركة أسماء النباتات وأنواعها وأعمارها وأعدادها ومجموعاتها والمحاصيل الموسمية والخريطة والمناسيب والمخارج ومواصفات الشبكة مع OpenAI لهذا المقترح.');
+garden_confirm('consent','Share mapped plant names and types, ages, quantities, groups, seasonal crops, layout, levels, outlets and network specifications with our AI processing partners for this proposal.',
+    'أوافق على مشاركة أسماء النباتات وأنواعها وأعمارها وأعدادها ومجموعاتها والمحاصيل الموسمية والخريطة والمناسيب والمخارج ومواصفات الشبكة مع شركائنا في معالجة البيانات بالذكاء الاصطناعي لهذا المقترح.');
 garden_button($proposal?'Generate a new proposal':'Generate proposal',$proposal?'إنشاء مقترح جديد':'إنشاء المقترح'); ?>
 </form>
 <?php if ($proposal): ?><form method="post" action="<?= e(url('/garden/layout')) ?>"><?php garden_hidden('drop_proposal'); ?>

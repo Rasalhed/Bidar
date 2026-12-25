@@ -38,8 +38,8 @@ return [
             'You keep your rights in your content. Share only material you may use and obtain permission before including another person’s details or images. You allow Bidar to store, display to the intended audience, translate and moderate your contributions to operate the service. Public replies may appear in Quick answers. Do not copy or sell other people’s work without permission.',
         ],
         'ai' => [
-            'AI and sharing with OpenAI',
-            'AI chat is optional. With your one-time permission, Bidar sends OpenAI your messages, recent conversation, selected garden context, attachments and voice recordings as needed for replies, plan interpretation or transcription. Processing may take place outside Oman. Turn off chat sharing in My account to stop future transfers for chat. This does not undo past processing. Other tools, including photo assessment and irrigation planning, have their own controls. Bidar may also use OpenAI to translate published posts.',
+            'AI chat and data sharing',
+            'AI chat is optional. With your one-time permission, we may send our AI processing partners your messages, recent conversation, garden details you choose to share, attachments and voice recordings. They may process this information outside Oman to answer your questions, interpret plans or transcribe recordings. You can withdraw permission in My Account at any time. This stops future sharing for chat and does not undo past processing. Photo assessments and irrigation planning have separate controls. We may also use our AI processing partners to translate published posts.',
         ],
         'advice' => [
             'Guidance and expertise',
@@ -73,7 +73,7 @@ return [
         ],
         'ai' => [
             'AI processing and your choices',
-            'With your one-time chat permission, OpenAI may process messages, recent history, selected garden data, files and audio outside Oman. Withdraw permission in My account before sending more. Disabling chat does not delete earlier chats or affect previous processing. Separate AI features use the inputs described on their screens. Bidar may send published text to OpenAI for automatic translation. Avoid including confidential data, identification documents or details of other people in AI requests.',
+            'AI chat is optional. With your one-time permission, we may send our AI processing partners your messages, recent conversation, garden details you choose to share, attachments and voice recordings. Processing may take place outside Oman. Withdraw permission in My Account to stop future sharing for chat. This does not delete earlier chats or undo previous processing. Other AI features describe what they share on their own screens. We may send published text to our AI processing partners for automatic translation. Avoid sharing confidential information, identity documents or personal details about other people in AI requests.',
         ],
         'sharing' => [
             'Other recipients',

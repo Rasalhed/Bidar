@@ -73,7 +73,7 @@
     "Chosen photo": "منتخب تصویر",
     "City search is unavailable. Select a wilayat or try again.": "فی الحال شہر تلاش نہیں کیے جا سکتے۔ کوئی ولایت منتخب کریں یا دوبارہ کوشش کریں۔",
     "Close": "بند کریں",
-    "Confirm sharing the recording with OpenAI first.": "پہلے OpenAI کے ساتھ ریکارڈنگ شیئر کرنے کی رضامندی دیں۔",
+    "Enable AI chat sharing before sending a recording.": "ریکارڈنگ بھیجنے سے پہلے اے آئی چیٹ میں معلومات کا اشتراک فعال کریں۔",
     "Control": "کنٹرول",
     "Copied": "کاپی ہو گیا",
     "Could not complete the request. Check your connection, sign-in and file size.": "درخواست مکمل نہیں ہو سکی۔ اپنا کنکشن، لاگ اِن اور فائل کا سائز چیک کریں۔",

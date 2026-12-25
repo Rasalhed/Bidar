@@ -264,4 +264,6 @@ return [
     'e.g. Irrigation engineer' => 'مثال کے طور پر آبپاشی انجینئر',
     'water outlets' => 'پانی کے آؤٹ لیٹس',
     '↓ Drop' => 'Â ڈراپ',
+    'Share mapped plant names and types, ages, quantities, groups, seasonal crops, layout, levels, outlets and network specifications with our AI processing partners for this proposal.' => 'اس تجویز کے لیے نقشے پر درج پودوں کے نام، اقسام، عمر، تعداد، گروپ، موسمی فصلیں، ترتیب، سطحیں، پانی کے اخراج کے مقامات اور آبپاشی کے نیٹ ورک کی تفصیلات ہمارے اے آئی ڈیٹا پروسیسنگ کے شراکت داروں کے ساتھ شیئر کریں۔',
+    'Share the photos, crop and my note with our AI processing partners for an initial suggestion.' => 'ابتدائی مشورے کے لیے تصاویر، فصل کی معلومات اور میرا نوٹ ہمارے اے آئی ڈیٹا پروسیسنگ کے شراکت داروں کے ساتھ شیئر کریں۔',
 ];

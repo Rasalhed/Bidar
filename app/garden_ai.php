@@ -84,7 +84,7 @@ function ask(string $name, string $instruction, array $schema, array $inputs, ca
         chat_terms_check((int)$user['id']);
         ai_chat_check($user,$name);
     } else {
-        garden_require(post('consent')==='1',garden_words('Confirm sharing these inputs with OpenAI.','أكّد مشاركة البيانات المحددة مع OpenAI.'));
+        garden_require(post('consent')==='1',garden_words('Confirm sharing these details with our AI processing partners.','أكّد مشاركة البيانات المحددة مع شركائنا في معالجة البيانات بالذكاء الاصطناعي.'));
         if (!ai_allowed($user)) throw new \DomainException(ai_error_text('limit'));
     }
     $limit='gardenAI:'.$user['id'];
@@ -97,7 +97,7 @@ function ask(string $name, string $instruction, array $schema, array $inputs, ca
         $reply=$raw ? openai_response($raw) : null;
         $data=($reply['ok'] ?? false) ? json_decode($reply['text'],true) : null;
     }
-    garden_require(is_array($data),garden_words('OpenAI could not return a complete result. No changes made.', 'لم يكتمل رد OpenAI. لم تجرِ أي تغييرات.'));
+    garden_require(is_array($data),garden_words('The AI response was incomplete. No changes were made.', 'لم يكتمل رد الذكاء الاصطناعي. لم تجرِ أي تغييرات.'));
     $result=$validate($data);
     // The chat handler records these only when it can save the turn.
     if (!$chat && !ai_record_tool($user,$name)) throw new \DomainException(ai_error_text('limit'));

@@ -166,7 +166,6 @@ return [
     'Only the imported drawing will change. Your manual edits, garden profile and plant inventory stay as they are.' => 'صرف درآمد شدہ ڈرائنگ ہی بدل جائے گی۔ آپ کی دستی ترامیم، باغ کا خاکہ اور پودوں کی انوینٹری جیسی ہیں ویسے ہی رہیں گی۔',
     'Only through a Ministry-licensed shop: the shop advises the right product and is responsible for its advice under its licence. Always follow the product label. Bidar gives no doses and takes no commission on pesticides.' => 'صرف وزارت کے لائسنس یافتہ دکان کے ذریعے: دکان صحیح پروڈکٹ کو مشورہ دیتی ہے اور اس کے لائسنس کے تحت اس کے مشورے کے لیے ذمہ دار ہے۔ ہمیشہ پروڈکٹ کے لیبل پر عمل کریں۔ بیدر کوئی خوراک نہیں دیتا اور نہ ہی کیڑے مار ادویات پر کوئی کمیشن لیتا ہے۔',
     'Open field protocol' => 'اوپن فیلڈ پروٹوکول',
-    'OpenAI could not return a complete result. No changes made.' => 'اوپن اے آئی مکمل نتیجہ واپس نہیں کر سکا۔ کوئی تبدیلی نہیں کی گئی۔',
     'Organic matter and a balanced fertiliser in split applications. Watch for zinc and boron shortage and ask a verified expert.' => 'نامیاتی مادے اور تقسیم شدہ استعمال میں ایک متوازن کھاد۔ زنک اور بوران کی کمی پر نظر رکھیں اور تصدیق شدہ ماہر سے پوچھیں۔',
     'Pale green insects carry a dusty white wax. Fruit below may turn sooty.' => 'ہلکے سبز کیڑے دھول دار سفید موم لے کر جاتے ہیں۔ نیچے کا پھل سوٹی ہو سکتا ہے۔',
     'Peach leaf curl' => 'آڑو کے پتوں کا کرل',

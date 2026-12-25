@@ -9,6 +9,11 @@ def run_chat_checks(user, other, db):
     s, html, headers = req(user, path)
     check('chat is private and has voice and map entry points', s == 200 and 'chat-mic' in html and 'chat-plan' in html
           and 'no-store' in headers.get('Cache-Control',''))
+    check('chat explains one-time partner sharing', 'AI chat is optional.' in html and 'AI processing partners' in html and 'OpenAI' not in html)
+    for policy in ('/terms', '/privacy'):
+        text = req(user, policy)[1]
+        check(policy + ' describes optional AI partner sharing', 'AI chat is optional. With your one-time permission' in text
+              and 'our AI processing partners' in text and 'OpenAI' not in text)
     token = csrf(html)
     hub = req(user, '/expert-advice')[1]
     check('expert hub includes the AI composer between booking and guides',

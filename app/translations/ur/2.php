@@ -291,4 +291,5 @@ return [
     'both sides confirm it; no payment goes through Bidar.' => 'دونوں فریق اس کی تصدیق کرتے ہیں ؛ بیدر سے کوئی ادائیگی نہیں ہوتی۔',
     'shared positions' => 'مشترکہ عہدے',
     'to see shop numbers and share your diagnosis.' => 'دکان کے نمبر دیکھنے اور اپنی تشخیص کا اشتراک کرنے کے لیے۔',
+    'Confirm sharing these details with our AI processing partners.' => 'ان تفصیلات کو ہمارے اے آئی ڈیٹا پروسیسنگ کے شراکت داروں کے ساتھ شیئر کرنے کی تصدیق کریں۔',
 ];

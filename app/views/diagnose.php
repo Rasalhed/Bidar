@@ -18,7 +18,7 @@
 <?php if ($canAssess): ?>
 <fieldset class="group">
 <legend><?= e(L('كيف تريد فحص الصورة؟', 'How would you like to check the photo?')) ?></legend>
-<label class="check"><input type="radio" name="consent" value="1" required><span><?= e(L('شارك الصور والمحصول وملاحظتي مع OpenAI للحصول على اقتراح أولي.', 'Share the photos, crop and my note with OpenAI for an AI suggestion.')) ?> <?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></span></label>
+<label class="check"><input type="radio" name="consent" value="1" required><span><?= e(L('شارك الصور والمحصول وملاحظتي مع شركائنا في معالجة البيانات بالذكاء الاصطناعي للحصول على اقتراح أولي.', 'Share the photos, crop and my note with our AI processing partners for an initial suggestion.')) ?> <?= e(L('يشمل الصنف المختار إن كان معروفاً.','Includes the selected variety, if known.')) ?></span></label>
 <label class="check"><input type="radio" name="consent" value="0" required><span><?= e(L('أرسل الصور إلى خبراء بيدار للمراجعة فقط.', 'Send the photos to Bidar experts only.')) ?></span></label>
 </fieldset>
 <?php elseif ($u): ?><input type="hidden" name="consent" value="0"><?php endif; ?>

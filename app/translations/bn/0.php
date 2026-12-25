@@ -252,7 +252,6 @@ return [
     'Send your adviser photos of the entry point and any visible internal injury before moving fruit.' => 'ফল সরানোর আগে আপনার উপদেষ্টার প্রবেশপথের ছবি এবং কোনও দৃশ্যমান অভ্যন্তরীণ আঘাতের ছবি পাঠান।',
     'Separate damaged fruit and have the interior and rind assessed together.' => 'ক্ষতিগ্রস্ত ফল আলাদা করে নিন এবং ভিতরের অংশ ও খোসা একসঙ্গে মূল্যায়ন করুন।',
     'Several mealybug species produce honeydew that supports sooty mould.' => 'বেশ কয়েকটি মেলিবাগ প্রজাতি মধু তৈরি করে যা স্যুটির ছাঁচকে সমর্থন করে।',
-    'Share mapped plant names and types, ages, quantities, groups, seasonal crops, layout, levels, outlets and network specifications with OpenAI for this proposal.' => 'এই প্রস্তাবের জন্য ম্যাপ করা উদ্ভিদের নাম এবং প্রকার, বয়স, পরিমাণ, গোষ্ঠী, মৌসুমী ফসল, বিন্যাস, স্তর, আউটলেট এবং নেটওয়ার্কের নির্দিষ্টকরণগুলি ওপেনএআই - এর সাথে ভাগ করুন।',
     'Shwaithi and Sayer ripening at khalal' => 'খলালে শ্বাইথি ও সায়ের পাকছে',
     'Sidr and grafting' => 'সিদর এবং কলম করা',
     'Site visit' => 'সাইট ভিজিট',

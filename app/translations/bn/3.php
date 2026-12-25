@@ -166,7 +166,6 @@ return [
     'Only the imported drawing will change. Your manual edits, garden profile and plant inventory stay as they are.' => 'শুধুমাত্র আমদানি করা অঙ্কন পরিবর্তন হবে। আপনার ম্যানুয়াল সম্পাদনা, বাগানের প্রোফাইল এবং উদ্ভিদের তালিকা যেমন আছে তেমনই থাকবে।',
     'Only through a Ministry-licensed shop: the shop advises the right product and is responsible for its advice under its licence. Always follow the product label. Bidar gives no doses and takes no commission on pesticides.' => 'শুধুমাত্র একটি মন্ত্রকের লাইসেন্সপ্রাপ্ত দোকানের মাধ্যমেঃ দোকানটি সঠিক পণ্যের পরামর্শ দেয় এবং তার লাইসেন্সের অধীনে তার পরামর্শের জন্য দায়বদ্ধ। সর্বদা পণ্যের লেবেল অনুসরণ করুন। বিদার কোনও ডোজ দেয় না এবং কীটনাশকের উপর কোনও কমিশন নেয় না।',
     'Open field protocol' => 'ওপেন ফিল্ড প্রোটোকল',
-    'OpenAI could not return a complete result. No changes made.' => 'ওপেনএআই সম্পূর্ণ ফলাফল দিতে পারেনি। কোনও পরিবর্তন করা হয়নি।',
     'Organic matter and a balanced fertiliser in split applications. Watch for zinc and boron shortage and ask a verified expert.' => 'জৈব পদার্থ এবং একটি ভারসাম্যপূর্ণ সারের বিভক্ত প্রয়োগ। দস্তা ও বোরনের ঘাটতি সম্পর্কে খেয়াল রাখুন এবং একজন যাচাইকৃত বিশেষজ্ঞকে জিজ্ঞাসা করুন।',
     'Pale green insects carry a dusty white wax. Fruit below may turn sooty.' => 'ফ্যাকাশে সবুজ পোকামাকড় ধুলো - ধূলি সাদা মোম বহন করে। নিচের ফলগুলো নরম হয়ে যেতে পারে।',
     'Peach leaf curl' => 'পীচ লিফ কার্ল',
