@@ -1,6 +1,6 @@
 <?php
 return [
-'ai_limit' => 'You’ve used this month’s allowance for AI tools, including map drafts. It resets on the first of next month at midnight in Oman.',
+'ai_limit' => 'You’ve used today’s allowance for AI tools, including map drafts. It resets at midnight in Oman.',
 'ai_chat_limit' => 'You’ve used today’s AI chat replies. Your allowance resets at midnight in Oman.',
 'ai_guest_limit' => 'You’ve used your guest AI allowance. Sign in to continue.',
 'ai_disabled' => 'AI tools are currently turned off for this account.',

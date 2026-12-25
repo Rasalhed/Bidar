@@ -104,7 +104,7 @@ function admin_extra(string $tab, array $me): void
                 break;
             case 'switches':
                 foreach (['ministry_on', 'voice_on', 'messaging_on'] as $f) set_setting('f_' . $f, post($f) === '1' ? '1' : '0');
-                foreach (['ai_limit_visitor','ai_limit_member','ai_limit_chat_daily'] as $key) {
+                foreach (['ai_limit_visitor','ai_limit_tools_daily','ai_limit_chat_daily'] as $key) {
                     if (isset($_POST[$key])) set_setting($key, (string)max(0,(int)post($key)));
                 }
                 set_setting('tip_ar', clip(post('tip_ar'), 400)); set_setting('tip_en', clip(post('tip_en'), 400));
@@ -180,10 +180,10 @@ function admin_extra(string $tab, array $me): void
 <h2><?= e(L('حدود الذكاء الاصطناعي','AI allowances')) ?></h2>
 <div class="row2">
 <label><?= e(L('ردود المحادثة لكل عضو يومياً','Daily chat replies per member')) ?><input type="number" min="0" required name="ai_limit_chat_daily" value="<?= e(setting('ai_limit_chat_daily',(string)AI_CHAT_DAILY_DEFAULT)) ?>" inputmode="numeric"></label>
-<label><?= e(L('استخدامات الأدوات الأخرى لكل عضو شهرياً','Monthly uses of other AI tools per member')) ?><input type="number" min="0" required name="ai_limit_member" value="<?= e(setting('ai_limit_member', '5')) ?>" inputmode="numeric"></label>
+<label><?= e(L('استخدامات أدوات الذكاء الاصطناعي الأخرى لكل عضو يومياً','Daily uses of other AI tools per member')) ?><input type="number" min="0" required name="ai_limit_tools_daily" value="<?= e((string)ai_daily_tool_limit()) ?>" inputmode="numeric"></label>
 </div>
-<p class="hint"><?= e(L('تتجدد حصة المحادثة عند منتصف الليل بتوقيت عُمان. تُحسب مسودات الخرائط من الحصة الشهرية. أدخل صفراً للحصة اليومية لإيقاف المحادثة أو للحصة الشهرية لإيقاف كل أدوات الذكاء الاصطناعي للأعضاء العاديين.',
-    'Chat resets at midnight in Oman. Map drafts count towards the monthly allowance. Set the daily limit to zero to disable chat, or the monthly limit to zero to disable all AI tools for regular members.')) ?></p>
+<p class="hint"><?= e(L('تتجدد الحصتان عند منتصف الليل بتوقيت عُمان. تُحتسب مسودات الخرائط ضمن الأدوات الأخرى. أدخل صفراً لردود المحادثة لإيقافها أو لاستخدامات الأدوات الأخرى لإيقاف كل أدوات الذكاء الاصطناعي للأعضاء العاديين.',
+    'Both allowances reset at midnight in Oman. Map drafts count towards other tools. Set chat replies to zero to disable chat, or other tool uses to zero to disable all AI for regular members.')) ?></p>
 <label><?= e(L('حد الزائر','Guest AI limit')) ?><input type="number" min="0" required name="ai_limit_visitor" value="<?= e(setting('ai_limit_visitor', '1')) ?>" inputmode="numeric"></label>
 <h2><?= e(L('نصيحة الموسم على الصفحة الرئيسية', 'Seasonal tip on the home page')) ?></h2>
 <label>بالعربية<textarea name="tip_ar" rows="2"><?= e(setting('tip_ar', '')) ?></textarea></label><label>English<textarea name="tip_en" rows="2" dir="ltr"><?= e(setting('tip_en', '')) ?></textarea></label>

@@ -120,8 +120,8 @@ endif; ?>
 <p><?= e(L('تُحفظ المحادثات ومسودات الخرائط في حسابك حتى تحذفها. يتخلّص بيدار من الملف الأصلي والتسجيل. راجع النص قبل إرساله.',
     'Chats and draft maps stay in your account until you delete them. Bidar discards the original files and audio. Review dictated text before sending.')) ?></p>
 <?php if (!$usage['privileged']): ?>
-<p><?= e(L('يتجدد رصيد المحادثة عند منتصف الليل بتوقيت عُمان. تخضع خرائط الذكاء الاصطناعي للحد الشهري المنفصل مع أدوات الحديقة الأخرى.',
-    'Chat resets at midnight in Oman. AI map requests share a separate monthly allowance with other garden tools.')) ?></p>
+<p><?= e(sprintf(L('تبقّى لك اليوم %d من أصل %d استخدامات لأدوات الذكاء الاصطناعي الأخرى، بما فيها مسودات الخرائط. تتجدد الحصتان عند منتصف الليل بتوقيت عُمان.',
+    '%d of %d uses left today for other AI tools, including map drafts. Both allowances reset at midnight in Oman.'),$usage['map_remaining'],$usage['tool_limit'])) ?></p>
 <?php endif; ?>
 </details>
 </div>

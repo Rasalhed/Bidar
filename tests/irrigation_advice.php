@@ -100,16 +100,16 @@ declare(strict_types=1);
     $state = fn()=>[all('SELECT * FROM garden_zones ORDER BY id'),all('SELECT * FROM garden_runs ORDER BY id'),
         water_plan($member),water_plan($uid),all('SELECT * FROM garden_map ORDER BY user_id,plant_id')];
     $before = $state();
-    $credits = ai_used_this_month(current_user());
+    $credits = ai_tools_used_today(current_user());
     $_POST = ['act'=>'optimise'];
     rejected(fn()=>irrigation_write($member),'optimisation requires consent');
-    verify(!garden_map_option($member,'proposal') && ai_used_this_month(current_user())===$credits,
+    verify(!garden_map_option($member,'proposal') && ai_tools_used_today(current_user())===$credits,
         'no access to another proposal or credit charged without consent');
     $_POST['consent'] = '1';
     irrigation_write($member);
     verify(garden_map_option($member,'proposal')['signature']===$context($member)['signature']
         && garden_map_option($uid,'proposal')['signature']===$network['signature']
-        && ai_used_this_month(current_user())===$credits+1, 'consented proposal is saved separately for one credit');
+        && ai_tools_used_today(current_user())===$credits+1, 'consented proposal is saved separately for one credit');
     $_POST = ['act'=>'drop_proposal'];
     irrigation_write($member);
     verify(!garden_map_option($member,'proposal') && $state()===$before, 'advice never operates a valve or edits the installed plan');

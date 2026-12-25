@@ -96,6 +96,6 @@ function ask(string $name, string $instruction, array $schema, array $inputs, ca
     garden_require(is_array($data),garden_words('OpenAI could not return a complete result. No changes made.', 'لم يكتمل رد OpenAI. لم تجرِ أي تغييرات.'));
     $result=$validate($data);
     // The chat handler records these only when it can save the turn.
-    if (!$chat) ai_record($user,$name);
+    if (!$chat && !ai_record_tool($user,$name)) throw new \DomainException(ai_error_text('limit'));
     return $result;
 }

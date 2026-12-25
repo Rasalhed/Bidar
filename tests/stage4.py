@@ -34,7 +34,7 @@ s, h, _ = req(u, '/events'); check('event listed', 'Date festival' in h or 'مه
 
 # review + switches + tip
 s, h, _ = req(adm, '/admin?tab=review'); check('draft content in review queue', 'rev_all' in h)
-s, h, _ = req(adm, '/admin?tab=switches'); req(adm, '/admin?tab=switches', {'csrf': csrf(h), 'act': 'switches', 'ministry_on': '1', 'ai_limit_visitor': '1', 'ai_limit_member': '7', 'tip_ar': 'اسقِ مبكراً', 'tip_en': 'Water early in the morning', 'tagline_ar': '', 'tagline_en': ''})
+s, h, _ = req(adm, '/admin?tab=switches'); req(adm, '/admin?tab=switches', {'csrf': csrf(h), 'act': 'switches', 'ministry_on': '1', 'ai_limit_visitor': '1', 'ai_limit_tools_daily': '7', 'tip_ar': 'اسقِ مبكراً', 'tip_en': 'Water early in the morning', 'tagline_ar': '', 'tagline_en': ''})
 s, h, _ = req(u, '/'); check('seasonal tip on home', 'Water early' in h or 'اسقِ مبكراً' in h)
 
 # search with dialect synonyms
