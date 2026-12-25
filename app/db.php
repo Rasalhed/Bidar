@@ -168,6 +168,21 @@ function schema_sql2(): array
       id $pk, title_ar VARCHAR(200) NOT NULL DEFAULT '', title_en VARCHAR(200) NOT NULL DEFAULT '', body_ar TEXT, body_en TEXT, starts_at INT NOT NULL,
       place VARCHAR(160) NOT NULL DEFAULT '', group_id INT NOT NULL DEFAULT 0, link VARCHAR(255) NOT NULL DEFAULT '', created_at INT NOT NULL
     )$tail";
+    // Private applications never enter the public events table before approval.
+    $t[] = "CREATE TABLE IF NOT EXISTS event_submissions (
+      id $pk, user_id INT NOT NULL, title VARCHAR(200) NOT NULL, body TEXT NOT NULL,
+      place VARCHAR(160) NOT NULL, organiser VARCHAR(120) NOT NULL, website TEXT NOT NULL, registration_url TEXT NOT NULL,
+      starts_at BIGINT NOT NULL, ends_at BIGINT NOT NULL, has_time INT NOT NULL,
+      status VARCHAR(12) NOT NULL DEFAULT 'pending', event_id INT DEFAULT NULL UNIQUE,
+      created_at INT NOT NULL, decided_by INT NOT NULL DEFAULT 0, decided_at INT NOT NULL DEFAULT 0
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS event_details (
+      event_id INT PRIMARY KEY, organiser VARCHAR(120) NOT NULL DEFAULT '', website TEXT, registration_url TEXT,
+      ends_at BIGINT NOT NULL, has_time INT NOT NULL DEFAULT 0, featured INT NOT NULL DEFAULT 0
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS event_registrations (
+      event_id INT NOT NULL, user_id INT NOT NULL, created_at INT NOT NULL, PRIMARY KEY(event_id,user_id)
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS messages (
       id $pk, listing_id INT NOT NULL, from_id INT NOT NULL, to_id INT NOT NULL, body VARCHAR(1000) NOT NULL, created_at INT NOT NULL
     )$tail";
@@ -265,6 +280,10 @@ function schema_sql2(): array
         'CREATE INDEX idx_ailog ON ai_log (user_id, kind, ts)',
         'CREATE INDEX idx_report_target ON reports (target_type,target_id,resolved)',
         'CREATE INDEX idx_lessons_shared ON expert_lessons (status,updated_at,id)',
+        'CREATE INDEX idx_event_start ON events (starts_at)',
+        'CREATE INDEX idx_event_queue ON event_submissions (status,created_at)',
+        'CREATE INDEX idx_event_applicant ON event_submissions (user_id,id)',
+        'CREATE INDEX idx_event_participant ON event_registrations (user_id,event_id)',
         'CREATE INDEX idx_alert_w ON alerts (wilayat, ends_at)',
     ];
     return ['tables' => $t, 'indexes' => $idx];
@@ -362,6 +381,7 @@ function schema_current(): bool
         verify_schema6();
         db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
         db()->query('SELECT digest,kind,record_id,translated,lease,lease_until,updated_at FROM post_translations WHERE 1=0');
+        db()->query('SELECT s.status,d.ends_at,r.user_id FROM event_submissions s,event_details d,event_registrations r WHERE 1=0');
         db()->query('SELECT listing_id,wilayat FROM listing_wilayats WHERE 1=0');
         db()->query('SELECT id,quote_id,revision,crop,question,answer,status,updated_at FROM expert_lessons WHERE 1=0');
         db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');

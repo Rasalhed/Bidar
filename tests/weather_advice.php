@@ -18,6 +18,19 @@ declare(strict_types=1);
     verify($s['hours']===24 && $s['temperature']===26 && $s['low']===26 && $s['high']===41
         && $s['humidity']===75 && $s['wind']===10 && $s['rain']===3.4 && $s['symbol']==='cloudy',
         'the next 24 hourly slots separate current readings, maximum wind and forecast range');
+    $place=['label'=>'Saiq','area'=>'highlands','connected'=>true];
+    foreach (array_keys(site_languages()) as $locale) {
+        $GLOBALS['LANG']=$locale;
+        foreach (['compact','brief','full'] as $size) {
+            $html=view('local_weather',compact('f','place','size'));
+            verify(str_contains($html,'26°C') && str_contains($html,'MET Norway')
+                && ($size==='compact' || str_contains($html,'3.4 mm'))
+                && substr_count($html,'https://met.caa.gov.om/en/weather-map/')===1
+                && ($locale==='en' || !str_contains($html,'Oman Meteorology forecast map')),
+                "MET forecast and localised external Oman map link in $locale $size card");
+        }
+    }
+    $GLOBALS['LANG']='en';
     $tips = implode(' ',weather_advice($f,'desert'));
     verify(str_contains($tips,'41°C') && str_contains($tips,'3.4 mm') && str_contains($tips,'10 m/s')
         && str_contains($tips,'desert'), 'heat, rain, wind and terrain all inform checks');

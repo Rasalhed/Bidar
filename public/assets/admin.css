@@ -35,3 +35,10 @@
 .paper-list h3 { font-size:1.07rem; line-height:1.45; color:#205c3b }
 .paper-list h3 a:is(:hover,:focus) { text-decoration:underline }
 .paper-list .cta { margin-top:.4rem }
+
+.event-admin { margin-block-start:var(--s5); overflow-wrap:anywhere }
+.event-admin .event-copy { white-space:pre-wrap }
+.event-admin .card .cta { border-block-start:1px solid var(--line); padding-block-start:var(--s3) }
+.event-admin .check { flex:1 1 15rem }
+.event-admin .cta .inline { margin-inline-start:auto }
+.event-admin .head>h3 { min-width:0; flex:1 1 15rem }

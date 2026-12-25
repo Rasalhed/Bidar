@@ -1,0 +1,51 @@
+/* Community calendar. Keep a single date column across the chronological lists. */
+.event-list > h2 { font-size:var(--t-xl); color:var(--action-deep) }
+.event-entry {
+    display:grid; grid-template-columns:6.6rem minmax(0,1fr); gap:var(--s4);
+    align-items:start; padding:20px; border:1px solid var(--line);
+    border-radius:var(--r-m); background:var(--surface);
+}
+.event-entry:target { outline:2px solid var(--action); outline-offset:2px }
+.event-date {
+    display:grid; justify-items:center; gap:2px; padding:12px 4px;
+    color:var(--action-deep); background:var(--action-soft); border-radius:var(--r-s);
+    text-align:center; font-size:var(--t-sm); line-height:1.4; font-weight:700;
+}
+.event-date strong { font-size:32px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums }
+.event-date small { font-weight:400; font-size:var(--t-xs) }
+.event-main { min-inline-size:0 }
+.event-main h3 { font-size:var(--t-lg); line-height:1.45 }
+.event-host,.event-meta { color:var(--muted); font-size:var(--t-sm) }
+.event-meta,.event-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px var(--s4); margin-block-start:var(--s2) }
+.event-meta span,.event-actions .link { display:inline-flex; min-width:0; gap:6px; align-items:center }
+.event-meta .i,.event-actions .i { inline-size:17px; block-size:17px }
+.event-meta .i { color:var(--action) }
+.event-description { margin-block-start:var(--s2); line-height:1.65 }
+.event-description p+p { margin-block-start:var(--s2) }
+.event-actions { margin-block-start:var(--s4) }
+#featured-events .event-entry { background:linear-gradient(135deg,#fff7e3,var(--surface) 78%); border-color:#ddbf82 }
+#featured-events .event-date { background:var(--action-deep); color:white }
+#featured-events .event-date strong { color:#ffda84 }
+#featured-events h3 { color:var(--action-deep); font-size:var(--t-xl) }
+#past-events .event-date { background:var(--page); color:var(--muted) }
+#past-events .event-actions { margin-block-start:0 }
+.event-empty { display:flex; align-items:center; gap:var(--s3); background:var(--surface); color:var(--muted); padding:20px; border:1px solid var(--line); border-radius:var(--r-m) }
+.event-empty .i { color:var(--action) }
+.event-invite {
+    display:flex; align-items:center; justify-content:space-between; gap:var(--s4); flex-wrap:wrap;
+    padding:var(--s5); border-radius:var(--r-m); color:white; background:var(--action-deep);
+}
+.event-invite > div { flex:1 1 16rem }
+.event-invite p { font-size:var(--t-sm); line-height:1.6; margin-block-start:4px; color:#e3eee5 }
+.event-invite .btn { color:var(--action-deep); background:var(--surface); border-color:transparent }
+.event-invite .btn:hover { background:var(--action-soft) }
+.event-invite .btn:focus-visible { outline-color:var(--gold) }
+.event-form > * { margin-block-start:0 }
+@media (max-width:540px) {
+    .event-entry { grid-template-columns:minmax(0,1fr); padding:var(--s4); gap:var(--s3) }
+    .event-date { display:flex; align-items:center; gap:6px; padding:5px 12px; inline-size:fit-content; border-radius:var(--round) }
+    .event-date strong { font-size:var(--t-lg) }
+    .event-date small { font-size:var(--t-sm) }
+    .event-invite { padding:var(--s4) }
+    .event-invite .btn { flex:1 1 100% }
+}

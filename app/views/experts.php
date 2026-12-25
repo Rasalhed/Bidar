@@ -1,5 +1,6 @@
 <?php $filtered=$query!=='' || $tag!=='' || $wilayat!==''; ?>
 <div class="stack xb-directory">
+<?php if (!bidar_expert_host()) echo community_sections('experts'); ?>
 <header class="xb-top">
   <div><a class="xb-parent" href="<?= e(url('/expert-advice')) ?>"><?= e(L('استشارة الخبراء','Expert Advice')) ?></a>
   <h1><?= e(L('احجز مع خبير','Book an expert')) ?></h1></div>

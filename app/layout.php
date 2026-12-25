@@ -130,6 +130,9 @@ foreach ($expertAssets as $style): ?>
 <?php foreach (['/expert/apply'=>'expert-apply','/expert-advice'=>'expert-advice'] as $route=>$file): if ($path===$route): ?>
 <script src="<?= e(asset($file.'.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/'.$file.'.js') ?>" defer></script>
 <?php endif; endforeach; ?>
+<?php if ($path==='/events' || str_starts_with($path,'/events/')): ?>
+<link rel="stylesheet" href="<?= e(asset('events.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/events.css') ?>">
+<?php endif; ?>
 <?php if ($postReader): ?>
 <link rel="stylesheet" href="<?= e(asset('post-translation.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/post-translation.css') ?>">
 <script src="<?= e(asset('post-translation.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/post-translation.js') ?>" defer></script>

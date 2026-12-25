@@ -102,6 +102,9 @@ function dispatch(): void
         case '/groups/new': h_group_new(); break;
         case '/my-groups': h_my_groups(); break;
         case '/events': h_events(); break;
+        case '/events/new': h_event_apply(); break;
+        case '/events/register': h_event_register(); break;
+        case '/events/attendees': h_event_attendees(); break;
         case '/growers': h_growers(); break;
         case '/quotes': h_quotes(); break;
         case '/seller/apply': h_seller_apply(); break;

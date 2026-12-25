@@ -17,7 +17,7 @@ function h_groups(): void
 <?php if ($crop !== ''): ?><p><?= e(crop_name($crop)) ?> · <a href="<?= e(url('/groups')) ?>"><?= e(L('كل المجموعات', 'All groups')) ?></a></p><?php endif; ?>
 <?php if ($rows): ?><div class="lc"><?php foreach ($rows as $g): ?><a href="<?= e(url('/groups/' . $g['slug'])) ?>"><span class="ico"><?= botanical($g['crop'] ?: 'people') ?: icon('community') ?></span><span class="grow"><b><?= post_text('group.name',(int)$g['id'],gname($g)) ?></b><span class="sub"><?= e(implode(' · ', array_filter([$g['mine'] ? L('أنت عضو', 'You are a member') : '', $g['wilayat'] ? wilayat_name($g['wilayat']) : '', members_text((int)$g['n']), (int)$g['fresh'] > 0 ? plural((int)$g['fresh'], ['منشور جديد', 'منشوران جديدان', '%d منشورات جديدة', '%d منشوراً جديداً'], ['%d new post', '%d new posts']) : '']))) ?></span></span><span class="end"><?= icon('chev') ?></span></a><?php endforeach; ?></div>
 <?php else: ?><?= empty_state(L('لا مجموعات بعد. اقترح مجموعة لمحصولك أو ولايتك.', 'No groups yet. Suggest one for your crop or wilayat.')) ?><?php endif; ?>
-<div class="cta"><a class="link" href="<?= e(url('/groups/new')) ?>"><?= e(L('اقترح مجموعة', 'Suggest a group')) ?></a><a class="link" href="<?= e(url('/events')) ?>"><?= e(L('الفعاليات والورش', 'Events & workshops')) ?></a></div>
+<div class="cta"><a class="link" href="<?= e(url('/groups/new')) ?>"><?= e(L('اقترح مجموعة', 'Suggest a group')) ?></a></div>
 </div>
 <?php page(L('المجموعات', 'Groups'), ob_get_clean());
 }
@@ -36,7 +36,8 @@ function h_group(string $slug): void
     }
     $qs = all("SELECT * FROM questions WHERE group_id = ? AND status = 'visible' ORDER BY last_activity DESC LIMIT 30", [$gid]);
     $n = (int)val('SELECT COUNT(*) FROM group_members WHERE group_id = ?', [$gid]);
-    $ev = all('SELECT * FROM events WHERE group_id = ? AND starts_at >= ? ORDER BY starts_at LIMIT 5', [$gid, now() - 86400]);
+    $ev = all('SELECT e.* FROM events e LEFT JOIN event_details d ON d.event_id=e.id
+        WHERE e.group_id=? AND '.EVENT_END_SQL.' >= ? ORDER BY e.starts_at LIMIT 5', [$gid, now()]);
     ob_start(); ?>
 <div class="stack solo">
 <div class="pagehead"><h1><?= post_text('group.name',(int)$g['id'],gname($g)) ?></h1><p><?= e(members_text($n)) ?></p></div>
@@ -44,7 +45,7 @@ function h_group(string $slug): void
 <div class="cta"><?php if ($mem): ?><a class="btn" href="<?= e(url('/ask?group=' . $slug)) ?>"><?= icon('plus') ?><?= e(L('اكتب منشوراً', 'New post')) ?></a>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="leave"><button class="link" type="submit"><?= e(L('غادر المجموعة', 'Leave group')) ?></button></form>
 <?php else: ?><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="join"><button class="btn" type="submit"><?= e(L('انضم إلى المجموعة', 'Join this group')) ?></button></form><?php endif; ?></div>
-<?php if ($ev): ?><section><h2><?= e(L('فعاليات المجموعة', 'Group events')) ?></h2><ul class="rows"><?php foreach ($ev as $x): ?><li><span><?= post_text('event.title',(int)$x['id'],pick($x,'title')) ?></span><span class="muted"><?= e(fmt_date((int)$x['starts_at'])) ?></span></li><?php endforeach; ?></ul></section><?php endif; ?>
+<?php if ($ev): ?><section><h2><?= e(L('فعاليات المجموعة', 'Group events')) ?></h2><ul class="rows"><?php foreach ($ev as $x): ?><li><a href="<?= e(url('/events#event-'.(int)$x['id'])) ?>"><?= post_text('event.title',(int)$x['id'],pick($x,'title')) ?></a><span class="muted"><?= e(fmt_date((int)$x['starts_at'])) ?></span></li><?php endforeach; ?></ul></section><?php endif; ?>
 <section><h2><?= e(L('المنشورات', 'Posts')) ?></h2><?php if (!$qs): ?><p class="muted"><?= e(L('لا منشورات بعد. كن أول من يكتب.', 'No posts yet. Be the first.')) ?></p><?php endif; ?><div><?php foreach ($qs as $r) echo forum_row($r); ?></div></section>
 </div>
 <?php page(gname($g), ob_get_clean());
@@ -89,18 +90,6 @@ function h_my_groups(): void
     echo '</div>';
     page(L('مجموعاتي', 'My groups'), ob_get_clean(), ['noindex' => true]);
 }
-
-function h_events(): void
-{
-    $rows = all('SELECT * FROM events WHERE starts_at >= ? ORDER BY starts_at LIMIT 50', [now() - 86400]);
-    ob_start(); ?>
-<h1><?= e(L('الفعاليات والمواسم', 'Events and seasons')) ?></h1>
-<p class="muted"><?= e(L('مهرجانات التمور والمعارض الزراعية وورش العمل. يضيفها فريق بيدار.', 'Date festivals, farm shows and workshops. Added by the Bidar team.')) ?></p>
-<?php if (!$rows): ?><div class="card center"><p><?= e(L('لا فعاليات قادمة حالياً.', 'No upcoming events right now.')) ?></p></div><?php endif; ?>
-<?php foreach ($rows as $x): ?><div class="card"><strong><?= post_text('event.title',(int)$x['id'],pick($x,'title')) ?></strong> <span class="badge sand"><?= e(fmt_date((int)$x['starts_at'])) ?></span><?php if ($x['place'] !== ''): ?><div class="muted small"><?= post_text('event.place',(int)$x['id'],$x['place']) ?></div><?php endif; ?><?= post_text('event.body',(int)$x['id'],pick($x,'body'),true) ?><?php if (preg_match('#^https?://#', (string)$x['link'])): ?><p><a href="<?= e($x['link']) ?>" target="_blank" rel="noopener nofollow"><?= e(L('المزيد', 'More')) ?></a></p><?php endif; ?></div><?php endforeach; ?>
-<?php page(L('الفعاليات', 'Events'), ob_get_clean());
-}
-
 
 function h_quote_new(int $eid): void
 {

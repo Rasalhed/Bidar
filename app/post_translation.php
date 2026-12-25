@@ -168,8 +168,7 @@ function post_public_source(string $kind, int $id, string $slot): ?string
             $value=$row ? pick($row,$slot) : null;
             break;
         case 'event':
-            $row=one("SELECT title_ar,title_en,body_ar,body_en,place FROM events
-                WHERE id=? AND starts_at>=?",[$id,now()-86400]);
+            $row=one("SELECT title_ar,title_en,body_ar,body_en,place FROM events WHERE id=?",[$id]);
             $value=$row ? ($slot==='place' ? $row['place'] : pick($row,$slot)) : null;
             break;
         case 'expert':

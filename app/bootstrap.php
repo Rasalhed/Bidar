@@ -23,7 +23,7 @@ foreach (['db', 'util', 'i18n', 'auth', 'upload', 'layout', 'ui', 'data', 'menu'
 if (cfg('debug')) { ini_set('display_errors', '1'); error_reporting(E_ALL); }
 else { ini_set('display_errors', '0'); }
 
-foreach (['admin_access','oman_catalog','knowledge','admin_knowledge','knowledge_context','expert_booking','expert_applications','expert_advice','post_translation'] as $module) {
+foreach (['admin_access','oman_catalog','knowledge','admin_knowledge','knowledge_context','expert_booking','expert_applications','expert_advice','post_translation','events'] as $module) {
     require_once APP_DIR . "/$module.php";
 }
 

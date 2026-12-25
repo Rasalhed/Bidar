@@ -106,8 +106,15 @@ function expert_row(array $x): string
 /** Community sections. */
 function community_top(string $tab): string
 {
-    $tabs = ['questions' => ['/questions', L('الأسئلة', 'Questions')], 'groups' => ['/groups', L('المجموعات', 'Groups')], 'growers' => ['/growers', grower_title()], 'experts' => ['/experts', L('الخبراء', 'Experts')]];
-    $h = '<div class="pagehead"><h1>' . e(L('المجتمع', 'Community')) . '</h1><a class="btn" href="' . e(url('/ask')) . '">' . icon('plus') . e(L('اسأل سؤالاً', 'Ask a question')) . '</a></div><nav class="seg" data-community-sections aria-label="' . e(L('أقسام المجتمع', 'Community sections')) . '">';
+    $h = '<div class="pagehead"><h1>' . e(L('المجتمع', 'Community')) . '</h1><a class="btn" href="' . e(url('/ask')) . '">' . icon('plus') . e(L('اسأل سؤالاً', 'Ask a question')) . '</a></div>';
+    return $h . community_sections($tab);
+}
+
+function community_sections(string $tab): string
+{
+    $tabs = ['questions' => ['/questions', L('الأسئلة', 'Questions')], 'groups' => ['/groups', L('المجموعات', 'Groups')], 'growers' => ['/growers', grower_title()], 'experts' => ['/experts', L('الخبراء', 'Experts')],
+        'events' => ['/events', L('الفعاليات', 'Events')]];
+    $h = '<nav class="seg" data-community-sections aria-label="' . e(L('أقسام المجتمع', 'Community sections')) . '">';
     foreach ($tabs as $k => [$href, $label]) $h .= '<a href="' . e(url($href)) . '"' . ($k === $tab ? ' class="on" aria-current="page"' : '') . '>' . e($label) . '</a>';
     return $h . '</nav>';
 }

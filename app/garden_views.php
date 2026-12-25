@@ -82,8 +82,7 @@ function garden_forecast_view(int $uid): void
     $place=garden_place($uid);
     $f=garden_forecast($uid);
     $changes=garden_changes($uid,$f);
-    $observation=oman_observation($uid,$place);
-    if ($f) echo view('local_weather',compact('place','f','observation')+['size'=>'full']); ?>
+    if ($f) echo view('local_weather',compact('place','f')+['size'=>'full']); ?>
 <?php if ($f): ?><details id="weather-location" class="card weather-edit">
 <summary><?= icon('pin') ?> <?= e(L('تعديل موقع الحديقة','Change garden location')) ?></summary>
 <?php else: ?><section class="card weather-edit"><h2><?= e(L('الطقس في حديقتك','Weather for your garden')) ?></h2><?php endif; ?>
@@ -106,7 +105,6 @@ function garden_forecast_view(int $uid): void
 <?php endif; ?>
 <div class="garden-actions"><?php garden_action('refresh',0,garden_words('Refresh forecast','تحديث التوقعات')); garden_action('disconnect',0,garden_words('Disconnect','فصل الخدمة'),true); ?></div>
 <p class="small"><?= e(garden_words('Hourly forecast summarised by Bidar','توقعات ساعية لخّصها بيدار')) ?> · <a href="https://api.met.no/weatherapi/locationforecast/2.0/documentation">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
-<a rel="noreferrer" href="<?= lang()==='ar' ? 'https://met.caa.gov.om/التحذيرات/' : 'https://met.caa.gov.om/en/warnings/' ?>"><?= e(garden_words('Oman Meteorology · official warnings','الأرصاد العمانية · التحذيرات الرسمية')) ?></a>
 </section>
 <section class="card"><h2><?= e(garden_words('Weather adjustments','تعديلات الطقس')) ?></h2>
 <p><?= e(garden_words('For custom watering tasks on rainy days, review a move to the next fully covered dry day. Moisture checks keep their date.', 'لمهام الري المخصصة في الأيام الممطرة، راجع النقل إلى يوم جاف تغطيه التوقعات بالكامل. تبقى مواعيد فحص الرطوبة كما هي.')) ?></p>

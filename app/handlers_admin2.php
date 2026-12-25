@@ -23,6 +23,7 @@ function admin_work(): array
         'listings' => [t('adm_listings'), $n("SELECT COUNT(*) FROM listings WHERE status = 'pending'"), '/admin?tab=listings'],
         'verify' => [L('طلبات الخبراء والباعة', 'Expert & seller requests'), $n("SELECT COUNT(*) FROM verif_requests v JOIN users u ON v.user_id=u.id WHERE v.status='open' AND u.is_admin=0"), '/admin?tab=verify'],
         'groups' => [L('مجموعات مقترحة', 'Suggested groups'), $n("SELECT COUNT(*) FROM groups_ WHERE status = 'pending'"), '/admin?tab=groups'],
+        'events' => [L('طلبات إدراج الفعاليات', 'Event submissions'), $n("SELECT COUNT(*) FROM event_submissions WHERE status='pending'"), '/admin?tab=events'],
         'heal' => [L('صور بانتظار خبير', 'Photos waiting for an expert'), $n("SELECT COUNT(*) FROM diagnoses WHERE status = 'review'"), '/heal/expert'],
     ];
 }
@@ -98,13 +99,13 @@ function admin_extra(string $tab, array $me): void
                 q('DELETE FROM alerts WHERE id = ?', [$id]);
                 q("DELETE FROM post_translations WHERE kind='alert' AND record_id=?",[$id]);
                 break;
-            case 'event_new':
-                $ts = strtotime(post('date') . ' 00:00:00');
-                if ($ts && (post('title_ar') !== '' || post('title_en') !== '')) ins('INSERT INTO events (title_ar,title_en,body_ar,body_en,starts_at,place,link,created_at) VALUES (?,?,?,?,?,?,?,?)', [clip(post('title_ar'), 200) ?: clip(post('title_en'), 200), clip(post('title_en'), 200) ?: clip(post('title_ar'), 200), clip(post('body_ar'), 1500), clip(post('body_en'), 1500), $ts, clip(post('place'), 160), clip(post('link'), 255), now()]);
-                break;
-            case 'event_del':
-                q('DELETE FROM events WHERE id = ?', [$id]);
-                q("DELETE FROM post_translations WHERE kind='event' AND record_id=?",[$id]);
+            case 'event_new': case 'event_del': case 'event_approve': case 'event_reject': case 'event_feature':
+                try {
+                    event_admin_action($me,$act,$id);
+                } catch (DomainException $e) {
+                    flash('err',$e->getMessage());
+                    redirect('/admin?tab=events');
+                }
                 break;
             case 'rev_sec': case 'rev_lib': case 'rev_all':
                 if ($act!=='rev_lib') foreach (knowledge_entries('crop') as $r) {
@@ -170,12 +171,9 @@ function admin_extra(string $tab, array $me): void
 <label>العنوان<input name="title_ar"></label><label>Title<input name="title_en" dir="ltr"></label><label>التفاصيل<textarea name="body_ar" rows="3"></textarea></label><label>Details<textarea name="body_en" rows="3" dir="ltr"></textarea></label>
 <label><?= e(L('عدد أيام العرض (فارغ = حتى الحذف)', 'Days to show (blank = until deleted)')) ?><input name="days" inputmode="numeric" dir="ltr"></label><button class="btn"><?= e(t('save')) ?></button></form></div>
 <ul class="rows card"><?php foreach (all('SELECT * FROM alerts ORDER BY id DESC LIMIT 30') as $a): ?><li><span class="badge sand"><?= e($a['kind']) ?></span> <?= e(pick($a, 'title')) ?> <?= $del('alert_del', (int)$a['id']) ?></li><?php endforeach; ?></ul>
-<?php } elseif ($tab === 'events') { ?>
-<div class="card"><h2><?= e(L('فعالية جديدة', 'New event')) ?></h2><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="event_new">
-<label>العنوان<input name="title_ar"></label><label>Title<input name="title_en" dir="ltr"></label><div class="row2"><label><?= e(L('التاريخ', 'Date')) ?><input type="date" name="date" required></label><label><?= e(L('المكان', 'Place')) ?><input name="place"></label></div>
-<label>التفاصيل<textarea name="body_ar" rows="2"></textarea></label><label>Details<textarea name="body_en" rows="2" dir="ltr"></textarea></label><label>Link<input name="link" dir="ltr" placeholder="https://"></label><button class="btn"><?= e(t('save')) ?></button></form></div>
-<ul class="rows card"><?php foreach (all('SELECT * FROM events ORDER BY starts_at DESC LIMIT 30') as $x): ?><li><?= e(fmt_date((int)$x['starts_at'])) ?> · <?= e(pick($x, 'title')) ?> <?= $del('event_del', (int)$x['id']) ?></li><?php endforeach; ?></ul>
-<?php } elseif ($tab === 'review') {
+<?php } elseif ($tab === 'events') {
+        echo view('admin_events',['pending'=>event_pending(),'rows'=>event_admin_rows(),'del'=>$del]);
+    } elseif ($tab === 'review') {
         $secs = array_filter(knowledge_entries('crop'),fn($r)=>!$r['reviewed_by'] && knowledge_visible($r));
         $libs = all('SELECT id, name_ar, name_en FROM library WHERE reviewed_by = 0 AND published = 1 ORDER BY id');
         echo '<div class="notice">' . e(L('المحتوى الأولي مسوّدة. اضغط «تمت المراجعة» بعد أن يراجعه خبير، فتختفي ملاحظة «مسودة بانتظار مراجعة خبير» عنه.', 'Starter content is a draft. Press "Reviewed" once an expert has checked it; the "draft awaiting expert review" note then disappears.')) . '</div>';

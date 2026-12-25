@@ -41,7 +41,7 @@ function erase_member_account(int $id): void
                   'crop_sections'=>'reviewed_by','diagnoses'=>'confirmed_by','verif_requests'=>'decided_by'] as $table=>$field) {
             q("UPDATE $table SET $field=0 WHERE $field=?",[$id]);
         }
-        foreach (['resets','user_prefs','group_members','verif_requests','notifications','points','reports','follows',
+        foreach (['resets','user_prefs','group_members','verif_requests','event_submissions','event_registrations','notifications','points','reports','follows',
                   'helpful','questions','taps','listings','expert_services','diagnoses','ai_log'] as $table) {
             q("DELETE FROM $table WHERE user_id=?",[$id]);
         }

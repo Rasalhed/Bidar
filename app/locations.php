@@ -138,6 +138,5 @@ function garden_local_card(int $uid,string $size='brief',?array &$summary=null):
     if ($place['connected']) garden_refresh_due($uid);
     $f = garden_forecast($uid);
     $summary = weather_summary($f);
-    $observation=oman_observation($uid,$place);
-    return view('local_weather',compact('place','f','size','summary','observation'));
+    return view('local_weather',compact('place','f','size','summary'));
 }

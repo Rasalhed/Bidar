@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 function notif_types(): array
 {
-    return ['care' => L('تذكيرات العناية', 'Care reminders'), 'weather' => L('تنبيهات الطقس', 'Weather alerts'), 'ministry' => L('التنبيهات الرسمية', 'Official alerts'),
+    return ['events'=>L('الفعاليات', 'Events'), 'care' => L('تذكيرات العناية', 'Care reminders'), 'weather' => L('تنبيهات الطقس', 'Weather alerts'), 'ministry' => L('التنبيهات الرسمية', 'Official alerts'),
         'replies' => L('الإجابات على أسئلتي ومنشورات مجموعاتي', 'Answers to my questions and posts in my groups'), 'market' => L('العروض والطلبات في السوق', 'Marketplace offers and orders'), 'heal' => L('متابعة التشخيصات', 'Diagnosis follow-ups')];
 }
 

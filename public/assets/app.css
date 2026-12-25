@@ -606,6 +606,7 @@ html[dir=rtl] .chat-compose textarea:placeholder-shown{direction:rtl}
 /* Community recognition is distinct from the panel's shield. */
 .seg[data-community-sections]{flex-wrap:wrap}
 .seg[data-community-sections]>a{flex:1 1 8.5rem;white-space:normal;text-align:center;line-height:1.45;padding-block:6px}
+@media(min-width:780px){.seg[data-community-sections]>a[href$="/growers"]{flex-basis:11rem}}
 .grower-intro{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s4)}
 .grower-intro>div{flex:1 1 32rem;max-width:72ch}
 .grower-intro p,.grower-card p,.grower-card h3{margin:0}

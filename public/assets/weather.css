@@ -4,7 +4,7 @@
 .location-picker .garden-consent input[type=checkbox]{width:20px;min-width:20px;height:20px;min-height:20px;margin:2px 0;accent-color:var(--action)}
 .location-picker .garden-consent span{line-height:1.55}
 .location-picker .hint,.place-credit{color:var(--muted);font-size:var(--t-xs);font-weight:400}
-.place-credit a,.wx-provider{text-decoration:underline}
+.place-credit a,.wx-foot small a,.wx-provider{text-decoration:underline}
 .wx-provider{color:inherit;white-space:nowrap;text-underline-offset:3px}
 .place-search{position:relative}
 #place-matches{max-height:min(300px,40vh);overflow:auto;overscroll-behavior:contain;background:var(--surface,#fff);border:1px solid #a1b7a2;border-radius:12px;padding:5px}
@@ -30,22 +30,7 @@
 .wx-temp strong{white-space:nowrap;font-size:clamp(26px,3.1vw,36px);color:var(--action-deep);letter-spacing:-.035em;line-height:1.15;font-variant-numeric:tabular-nums}
 .wx-temp span,.wx-window,.wx-stats dt{font-size:var(--t-xs);color:#44574a}
 .wx-window{font-weight:700;margin-bottom:-7px}
-.wx-temp span:first-child,.wx-hour{font-size:var(--t-xs);color:var(--action-deep);font-weight:700}
-/* Keep station measurements and modelled hourly conditions visually distinct. */
-.wx-station{display:grid;gap:10px;border-radius:14px;padding:14px 16px;background:var(--action-deep);color:white}
-.wx-reading,.wx-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px}
-.wx-reading>div{display:grid;justify-items:start;flex:1 1 7rem;line-height:1.45}
-.wx-reading bdi{font-weight:700;font-size:var(--t-md);margin-block:2px}
-.wx-reading strong{white-space:nowrap;font-size:clamp(30px,4vw,44px);line-height:1.15;letter-spacing:-.035em}
-.wx-reading strong,.wx-reading time{font-variant-numeric:tabular-nums}
-.wx-reading .wx-label,.wx-source,.wx-reading time{font-size:var(--t-xs);color:#e0eee1}
-.wx-reading .wx-label{font-weight:800;color:#f3d896}
-.wx-source{padding-block-start:9px;border-block-start:1px solid #ffffff42;line-height:1.55}
-.wx-source a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-.wx-source a:hover{color:white}
-.wx-compact .wx-station{padding:10px 12px}
-.wx-compact .wx-reading strong{font-size:27px}
-.wx-hour+.wx-window{margin-block-start:-6px}
+.wx-temp span:first-child{font-size:var(--t-xs);color:var(--action-deep);font-weight:700}
 .wx-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,119px),1fr));gap:6px;margin:0;padding:0}
 .wx-stats div{display:grid;align-content:space-between;gap:3px;border:1px solid #dbe6dc;background:#ffffffbf;padding:10px;border-radius:12px}
 .wx-stats dd{margin:0;font-weight:800;line-height:1.45;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
