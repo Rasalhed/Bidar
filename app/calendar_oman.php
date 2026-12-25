@@ -12,6 +12,9 @@ return [
         'body'=>['كل سبت من ٩ صباحاً حتى ١٠ مساءً. تعرّف على مشاريع محلية وتذوّق ما تقدمه أكشاك الطعام على ممشى المرسى.',
             'Saturdays from 9 am to 10 pm. Browse local food stalls and small businesses on the marina promenade.'],
         'url'=>'https://myticket.om/en/products/the-market-al-mouj-walk',
+        'registration'=>'https://myticket.om/en/products/the-market-al-mouj-walk/book',
+        'image'=>'al-mouj-walk.jpg',
+        'image_source'=>'https://mchynqxeiownpueu.public.blob.vercel-storage.com/vendors/85a8f99b-ec8c-4c4b-8520-2628f9317bf2/logo/7fd958c3-d435-4a0c-974a-abf9df9a4f8b.jpg',
     ],
     'sohar-village-26'=>[
         'dates'=>['2026-11-19','2027-01-31'],'country'=>'OM','art'=>'date',
@@ -19,7 +22,9 @@ return [
         'place'=>['مركز صحار الترفيهي، صحار','Sohar Entertainment Centre, Sohar'],
         'body'=>['تعرّف على سفّ الخوص واستخدامات سعف النخيل في القرية الزراعية، وزُر سوق الأسر المنتجة ضمن المهرجان.',
             'See how palm leaves become woven goods in the agricultural village, then explore the festival market for family businesses.'],
-        'url'=>'https://shabiba.com/a/214658',
+        'url'=>'https://experienceoman.om/en/events/5th-sohar-festival',
+        'image'=>'sohar-festival.png',
+        'image_source'=>'https://mchynqxeiownpueu.public.blob.vercel-storage.com/vendors/c58a5d19-38e5-45ba-8104-ba45f0a33c57/logo/3b7944aa-8605-42ba-b593-1e2fe73f90cd.png',
     ],
     'souq-sabt-14'=>[
         'dates'=>['2026-12-05','2027-02-06'],'country'=>'OM','art'=>'fruit',
@@ -28,6 +33,8 @@ return [
         'body'=>['كل سبت من ١٠ صباحاً حتى ٥ مساءً. التَقِ بمنتجي الأغذية والحرفيين المحليين على ممشى الشاطئ.',
             'Saturdays from 10 am to 5 pm. Meet local food producers and craftspeople along the beachfront.'],
         'url'=>'https://imigo.app/en/events/souq-es-sabt-season-14---sat',
+        'image'=>'souq-es-sabt-14.jpg','image_poster'=>true,
+        'image_source'=>'https://panel.imigo.app/uploads/large_souq_es_sabt_season_14_mandarin_67c646b334.jpg',
     ],
     'khairat-al-reef-26'=>[
         'dates'=>['2026-12-24','2026-12-26'],'country'=>'OM','art'=>'farm',
@@ -44,6 +51,9 @@ return [
         'body'=>['يضم اللقاء مساراً للزراعة المستدامة وإنتاج الغذاء. اطّلع على أبحاث وتطبيقات جديدة وناقشها مع الباحثين ورواد الأعمال حتى الساعة ٣:٣٠ مساءً.',
             'Join the sustainable agriculture and food production track to meet researchers and entrepreneurs. The programme ends at 3:30 pm.'],
         'url'=>'https://ianoman.org/activities/snm07',
+        'interest'=>'https://ianoman.org/activities/snm07#register',
+        'image'=>'nizwa-green-2027.jpg','image_banner'=>true,
+        'image_source'=>'https://ianoman.org/airo-assets/images/pages/activities/snm07-poster',
     ],
     'comex-agritech-27'=>[
         'dates'=>['2027-02-01','2027-02-04'],'country'=>'OM','art'=>'tech',
@@ -52,6 +62,8 @@ return [
         'body'=>['استكشف أجهزة استشعار التربة والري الذكي والطائرات المسيّرة التي تساعد المزارعين على متابعة المحاصيل واستهلاك المياه.',
             'Explore soil sensors, smart irrigation and drones that help growers monitor crop health and water use.'],
         'url'=>'https://comex-global.com/agritech/','registration'=>'https://register.oite.com/e/comex-visitor',
+        'image'=>'comex.png','image_dark'=>true,
+        'image_source'=>'https://register.oite.com/uploads/u_comexwhite.png',
     ],
     'oman-water-27'=>[
         'dates'=>['2027-05-02','2027-05-06'],'country'=>'OM','art'=>'water',
@@ -60,6 +72,7 @@ return [
         'body'=>['تستضيف نماء لخدمات المياه لقاءات حول كفاءة استهلاك المياه وإعادة استخدامها وتقنيات إدارة الموارد المائية.',
             'Nama Water Services brings water specialists together to explore water reuse, efficient supply and ways to manage demand.'],
         'url'=>'https://www.omanwaterweek.com/',
+        'registration'=>'https://www.omanwaterweek.com/app/registration/',
     ],
     'oman-food-expo-27'=>[
         'dates'=>['2027-05-31','2027-06-02'],'country'=>'OM','art'=>'food',
@@ -68,6 +81,7 @@ return [
         'body'=>['يلتقي منتجو التمور والأغذية الطازجة والمصنّعة بالمشترين ومورّدي حلول التعبئة والنقل المبرد.',
             'Meet buyers for dates, fresh produce and processed foods, alongside suppliers of packaging and cold chain services.'],
         'url'=>'https://sindbadexpo.com/exhibitions/oman-food-expo/',
+        'registration'=>'https://sindbadexpo.com/exhibitions/oman-food-expo/visitors/#wpforms-315',
     ],
     'horeca-27'=>[
         'dates'=>['2027-11-01','2027-11-03'],'country'=>'OM','art'=>'food',
@@ -76,6 +90,8 @@ return [
         'body'=>['فرصة لمنتجي الأغذية والمشروبات للتعرّف على احتياجات الفنادق والمطاعم وشركات التموين والتواصل مع المشترين.',
             'Food and drink producers can meet hospitality buyers and learn what hotels, restaurants and caterers look for in a supplier.'],
         'url'=>'https://www.horecaoman.com/',
+        'image'=>'horeca-oman-2027.jpg',
+        'image_source'=>'https://www.horecaoman.com/ContentFiles/1Logo1.jpg',
     ],
     'agrofood-27'=>[
         'dates'=>['2027-12-06','2027-12-08'],'country'=>'OM','art'=>'farm',
@@ -84,5 +100,8 @@ return [
         'body'=>['قارن بين تقنيات الزراعة المحمية ومعدات التصنيع الغذائي وحلول الاستزراع السمكي، والتقِ بالموردين والمشترين.',
             'Compare protected growing systems, food processing equipment and aquaculture technologies with suppliers and buyers.'],
         'url'=>'https://omanagrofood.com/',
+        'interest'=>'https://omanagrofood.com/register-to-visit',
+        'image'=>'oman-agrofood.png',
+        'image_source'=>'https://omanagrofood.com/assets/uploads/logo-155x151-with%20ufi-bigger-with-background.png',
     ],
 ];

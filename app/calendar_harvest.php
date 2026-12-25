@@ -73,7 +73,7 @@ return [
         'place'=>['ميدان الاحتفالات، الجبل الأخضر','Festival grounds, Al Jabal Al Akhdar'],
         'body'=>['عرض المزارعون والأسر المنتجة محاصيلهم ومأكولاتهم المحلية ضمن فعاليات المهرجان الصيفي.',
             'The mountain’s summer festival brought growers and family food businesses together in a farmers’ market.'],
-        'url'=>'https://www.omanobserver.om/article/1193125/oman/al-jabal-al-akhdhar-festival-opens-with-45-days-of-summer-attractions',
+        'url'=>'https://muscat.platinumlist.net/event-tickets/106964/al-jabal-al-akhdar-festival',
     ],
     'dhofar-honey-turmeric-26'=>[
         'dates'=>['2026-07-23','2026-08-31'],'country'=>'OM','art'=>'turmeric',
@@ -97,7 +97,7 @@ return [
         'place'=>['مزرعة جنائن، سيح قطنة، الجبل الأخضر','Janain Farm, Saih Qatna, Al Jabal Al Akhdar'],
         'body'=>['قطف الزوار التين والرمان من أشجار المزرعة وتعرّفوا على شتلات الفاكهة في المشتل.',
             'Visitors picked figs and pomegranates in the orchard and explored the farm nursery.'],
-        'url'=>'https://www.omanobserver.om/ampArticle/1194207',
+        'url'=>'https://nizwa.platinumlist.net/event-tickets/rummana-season',
     ],
     'rural-dhofar-26'=>[
         'dates'=>['2026-08-10','2026-08-15'],'country'=>'OM','art'=>'market',
@@ -121,6 +121,8 @@ return [
         'place'=>['مركز عُمان للمؤتمرات والمعارض، مسقط','Oman Convention and Exhibition Centre, Muscat'],
         'body'=>['جمع المعرض منتجي التمور والعسل العُماني بالشركات المتخصصة في تصنيع منتجاتهم وتصديرها.',
             'Omani date growers and beekeepers met companies that process and export their products.'],
+        'image'=>'muscat-dates-honey-26.jpg',
+        'image_source'=>'https://experienceoman.om/media/ywlbuwld/%D9%85%D8%B9%D8%B1%D8%B6-%D8%A7%D9%84%D8%AA%D9%85%D9%88%D8%B1-%D9%88-%D8%A7%D9%84%D8%B9%D8%B3%D9%84.jpeg',
         'url'=>'https://experienceoman.om/events/dates-honey-exhibition-2026',
     ],
     'rural-bidiyah-26'=>[
@@ -137,6 +139,8 @@ return [
         'place'=>['مجمع السلطان قابوس الرياضي، بوشر','Sultan Qaboos Sports Complex, Bawshar'],
         'body'=>['قدّمت أكشاك الطعام والمطاعم المتنقلة أطباقاً محلية وعالمية على مدى عشرة أيام.',
             'Food stalls and trucks served local specialities and international dishes across ten days.'],
+        'image'=>'muscat-eat-26.jpg', 'image_banner'=>true,
+        'image_source'=>'https://www.eatcooman.com/_next/image?url=%2Fimages%2Fevents%2Fmuscat-eat-9-cover.jpg&w=1080&q=75',
         'url'=>'https://www.eatcooman.com/en/events/muscat-eat-9',
     ],
     'mahdah-26'=>[

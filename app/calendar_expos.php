@@ -8,6 +8,8 @@ return [
         'place'=>['فندق كراون بلازا، صحار','Crowne Plaza, Sohar'],
         'body'=>['ناقش مربّون وباحثون بدائل الأعلاف المحلية وسبل تحسين تغذية المجترات والدواجن وحماية المراعي الطبيعية.',
             'Livestock farmers and researchers explored local feed options, nutrition for poultry and ruminants, and ways to protect natural pastures.'],
+        'image'=>'sohar-livestock-26.jpg', 'image_banner'=>true,
+        'image_source'=>'https://www.fao.org/media/images/devinternationalyearofrangelandslibraries/events/%D8%B5%D9%88%D8%B1%D8%A9-%D8%A7%D9%84%D9%85%D8%A4%D8%AA%D9%85%D8%B1-%D8%A7%D9%84%D8%AB%D8%A7%D9%84%D8%AB-%D9%84%D9%84%D8%AB%D8%B1%D9%88%D8%A9-%D8%A7%D9%84%D8%AD%D9%8A%D9%88%D8%A7%D9%86%D9%8A%D8%A9-png---banner.jpg?sfvrsn=d6cf10c0_3',
         'url'=>'https://www.fao.org/rangelands-pastoralists-2026/events/detail/the-third-livestock-conference--feed-efficiency-and-its-impact-on-food-security/en',
     ],
     'agrofood-26' => [
@@ -16,6 +18,8 @@ return [
         'place'=>['مركز عُمان للمؤتمرات والمعارض، مسقط','Oman Convention & Exhibition Centre, Muscat'],
         'body'=>['عرضت النسخة الثامنة تقنيات الإنتاج الزراعي وتصنيع الأغذية والاستزراع السمكي وجمعت المنتجين بالمشترين.',
             'The eighth edition brought producers and buyers together to explore farm equipment, food processing and aquaculture technology.'],
+        'image'=>'agrofood-26.jpg', 'image_banner'=>true,
+        'image_source'=>'https://ocec.om/wp-content/uploads/2026/02/Oman-Agrofood-2026-Banner-1348x500-Eng.jpg-1-1024x380.jpeg',
         'url'=>'https://ocec.om/event/oman-agrofood/',
     ],
     'iora-aquaculture-26' => [
@@ -40,6 +44,8 @@ return [
         'place'=>['مركز عُمان للمؤتمرات والمعارض، مسقط','Oman Convention & Exhibition Centre, Muscat'],
         'body'=>['التقى مورّدو الأغذية والمشروبات بمتخصصي المطاعم والفنادق، وتنافس الطهاة ومعدّو القهوة في مسابقات حيّة.',
             'Food and beverage suppliers met restaurant and hotel buyers alongside live culinary and coffee competitions.'],
+        'image'=>'horeca-26.jpg', 'image_banner'=>true,
+        'image_source'=>'https://ocec.om/wp-content/uploads/2026/02/HORECA-1348x500-2-scaled-1-1024x380.jpg',
         'url'=>'https://ocec.om/event/horeca-oman/',
     ],
     'salalah-water-26' => [
@@ -56,6 +62,8 @@ return [
         'place'=>['نادي الموظفين، جامعة السلطان قابوس، الخوض','Staff Club, Sultan Qaboos University, Al Khoudh'],
         'body'=>['تبادل المزارعون والباحثون وروّاد الأعمال أفكارًا حول الزراعة الدقيقة وتطوير تقنيات تصنيع الأغذية وسلاسل التوريد.',
             'Growers, researchers and entrepreneurs shared ideas for precision farming, food processing and supply chain technology.'],
+        'image'=>'agritech-foodtech-26.jpg', 'image_poster'=>true,
+        'image_source'=>'https://ianoman.org/airo-assets/images/pages/activity-detail/snm02-1st-agritech-foodtech-networking-m',
         'url'=>'https://ianoman.org/activities/snm02',
     ],
     'occi-farm-management-26' => [

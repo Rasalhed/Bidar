@@ -39,9 +39,7 @@ $featureLabel=L('اعرض الفعالية ضمن الفعاليات الممي�
 <div class="small"><strong><?= e($label) ?></strong>
 <div dir="ltr"><a target="_blank" rel="noopener noreferrer nofollow ugc" href="<?= e($x[$key]) ?>"><?= e($x[$key]) ?></a></div></div>
 <?php endif; endforeach; ?>
-<?php if (!empty($x['edition'])): ?>
-<a class="link" target="_blank" rel="noopener noreferrer" href="<?= e($x['website']) ?>"><?= e(L('الموقع الإلكتروني','Website')) ?></a>
-<?php elseif ($x['registration_url']===''): ?><p class="small muted"><?= e(L('التسجيل عبر بيدار','Registration on Bidar')) ?></p><?php endif; ?>
+<?php if ($x['registration_url']===''): ?><p class="small muted"><?= e(L('التسجيل عبر بيدار','Registration on Bidar')) ?></p><?php endif; ?>
 <form method="post" class="cta"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$x['id'] ?>">
 <?php if ($ended): ?><span class="badge warn"><?= e(L('انتهت الفعالية','Event ended')) ?></span>
 <?php else: ?>
@@ -95,7 +93,10 @@ $featureLabel=L('اعرض الفعالية ضمن الفعاليات الممي�
 <?php if (!$archived && $x['featured']): ?><span class="badge ok"><?= e(L('مميزة','Featured')) ?></span><?php endif; ?></div>
 <p class="small muted"><?= e($when($x)) ?><?php if ($x['place']!==''): ?> · <bdi><?= e($x['place']) ?></bdi><?php endif; ?></p>
 <div class="cta">
-<?php if ($x['registration_url']===''): ?>
+<?php if (!empty($x['edition'])):
+    [$actionUrl,$actionLabel]=calendar_action($x,(bool)$archived); ?>
+<a class="link" target="_blank" rel="noopener noreferrer" href="<?= e($actionUrl ?: $x['website']) ?>"><?= e($actionLabel ?: L('الموقع الإلكتروني','Website')) ?></a>
+<?php elseif ($x['registration_url']===''): ?>
 <a class="link" href="<?= e(url('/events/attendees?id='.$id)) ?>"><?= e(L('المسجّلون','Attendees')) ?> (<?= (int)$x['attendee_count'] ?>)</a>
 <?php else: ?>
 <a class="link" target="_blank" rel="noopener noreferrer nofollow ugc" href="<?= e($x['registration_url']) ?>"><?= e(L('رابط التسجيل','Registration link')) ?></a>

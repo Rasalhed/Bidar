@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 // Increase for each new batch. The schema lock and transaction cover publication
 // and the marker together, including upgrades of already installed sites.
-const EVENT_CALENDAR_VERSION = 1;
+const EVENT_CALENDAR_VERSION = 2;
 
 function calendar_editions(): array
 {
+    static $editions;
+    if (isset($editions)) return $editions;
     $editions=[];
     foreach (['oman','harvest','expos','gulf'] as $set) {
         $rows=require __DIR__.'/calendar_'.$set.'.php';
@@ -18,9 +20,19 @@ function calendar_editions(): array
 
 function seed_calendar(): void
 {
-    $known=array_fill_keys(array_column(all('SELECT edition FROM event_editions'),'edition'),true);
+    $known=array_column(all('SELECT edition,event_id FROM event_editions'),'event_id','edition');
     foreach (calendar_editions() as $key=>$entry) {
-        if (isset($known[$key])) continue;
+        if (array_key_exists($key,$known)) {
+            // Refresh editorial destinations in place. Keep featured flags,
+            // member submissions and the null IDs of removed editions intact.
+            $id=(int)$known[$key];
+            if ($id) {
+                $registration=$entry['registration']??'';
+                q('UPDATE event_details SET website=?,registration_url=? WHERE event_id=?',[$entry['url'],$registration,$id]);
+                q('UPDATE events SET link=? WHERE id=?',[strlen($registration)<=255 ? $registration : '',$id]);
+            }
+            continue;
+        }
         [$day,$last]=$entry['dates'];
         $times=event_times(['date'=>$day,'end_date'=>$last,'time'=>$entry['time']??'']);
         [$ar,$en]=$entry['title'];
@@ -40,8 +52,6 @@ function seed_calendar(): void
     set_setting('event_calendar_v',(string)EVENT_CALENDAR_VERSION);
 }
 
-// The banner uses Bidar's own illustrations. All dates, titles and destinations
-// remain accessible text. Never present a publisher's article as a ticket link.
 function calendar_country(string $code): string
 {
     return match ($code) {
@@ -53,26 +63,27 @@ function calendar_country(string $code): string
     };
 }
 
-function calendar_art(string $art): array
+function calendar_palette(string $art): string
 {
     return match ($art) {
-        'bee'=>['gold','bee','sidr'],
-        'date'=>['gold','date','date'],
-        'food'=>['rust','produce','basil'],
-        'farm'=>['green','garden-rows','wheat'],
-        'tech'=>['blue','garden-rows','lettuce'],
-        'fish'=>['blue','fish',''],
-        'water'=>['blue','drop','salicornia'],
-        'market'=>['rust','market-nursery','lemon'],
-        'fruit'=>['green','pomegranate','lemon'],
-        'feed'=>['gold','barley','maize'],
-        'grape'=>['plum','grape','grape'],
-        'mango'=>['gold','mango','mango'],
-        'olive'=>['green','olive','olive'],
-        'rose'=>['plum','rose','rose'],
-        'turmeric'=>['gold','turmeric','bee'],
-        'pomegranate'=>['rust','pomegranate','pomegranate'],
+        'bee','date','feed','mango','turmeric'=>'gold',
+        'food','market','pomegranate'=>'rust',
+        'tech','fish','water'=>'blue',
+        'grape','rose'=>'plum',
+        default=>'green',
     };
+}
+
+// Only attendee registration is a booking. A mailing list or expression of
+// interest must stay distinct, and neither action is offered after the event.
+function calendar_action(array $event,bool $archive): array
+{
+    if (!$archive) {
+        if ($event['registration_url']!=='') return [$event['registration_url'],L('سجّل للحضور','Register')];
+        $interest=event_url(calendar_editions()[$event['edition']]['interest']??'');
+        if ($interest!=='') return [$interest,L('سجّل اهتمامك','Register interest')];
+    }
+    return ['',''];
 }
 
 function calendar_span(int $start,int $end): string
