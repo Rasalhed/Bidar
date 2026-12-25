@@ -44,7 +44,7 @@ function h_group(string $slug): void
 <form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="leave"><button class="link" type="submit"><?= e(L('غادر المجموعة', 'Leave group')) ?></button></form>
 <?php else: ?><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="join"><button class="btn" type="submit"><?= e(L('انضم إلى المجموعة', 'Join this group')) ?></button></form><?php endif; ?></div>
 <?php if ($ev): ?><section><h2><?= e(L('فعاليات المجموعة', 'Group events')) ?></h2><ul class="rows"><?php foreach ($ev as $x): ?><li><span><?= e(pick($x, 'title')) ?></span><span class="muted"><?= e(fmt_date((int)$x['starts_at'])) ?></span></li><?php endforeach; ?></ul></section><?php endif; ?>
-<section><h2><?= e(L('المنشورات', 'Posts')) ?></h2><?php if (!$qs): ?><p class="muted"><?= e(L('لا منشورات بعد. كن أول من يكتب.', 'No posts yet. Be the first.')) ?></p><?php endif; ?><div><?php foreach ($qs as $r) echo q_row($r); ?></div></section>
+<section><h2><?= e(L('المنشورات', 'Posts')) ?></h2><?php if (!$qs): ?><p class="muted"><?= e(L('لا منشورات بعد. كن أول من يكتب.', 'No posts yet. Be the first.')) ?></p><?php endif; ?><div><?php foreach ($qs as $r) echo forum_row($r); ?></div></section>
 </div>
 <?php page(gname($g), ob_get_clean());
 }

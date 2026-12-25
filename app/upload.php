@@ -52,6 +52,34 @@ function attach_photos(string $type, int $id, array $paths): void
 }
 function photos_of(string $type, int $id): array { return all('SELECT * FROM photos WHERE owner_type = ? AND owner_id = ? ORDER BY id', [$type, $id]); }
 function photo_url(string $path): string { return base_path() . '/uploads/' . $path; }
+// Called inside the deletion transaction. Each entry contains an internal
+// ID query and its bindings. Never infer file ownership from links in post text.
+function detach_content_links(array $targets): array
+{
+    $files=[];
+    foreach ($targets as $type=>[$subjects,$ids]) {
+        $owner = "owner_type=? AND owner_id IN ($subjects)";
+        $args = [$type,...$ids];
+        foreach (all("SELECT path FROM photos WHERE $owner",$args) as $r) $files[] = $r['path'];
+        q("DELETE FROM photos WHERE $owner",$args);
+        foreach (['reports','follows'] as $table) {
+            q("DELETE FROM $table WHERE target_type=? AND target_id IN ($subjects)",$args);
+        }
+    }
+    return $files;
+}
+
+// The database transaction must have committed before unlinking any files.
+function remove_stored_files(array $files): void
+{
+    foreach (array_unique($files) as $file) {
+        if (!preg_match('~^\d{4}/\d{2}/[a-f0-9]{24}\.(?:jpg|pdf)$~D',$file)) continue;
+        if (val('SELECT 1 FROM photos WHERE path=? LIMIT 1',[$file])) continue;
+        $path = PUBLIC_DIR.'/uploads/'.$file;
+        if (is_file($path) && !@unlink($path)) error_log('Bidar: attachment cleanup failed.');
+    }
+}
+
 function delete_photos(string $type, int $id): void
 {
     foreach (photos_of($type, $id) as $p) { @unlink(PUBLIC_DIR . '/uploads/' . $p['path']); }

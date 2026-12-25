@@ -9,7 +9,13 @@
 <button class="btn" type="submit"><?= e(t('save')) ?></button></form></details>
 <?php if ($u['is_admin'] || is_expert($u)): ?><section><h2><?= e(L('عملك', 'Your work')) ?></h2><div class="lc"><?php if ($u['is_admin']) echo $link('/admin', 'shield', t('admin'), $todo); echo $link('/heal/expert', 'cam', L('بانتظار رأيك', 'Waiting for your opinion'), $review); ?></div></section><?php endif; ?>
 <nav class="lc" aria-label="<?= e(t('nav_account')) ?>"><?= $link('/garden', 'garden', L('نباتاتي', 'My plants')) . $link('/heal/mine', 'cam', L('فحوصي السابقة', 'My past checks')) . $link('/my-listings', 'market', L('إعلاناتي وطلباتي', 'My listings and orders')) . $link('/quotes', 'chat', L('حجوزاتي', 'My bookings')) . $link('/my-groups', 'community', L('مجموعاتي', 'My groups')) . $link('/saved', 'save', L('المحفوظات', 'Saved pages')) ?></nav>
-<section><?= sh(t('my_questions'), '/ask', t('ask_new')) ?><?php if (!$myq): ?><p class="muted"><?= e(L('لم تسأل بعد.', 'You have not asked anything yet.')) ?></p><?php else: ?><ul class="rows"><?php foreach ($myq as $r): ?><li><a class="grow" href="<?= e(url('/questions/' . $r['id'])) ?>" dir="auto"><?= e($r['title']) ?><span class="sub"><?= e(answers_text((int)$r['answers_count']) . ' · ' . ago((int)$r['created_at'])) ?></span></a><form method="post" data-confirm="<?= e(t('confirm_delete')) ?>"><?= csrf_field() ?><input type="hidden" name="act" value="delete_q"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="link danger" type="submit"><?= e(t('delete')) ?></button></form></li><?php endforeach; ?></ul><?php endif; ?></section>
+<section><?= sh(t('my_questions'), '/ask', t('ask_new')) ?>
+<?php if (!$myq): ?><p class="muted"><?= e(L('لم تكتب سؤالاً أو منشوراً بعد.', 'You haven’t posted yet.')) ?></p>
+<?php else: ?><ul class="rows">
+<?php foreach ($myq as $r): ?><li>
+<a class="grow" href="<?= e(url('/questions/' . $r['id'])) ?>" dir="auto"><?= e($r['title']) ?><span class="sub"><?= e(answers_text((int)$r['answers_count']) . ' · ' . ago((int)$r['created_at'])) ?></span></a>
+<?= forum_delete_link($r,null,true) ?>
+</li><?php endforeach; ?></ul><?php endif; ?></section>
 <section><h2><?= e(L('الإعدادات', 'Settings')) ?></h2><div class="lc">
 <div><?= icon('world') ?><span class="grow"><?= e(L('اللغة', 'Language')) ?></span><span class="seg"><a href="<?= e(url('/lang/ar')) ?>" class="<?= lang() === 'ar' ? 'on' : '' ?>" lang="ar">العربية</a><a href="<?= e(url('/lang/en')) ?>" class="<?= lang() === 'en' ? 'on' : '' ?>" lang="en">English</a></span></div>
 <?= $link('/notifications/settings', 'bell', L('التنبيهات والبريد', 'Notifications and email')) ?>

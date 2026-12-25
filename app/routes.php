@@ -22,6 +22,10 @@ function dispatch(): void
     if ($path === '/garden/device') { garden_device(); return; }
     maybe_housekeeping();
 
+    if (preg_match('#^/questions/([1-9]\d*)(?:/answers/([1-9]\d*))?/delete$#', $path, $m)) {
+        h_forum_delete((int)$m[1],isset($m[2])?(int)$m[2]:null);
+        return;
+    }
     if (preg_match('#^/questions/(\d+)$#', $path, $m)) { h_question((int)$m[1]); return; }
     if (preg_match('#^/market/(\d+)$#', $path, $m)) { h_listing((int)$m[1]); return; }
     if (preg_match('#^/crops/([a-z]+)$#', $path, $m)) { h_crop($m[1]); return; }

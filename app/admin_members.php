@@ -16,15 +16,7 @@ function erase_member_account(int $id): void
             'l'=>['SELECT id FROM listings WHERE user_id=?',[$id]],
             'DG'=>['SELECT id FROM diagnoses WHERE user_id=?',[$id]],
         ];
-        foreach ($targets as $type=>[$subjects,$ids]) {
-            $owner = "owner_type=? AND owner_id IN ($subjects)";
-            $args = [$type,...$ids];
-            foreach (all("SELECT path FROM photos WHERE $owner",$args) as $r) $files[] = $r['path'];
-            q("DELETE FROM photos WHERE $owner",$args);
-            foreach (['reports','follows'] as $table) {
-                q("DELETE FROM $table WHERE target_type=? AND target_id IN ($subjects)",$args);
-            }
-        }
+        $files=detach_content_links($targets);
         foreach (all("SELECT doc_path FROM verif_requests WHERE user_id=? AND doc_path<>''",[$id]) as $r) $files[] = $r['doc_path'];
 
         // Leave other people's questions intact, with accurate best answers, reply and vote counts.
@@ -63,11 +55,7 @@ function erase_member_account(int $id): void
         }
         q('DELETE FROM garden_spaces WHERE owner_id=?',[$id]);
     });
-    foreach (array_unique($files) as $file) {
-        if (!preg_match('~^\d{4}/\d{2}/[a-f0-9]{24}\.(?:jpg|pdf)$~D',$file)) continue;
-        $path = PUBLIC_DIR.'/uploads/'.$file;
-        if (is_file($path) && !@unlink($path)) error_log('Bidar account removal: attachment cleanup failed.');
-    }
+    remove_stored_files($files);
 }
 
 function member_delete_review(int $admin, int $id): string

@@ -196,15 +196,15 @@ function h_account(): void
             if (in_array($s, ['active', 'sold', 'hidden'], true)) q('UPDATE listings SET status = ? WHERE id = ? AND user_id = ? AND status <> \'pending\'', [$s, $lid, $u['id']]);
             flash('ok', t('saved'));
         } elseif ($act === 'delete_q') {
-            $qid = (int)post('id');
-            if (one('SELECT id FROM questions WHERE id=? AND user_id=?', [$qid, $u['id']])) { delete_question($qid); flash('ok', t('deleted')); }
+            // An older account tab may still use the previous delete button.
+            redirect(forum_delete_path((int)post('id'),null,true));
         } elseif ($act === 'delete_account' && !$u['is_admin'] && post('confirm') === 'DELETE') {
             erase_member_account((int)$u['id']);
             logout_user(); flash('ok', t('account_deleted')); redirect('/');
         }
         redirect('/account');
     }
-    $myq = all('SELECT id,title,answers_count,created_at FROM questions WHERE user_id = ? ORDER BY id DESC LIMIT 20', [$u['id']]);
+    $myq = all('SELECT id,title,group_id,answers_count,created_at FROM questions WHERE user_id = ? ORDER BY id DESC LIMIT 20', [$u['id']]);
     $n = fn(string $sql) => (int)val($sql);
     page(t('nav_account'), view('account', ['u' => $u, 'myq' => $myq, 'todo' => $u['is_admin'] ? array_sum(array_column(admin_work(), 1)) : 0,
         'review' => $u['is_admin'] || is_expert($u) ? $n("SELECT COUNT(*) FROM diagnoses WHERE status = 'review'") : 0]), ['noindex' => true]);

@@ -11,7 +11,7 @@
 <label><?= e(t('f_wilayat')) ?><select name="w"><option value=""><?= e(t('all_wilayats')) ?></option><?= opts(wilayats(), $w) ?></select></label></div>
 <label class="filter-check"><input type="checkbox" name="waiting" value="1" <?= $waiting ? 'checked' : '' ?>><?= e(L('بلا إجابة فقط', 'Unanswered only')) ?></label><button class="btn small" type="submit"><?= e(t('filter')) ?></button></form></details>
 <?php if (!$rows): ?><?= $filtered ? empty_state(L('لا أسئلة تطابق بحثك.', 'No questions match your search.'), '/questions', L('أظهر كل الأسئلة', 'Show all questions')) : empty_state(t('no_questions'), '/ask', t('ask_new'), 'people') ?>
-<?php else: ?><div><?php foreach ($rows as $r) echo q_row($r); ?></div><?php endif; ?>
+<?php else: ?><div><?php foreach ($rows as $r) echo forum_row($r); ?></div><?php endif; ?>
 <?= $pager ?>
 </div>
 <aside class="stack deskonly"><?php if ($wait): ?><section><h2><?= e(L('تنتظر من يساعد', 'Waiting for help')) ?></h2><div><?php foreach ($wait as $r) echo q_row($r); ?></div></section><?php endif; ?><?php if ($experts): ?><section><?= sh(L('الخبراء', 'Experts'), '/experts') ?><div class="lc"><?php foreach ($experts as $x) echo expert_row($x); ?></div></section><?php endif; ?></aside>

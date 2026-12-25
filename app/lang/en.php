@@ -24,7 +24,7 @@ return [
 'reset_title' => 'New password', 'reset_bad' => 'This link is invalid or has expired.', 'reset_done' => 'Password changed. Please log in.',
 // account
 'my_profile' => 'My profile', 'notify_me' => 'Send me notifications', 'lang_label' => 'Language', 'expert_profile' => 'Expert profile', 'f_expert_title' => 'Title / role', 'f_specialties' => 'Specialties', 'f_bio' => 'About',
-'my_questions' => 'My questions', 'my_listings' => 'My listings', 'none_yet' => 'Nothing yet.', 'delete_account' => 'Delete my account', 'delete_account_note' => 'This deletes your account, questions and listings permanently.',
+'my_questions' => 'My questions and posts', 'my_listings' => 'My listings', 'none_yet' => 'Nothing yet.', 'delete_account' => 'Delete my account', 'delete_account_note' => 'This deletes your account, questions and listings permanently.',
 'type_delete' => 'Type DELETE to confirm', 'account_deleted' => 'Your account was deleted.', 'admin' => 'Admin', 'verified_seller' => 'Verified seller',
 'st_active' => 'Active', 'st_sold' => 'Sold', 'st_hidden' => 'Hidden', 'st_pending' => 'Awaiting approval',
 // Q&A

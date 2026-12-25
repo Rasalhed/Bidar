@@ -1,14 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function delete_question(int $id): void
-{
-    foreach (all('SELECT id FROM answers WHERE question_id = ?', [$id]) as $a) delete_photos('a', (int)$a['id']);
-    q('DELETE FROM answers WHERE question_id = ?', [$id]);
-    delete_photos('q', $id);
-    delete_photos('QF', $id);
-    q('DELETE FROM questions WHERE id = ?', [$id]);
-}
+require_once __DIR__.'/forum_delete.php';
 
 function q_tags(): array
 {
@@ -157,11 +150,16 @@ function h_question(int $id): void
             if (throttle_count('post:' . $me['id'], 3600) >= 30) $err[] = t('err_toomany');
             $photos = collect_photos('answer', 2, $err);
             if (!$err) {
-                $photos = claim_photos('answer');
+                // A thread may have disappeared while the photos were uploading.
+                // Lock it before claiming the files or inserting the reply.
+                $aid = null;
+                garden_tx(function () use ($id,$me,$body,&$aid) {
+                    if (!q("UPDATE questions SET answers_count=answers_count+1,last_activity=? WHERE id=? AND status='visible'",[now(),$id])->rowCount()) return;
+                    $aid = ins('INSERT INTO answers (question_id,user_id,body,created_at) VALUES (?,?,?,?)', [$id, $me['id'], $body, now()]);
+                    attach_photos('a', $aid, claim_photos('answer'));
+                });
+                if (!$aid) { not_found(); return; }
                 throttle_hit('post:' . $me['id']);
-                $aid = ins('INSERT INTO answers (question_id,user_id,body,created_at) VALUES (?,?,?,?)', [$id, $me['id'], $body, now()]);
-                attach_photos('a', $aid, $photos);
-                q('UPDATE questions SET answers_count = answers_count + 1, last_activity = ? WHERE id = ?', [now(), $id]);
                 foreach (all('SELECT user_id FROM follows WHERE target_type = ? AND target_id = ? AND user_id <> ?', ['q', $id, $me['id']]) as $f) notify((int)$f['user_id'], 'replies', L('إجابة جديدة على: ', 'New answer on: ') . $r['title'], clip($body, 120), '/questions/' . $id . '#a' . $aid);
                 flash('ok', t('a_posted'));
                 redirect('/questions/' . $id . '#a' . $aid);

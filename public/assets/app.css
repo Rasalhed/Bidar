@@ -327,7 +327,16 @@ legend{padding:0;margin-block-end:var(--s2);font-weight:700}
 
 /* Community */
 .qrow{display:flex;gap:var(--s3);padding-block:var(--s4);color:var(--ink);text-decoration:none}
-.qrow+.qrow{border-block-start:1px solid var(--line)}
+.qrow+.qrow,.forum-row+.forum-row{border-block-start:1px solid var(--line)}
+.forum-row{display:flex;align-items:center;gap:var(--s3)}
+.forum-row .qrow{flex:1;min-width:0}
+.forum-delete{gap:6px;flex:none}
+.forum-delete .i{width:18px;height:18px}
+@media(max-width:599px){
+  .forum-row{display:block}
+  .forum-row:has(.forum-delete) .qrow{padding-block-end:0}
+  .forum-row .forum-delete{display:flex;width:fit-content;margin-inline-start:auto;margin-block-end:4px}
+}
 .qrow:hover h3{text-decoration:underline;text-underline-offset:4px}
 .qrow h3{line-height:1.65} .qrow img{width:76px;height:76px;flex:none;border-radius:var(--r-s);object-fit:cover}
 .qrow .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-block-start:4px;color:var(--muted);font-size:var(--t-sm)}

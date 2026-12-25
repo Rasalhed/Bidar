@@ -84,5 +84,7 @@ s, h, _ = req(farmer, '/notifications/settings'); check('settings saved', 'check
 db.execute("INSERT INTO alerts (kind,wilayat,title_ar,title_en,body_ar,body_en,starts_at,ends_at,created_at) VALUES ('ministry','','تنبيه تجريبي','Test pest alert','x','y',1,0,1)"); db.commit()
 s, h, _ = req(buyer, '/'); check('alert strip on home', 'Test pest alert' in h or 'تنبيه تجريبي' in h)
 s, h, _ = req(buyer, '/alerts'); check('alerts page', 'Test pest alert' in h or 'تنبيه تجريبي' in h)
+from forum_delete import run_forum_delete
+run_forum_delete(farmer, buyer, slug, db)
 db.close()
 done()
