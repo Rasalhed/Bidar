@@ -41,7 +41,7 @@ function schema_sql(): array
     $t = [];
     $t[] = "CREATE TABLE IF NOT EXISTS users (
       id $pk, name VARCHAR(80) NOT NULL, email VARCHAR(190) NOT NULL UNIQUE, phone VARCHAR(20) NOT NULL DEFAULT '',
-      wilayat VARCHAR(30) NOT NULL DEFAULT '', kind VARCHAR(12) NOT NULL DEFAULT 'hobbyist', lang VARCHAR(2) NOT NULL DEFAULT 'ar',
+      wilayat VARCHAR(30) NOT NULL DEFAULT '', kind VARCHAR(12) NOT NULL DEFAULT 'member', lang VARCHAR(2) NOT NULL DEFAULT 'ar',
       pass_hash VARCHAR(255) NOT NULL, is_admin INT NOT NULL DEFAULT 0, banned INT NOT NULL DEFAULT 0,
       expert_level VARCHAR(10) NOT NULL DEFAULT '', expert_title VARCHAR(120) NOT NULL DEFAULT '', expert_specialties VARCHAR(255) NOT NULL DEFAULT '',
       expert_bio TEXT, seller_verified INT NOT NULL DEFAULT 0, shop_name VARCHAR(120) NOT NULL DEFAULT '',

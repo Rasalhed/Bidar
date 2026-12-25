@@ -65,9 +65,6 @@ function expert_levels(): array
 }
 function expert_level_name(string $slug): string { $c = expert_levels()[$slug] ?? null; return $c ? L($c[0], $c[1]) : ''; }
 
-function kinds(): array { return ['hobbyist' => ['هاوٍ', 'Hobbyist'], 'farmer' => ['مزارع', 'Farmer'], 'seller' => ['بائع أو مشتل', 'Seller or nursery']]; }
-function kind_name(string $slug): string { $c = kinds()[$slug] ?? null; return $c ? L($c[0], $c[1]) : ''; }
-
 function opts(array $map, string $sel = ''): string
 {
     $h = '';

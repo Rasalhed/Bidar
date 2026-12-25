@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/seller_applications.php';
+
 // Each proposal belongs to the existing verification queue. The discriminator
 // keeps older plain-text requests readable. Requested levels are private intent
 // only. Neither the profile nor the signup preference can grant a role.
@@ -56,7 +58,7 @@ function expert_application_read(array $request): ?array
 function expert_application_lock(int $uid): array
 {
     q('UPDATE users SET expert_level=expert_level WHERE id=? AND is_admin=0',[$uid]);
-    $member = one('SELECT id,banned,expert_level FROM users WHERE id=? AND is_admin=0',[$uid]);
+    $member = one('SELECT id,banned,expert_level,kind FROM users WHERE id=? AND is_admin=0',[$uid]);
     garden_require((bool)$member,L('اختر حساب عضو عادي.', 'Choose a member account.'));
     return $member;
 }
@@ -73,6 +75,12 @@ function expert_application_submit(int $uid,array $values): void
         garden_require(throttle_count($key,86400)<3,t('err_toomany'));
         throttle_hit($key);
         if (isset($profile['requested_level'])) {
+            // Old accounts stored membership only in this preference. Keep their
+            // selection when the expert request replaces it.
+            if (!isset(membership_options()[$user['kind']])) {
+                $choice=pref($uid,'requested_level');
+                if (isset(membership_options()[$choice])) q('UPDATE users SET kind=? WHERE id=?',[$choice,$uid]);
+            }
             set_pref($uid,'requested_level',$profile['requested_level']);
         } else {
             // Older forms did not send this field. Preserve any existing intent.
@@ -114,7 +122,7 @@ function expert_application_decide(array $me,int $id,bool $approve,string $level
     $stale = L('تمت مراجعة هذا الطلب أو لم يعد متاحاً.', 'This request has already been reviewed or is unavailable.');
     garden_require(!empty($me['is_admin']) && val('SELECT 1 FROM users WHERE id=? AND is_admin=1 AND banned=0',[$admin]),t('err_403'));
     $request = one("SELECT * FROM verif_requests WHERE id=? AND status='open'",[$id]);
-    garden_require($request && (int)$request['user_id']!==$admin && in_array($request['kind'],['expert','seller'],true),$stale);
+    garden_require($request && (int)$request['user_id']!==$admin && in_array($request['kind'],['expert','seller','shop'],true),$stale);
     $uid = (int)$request['user_id'];
     garden_tx(function () use ($admin,$uid,$request,$approve,$level,$agronomists,$founding,$id,$stale) {
         $user = expert_application_lock($uid);
@@ -122,6 +130,13 @@ function expert_application_decide(array $me,int $id,bool $approve,string $level
         garden_require(q("UPDATE verif_requests SET status=?,decided_by=? WHERE id=? AND user_id=? AND status='open'",
             [$approve?'approved':'rejected',$admin,$id,$uid])->rowCount()===1,$stale);
         if (!$approve) return;
+        if ($request['kind']==='shop') {
+            $shop = seller_application_read($request);
+            // A licence may have been approved separately while this request was open.
+            garden_require(q("UPDATE users SET shop_name=? WHERE id=? AND shop_name=''",
+                [$shop['shop_name'],$uid])->rowCount()===1,$stale);
+            return;
+        }
         if ($request['kind']==='seller') {
             q('UPDATE users SET seller_verified=1 WHERE id=?',[$uid]);
             return;
@@ -154,11 +169,14 @@ function h_expert_apply(): void
         try { $profile = expert_application_read($pending ?: $latest) ?? $profile; }
         catch (DomainException $e) { $err[] = $e->getMessage(); }
     }
+    if (!$pending && !is_post() && isset(expert_levels()[qs('level')])) {
+        $profile['requested_level']=qs('level');
+    }
     if (is_post()) {
         csrf_check();
         if ($pending) redirect('/expert/apply');
         foreach (['expert_title','expert_bio','expert_specialties','note'] as $key) $profile[$key]=post($key);
-        if (array_key_exists('requested_level',$_POST)) $profile['requested_level']=post('requested_level');
+        $profile['requested_level']=post('requested_level');
         try {
             expert_application_submit($uid,$profile);
             redirect('/expert/apply');

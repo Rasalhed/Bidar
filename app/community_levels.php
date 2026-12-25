@@ -96,13 +96,69 @@ function h_growers(): void
     page(grower_title(),view('growers',compact('people','uid')),['back'=>'/questions']);
 }
 
-// A signup choice expresses intent only. Public titles always use current evidence.
+// The two membership choices are private profile information. Public grower
+// recognition and panel-reviewed expert access are independent of this choice.
 function membership_options(): array
 {
+    return ['member'=>L('عضو','Member'),'experienced'=>grower_label()];
+}
+
+function account_membership(array $user): string
+{
+    if (is_expert($user)) return expert_level_name($user['expert_level']);
+    $uid=(int)$user['id'];
+    // Older accounts used kind for an occupation and saved the choice as a preference.
+    $choice=$user['kind']??'';
+    if (!isset(membership_options()[$choice])) $choice=pref($uid,'requested_level');
+    return $choice==='experienced' || experienced_grower($uid) ? grower_label() : membership_options()['member'];
+}
+
+function application_roles(): array
+{
     return [
-        'member' => L('عضو','Member'),
-        'experienced' => grower_label(),
-        'field' => expert_level_name('field'),
-        'certified' => expert_level_name('certified'),
+        'field'=>['leaf',expert_level_name('field'),
+            L('قدّم نتائج عملك الميداني لتراجعها اللجنة.', 'Submit your practical results for panel review.')],
+        'certified'=>['shield',expert_level_name('certified'),
+            L('قدّم مؤهلاتك المهنية لتراجعها اللجنة.', 'Submit your professional credentials for panel review.')],
+        'shop'=>['store',L('بائع','Seller'),
+            L('اعرض اسم متجرك على إعلاناتك في السوق.', 'Use your shop name on marketplace listings.')],
     ];
+}
+
+// One expert profile can be in review at a time. A shop is independent of it.
+function account_applications(array $user): array
+{
+    $uid=(int)$user['id'];
+    $expert=one("SELECT status FROM verif_requests WHERE user_id=? AND kind='expert'
+        ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, id DESC LIMIT 1",[$uid]);
+    $shop=one("SELECT status FROM verif_requests WHERE user_id=? AND kind='shop' ORDER BY id DESC LIMIT 1",[$uid]);
+    $intent=pref($uid,'requested_level');
+    $active=is_expert($user) ? $user['expert_level'] : '';
+    $cards=[];
+    foreach (application_roles() as $role=>[$icon,$name,$description]) {
+        $seller=$role==='shop';
+        $approved=$seller ? ($user['seller_verified'] || trim($user['shop_name'])!=='') : $active===$role;
+        $status=($seller ? $shop : $expert)['status'] ?? '';
+        $path=$seller ? '/seller/apply' : '/expert/apply?level='.$role;
+        $action=L('قدّم الآن','Apply now');
+        $badge='';
+        if ($status==='open') {
+            if (!$seller && isset(expert_levels()[$intent]) && $intent!==$role) {
+                $description=L('لديك طلب خبير قيد المراجعة بالفعل.','One expert application is already under review.');
+                $action='';
+                $path='';
+            } else {
+                $path=$seller ? '/seller/apply' : '/expert/apply';
+                $badge=L('قيد المراجعة','Under review');
+                $action=L('عرض الطلب','View application');
+            }
+        } elseif ($approved) {
+            $badge=L('تمت الموافقة','Approved');
+            $action=$seller ? L('عرض الطلب','View application') : L('إدارة الملف','Manage profile');
+        } elseif ($status==='rejected' && ($seller || $intent===$role)) {
+            $action=L('إعادة التقديم','Apply again');
+        }
+        $cards[$role]=compact('icon','name','description','path','badge','action');
+    }
+    return $cards;
 }

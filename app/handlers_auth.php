@@ -15,8 +15,8 @@ function h_signup(): void
     if ($expertSignup) $_SESSION['next'] = '/expert/apply';
     header('Cache-Control: no-store');
     if (qs('step') === 'verify') { h_verify_email(); return; }
-    $default = ($_SESSION['next'] ?? '') === '/expert/apply' ? 'field' : 'member';
-    $err = []; $v = ['requested_level' => $default, 'name' => '', 'contact' => '', 'wilayat' => '', 'town'=>'', 'kind' => 'hobbyist'];
+    $default = 'member';
+    $err = []; $v = ['requested_level' => $default, 'name' => '', 'contact' => '', 'wilayat' => '', 'town'=>''];
     if (is_post()) {
         csrf_check();
         foreach ($v as $k => $_) $v[$k] = post($k);
@@ -42,7 +42,6 @@ function h_signup(): void
             $err['contact'] = t('err_email');
         }
         if (!isset(wilayats()[$v['wilayat']]) || (($v['town']!=='' || post('consent')==='1') && !oman_place($v['wilayat'],$v['town']))) $err['wilayat'] = t('err_wilayat');
-        if (!isset(kinds()[$v['kind']])) $v['kind'] = 'hobbyist';
         if (!valid_member_password($pass)) $err['password'] = t('err_pass');
         if (post('terms') !== '1') $err['terms'] = t('err_terms');
         if (throttle_count('signup:' . client_ip(), 3600) >= 10) $err[] = t('err_toomany');

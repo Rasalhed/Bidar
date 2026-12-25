@@ -1,7 +1,7 @@
 <div class="stack">
 <?= community_top('growers') ?>
 <section class="grower-intro">
-<div><h2><?= e(grower_title()) ?></h2><p><?= e(grower_rule()) ?></p></div>
+<div><h2><?= e(grower_title()) ?></h2><p><strong><?= e(L('تقدير المجتمع','Community recognition')) ?></strong> · <?= e(grower_rule()) ?></p></div>
 <?php if ($uid): ?><a class="btn ghost small" href="<?= e(url('/growers/help')) ?>"><?= icon('chat') ?><?= e(grower_help_title()) ?></a><?php endif; ?>
 </section>
 <details class="card grower-levels">
@@ -15,6 +15,9 @@
 </dl>
 <p class="muted small"><?= e(L('تضم لجنة المراجعة عضواً من الفريق المؤسس واثنين أو ثلاثة من المختصين الزراعيين المتطوعين. بعد التحقق، تعتمد الإدارة صفة الخبير.',
     'One founding team member and two or three volunteer agronomists review the evidence. An administrator then approves the expert level.')) ?></p>
+<?php if ($uid && !current_user()['is_admin']): ?>
+<a class="link" href="<?= e(url('/account#applications')) ?>"><?= e(L('قدّم طلب خبير أو بائع','Apply for an expert or seller role')) ?> <?= icon('forward') ?></a>
+<?php endif; ?>
 </details>
 <?php if (!$people): ?>
 <section class="card center"><h2><?= e(L('لم يبلغ أحد هذا المستوى بعد','No one has earned this level yet')) ?></h2>

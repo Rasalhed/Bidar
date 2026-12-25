@@ -53,6 +53,10 @@ function h_verify_email(): void
         flash('err', L('ابدأ التسجيل من جديد لطلب رمز التأكيد.', 'Start signup again to request a verification code.'));
         redirect('/signup');
     }
+    // An in-flight email code from the previous signup may have an expert
+    // preference. It can lead to the application, never to an approved role.
+    $intent=$p['requested_level']??'member';
+    $choice=isset(membership_options()[$intent])?$intent:'member';
     $challenge = $_SESSION['signup_code'];
     $err = [];
     if (is_post()) {
@@ -72,10 +76,10 @@ function h_verify_email(): void
                 try {
                     $place = oman_place($p['wilayat'],$p['town'] ?? '');
                     if ($place) scene_storage();
-                    garden_tx(function() use ($p,$place,&$id) {
+                    garden_tx(function() use ($p,$place,$choice,&$id) {
                         $id = ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,created_at) VALUES (?,?,?,?,?,?,?,?)',
-                            [$p['name'], $p['email'], $p['phone'], $p['wilayat'], $p['kind'], $p['lang'], $p['pass_hash'], now()]);
-                        set_pref($id,'requested_level',$p['requested_level'] ?? 'member');
+                            [$p['name'], $p['email'], $p['phone'], $p['wilayat'], $choice, $p['lang'], $p['pass_hash'], now()]);
+                        set_pref($id,'requested_level',$choice);
                         if (!empty($p['town'])) set_pref($id,'town',$p['town']);
                         if ($place) garden_store_place($id,array_intersect_key($place,array_flip(['mode','wilayat','town','grid'])),!empty($p['weather']));
                     });
@@ -86,15 +90,14 @@ function h_verify_email(): void
                     redirect('/login');
                 }
                 login_user($id);
-                flash('ok', t('welcome_msg'));
-                // Go back to what the person was doing when they were asked to join.
+                // Resume protected destinations (including a draft chat or application)
+                // in the same browser session that completed verification.
                 $next = safe_next($_SESSION['next'] ?? '/');
                 unset($_SESSION['next']);
-                $choice = $p['requested_level'] ?? 'member';
-                if (isset(expert_levels()[$choice])) redirect('/expert/apply');
-                if ($next==='/expert/apply') $next='/';
-                if ($choice==='experienced') $next='/growers';
-                if (bidar_expert_host()) redirect('https://thebidar.com'.($choice==='experienced' ? '/growers' : '/'));
+                if (isset(expert_levels()[$intent])) $next='/expert/apply?level='.$intent;
+                elseif (bidar_expert_host()) $next='/expert/apply';
+                elseif ($next==='/' && $choice==='experienced') $next='/growers';
+                flash(in_array($next,['/','/growers'],true)?'joined':'ok',t('welcome_msg'));
                 redirect($next);
             }
             $err[] = L('رمز التأكيد غير صحيح. راجع آخر رسالة وصلتك.', 'Incorrect code. Check the latest email from Bidar.');
@@ -108,7 +111,7 @@ function h_verify_email(): void
 <div class="pagehead"><h1><?= e($title) ?></h1>
 <p><?= e(L('أرسلنا رمزاً من 6 أرقام إلى', 'We sent a 6-digit code to')) ?> <bdi dir="ltr"><?= e($p['email']) ?></bdi></p></div>
 <?= view('signup_progress', ['verify'=>true]) ?>
-<p class="muted small"><?= e(L('المستوى المطلوب','Requested level').' · '.membership_options()[$p['requested_level'] ?? 'member']) ?></p>
+<p class="muted small"><?= e(L('الحساب','Account').' · '.membership_options()[$choice]) ?></p>
 <?= errs($err) ?>
 <?php if ($active): ?>
 <form method="post" action="<?= e(url('/signup?step=verify')) ?>" class="form"><?= csrf_field() ?>

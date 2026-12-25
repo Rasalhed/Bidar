@@ -1,14 +1,15 @@
 <?php if (!$rows): ?><div class="card center"><p><?= e(t('none_yet')) ?></p></div><?php endif; ?>
 <?php foreach ($rows as $v):
     $expert = $v['kind']==='expert';
+    $shop = $v['kind']==='shop';
     $profile = null;
     $invalid = false;
-    try { $profile = expert_application_read($v); }
+    try { $profile = $shop ? seller_application_read($v) : expert_application_read($v); }
     catch (DomainException $e) { $invalid=true; }
     $requested = $expert ? ($profile['requested_level'] ?? pref((int)$v['user_id'],'requested_level')) : '';
     $kind = $expert
         ? ($v['expert_level']!=='' ? L('تعديل ملف خبير','Expert profile update') : L('طلب خبير','Expert application'))
-        : L('بائع مبيدات','Pesticide seller');
+        : ($shop ? L('طلب بائع','Seller application') : L('بائع مبيدات','Pesticide seller'));
 ?>
 <article class="xa-review card">
 <header class="head"><h2><bdi><?= e($v['name']) ?></bdi></h2><span class="badge sand"><?= e($kind) ?></span></header>
@@ -22,6 +23,10 @@
 <?php endif; ?>
 <?php if ($invalid): ?>
 <p class="notice"><?= e(L('تعذّرت قراءة الملف. ارفض الطلب ليتمكن العضو من إعادة التقديم.', 'Unreadable profile. Decline this request to let the member resubmit.')) ?></p>
+<?php elseif ($shop): ?>
+<p><?= e(t('adm_shop_name')) ?> · <strong><bdi><?= e($profile['shop_name']) ?></bdi></strong></p>
+<div class="xa-private"><strong><?= e(L('ملاحظة خاصة للإدارة','Private note for the review team')) ?></strong><p dir="auto"><?= e($profile['note']) ?></p></div>
+<p class="small muted"><?= e(L('الموافقة تنشر اسم المحل فقط. يبقى توثيق بيع المبيدات والأسمدة منفصلاً.', 'Approval publishes the shop name only. Pesticides and fertilisers require separate verification.')) ?></p>
 <?php elseif ($profile): ?>
 <?php if ($profile['expert_title']!==''): ?><strong dir="auto"><?= e($profile['expert_title']) ?></strong><?php endif; ?>
 <p dir="auto"><?= e($profile['expert_bio']) ?></p>

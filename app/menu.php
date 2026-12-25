@@ -23,6 +23,7 @@ function menu_def(): array
         ['إنشاء حساب', 'Sign up', '/signup'],
         ['اللغة', 'Language', '#language'],
     ];
+    if ($u && !$u['is_admin']) array_splice($account,1,0,[['طلبات الانضمام','Applications','/account#applications']]);
     if ($u && $u['is_admin']) array_unshift($account, ['الإدارة','Admin','/admin']);
     return [
         ['daleeluk', 'دليلك', 'Daleeluk', [

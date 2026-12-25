@@ -229,6 +229,7 @@ require __DIR__.'/garden_locations.php';
 require __DIR__.'/garden_spaces_admin.php';
 require __DIR__.'/garden_spaces.php';
 require __DIR__.'/expert_applications.php';
+require __DIR__.'/seller_applications.php';
 require __DIR__.'/expert_booking.php';
 require __DIR__.'/expert_advice.php';
 require __DIR__.'/chat_context.php';

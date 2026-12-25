@@ -69,6 +69,12 @@ function admin_extra(string $tab, array $me): void
                     flash('err',$e->getMessage());
                     redirect('/admin?tab=verify');
                 }
+                if ($v['kind']==='shop') {
+                    $message = $approve ? ['تم قبول طلب البائع.', 'Your seller application was approved.']
+                        : ['لم يُقبل طلب البائع. يمكنك تعديله وإعادة التقديم.', 'Your seller application was declined. You can revise and resubmit.'];
+                    notify((int)$v['user_id'],'market',$message,'','/seller/apply');
+                    break;
+                }
                 $expert = $v['kind']==='expert';
                 $message = $expert
                     ? ($approve ? ['تمت الموافقة على ملفك المهني','Your expert profile was approved']

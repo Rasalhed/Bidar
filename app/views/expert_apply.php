@@ -44,6 +44,19 @@ $choices = [
 <form class="form xa-form" method="post" action="<?= e(url('/expert/apply')) ?>" data-expert-profile>
 <?= csrf_field() ?>
 <section class="card form">
+<?php if (!$approved && in_array($intent,['member','experienced'],true)): ?>
+<p class="small muted"><?= e(L('المستوى المختار عند التسجيل','Level chosen at signup').' · '.membership_options()[$intent]) ?></p>
+<?php endif; ?>
+<fieldset>
+<legend><?= e($requestedTitle) ?></legend>
+<?php foreach ([
+    'field'=>L('اذكر نتيجة عملية يمكن للجنة التحقّق منها.', 'Describe a practical result the panel can check.'),
+    'certified'=>L('اذكر مؤهلاتك المهنية لتتحقّق منها اللجنة.', 'List your professional qualifications for the panel to check.'),
+] as $code=>$help): ?>
+<label class="check"><input type="radio" name="requested_level" value="<?= e($code) ?>" <?= $requested===$code?'checked':'' ?> required>
+<span><strong><?= e(expert_level_name($code)) ?></strong><br><?= e($help) ?></span></label>
+<?php endforeach; ?>
+</fieldset>
 <div class="xa-identity"><span class="av g"><?= e(initial($u['name'])) ?></span>
 <div><h2><bdi><?= e($u['name']) ?></bdi></h2>
 <p class="muted small"><?= e(implode(' · ',array_filter([wilayat_name($u['wilayat']),L('ملفك العام','Public profile')]))) ?></p></div></div>
@@ -60,19 +73,6 @@ $choices = [
 </div>
 </section>
 <section class="card form">
-<?php if (!$approved && in_array($intent,['member','experienced'],true)): ?>
-<p class="small muted"><?= e(L('المستوى المختار عند التسجيل','Level chosen at signup').' · '.membership_options()[$intent]) ?></p>
-<?php endif; ?>
-<fieldset>
-<legend><?= e($requestedTitle) ?></legend>
-<?php foreach ([
-    'field'=>L('اذكر نتيجة عملية يمكن للجنة التحقّق منها.', 'Describe a practical result the panel can check.'),
-    'certified'=>L('اذكر مؤهلاتك المهنية لتتحقّق منها اللجنة.', 'List your professional qualifications for the panel to check.'),
-] as $code=>$help): ?>
-<label class="check"><input type="radio" name="requested_level" value="<?= e($code) ?>" <?= $requested===$code?'checked':'' ?> required>
-<span><strong><?= e(expert_level_name($code)) ?></strong><br><?= e($help) ?></span></label>
-<?php endforeach; ?>
-</fieldset>
 <label><?= e(L('ملاحظات للإدارة (اختياري)','Note for the review team (optional)')) ?>
 <textarea name="note" rows="3" dir="auto" maxlength="800"><?= e($profile['note']) ?></textarea>
 <span class="hint"><?= e(L('تبقى هذه الملاحظة خاصة باللجنة والإدارة.', 'Only the panel and administrators can see this note.')) ?></span></label>

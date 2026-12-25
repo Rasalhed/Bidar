@@ -104,6 +104,7 @@ function dispatch(): void
         case '/events': h_events(); break;
         case '/growers': h_growers(); break;
         case '/quotes': h_quotes(); break;
+        case '/seller/apply': h_seller_apply(); break;
         case '/verify': h_verify(); break;
         case '/shops': h_shops(); break;
         case '/my-listings': h_my_listings(); break;
@@ -165,7 +166,7 @@ function h_install(): void
         if (!is_string($pass) || strlen($pass) < 12) $err[] = 'Admin password: at least 12 characters.';
         if (!$err) {
             ins('INSERT INTO users (name,email,phone,wilayat,kind,lang,pass_hash,is_admin,created_at) VALUES (?,?,?,?,?,?,?,1,?)',
-                [$name, $email, $phone, 'muscat', 'hobbyist', 'ar', password_hash($pass, PASSWORD_DEFAULT), now()]);
+                [$name, $email, $phone, 'muscat', 'member', 'ar', password_hash($pass, PASSWORD_DEFAULT), now()]);
             flash('ok', 'Admin created. Remove install_key from bidar-config.php.');
             redirect('/login');
         }

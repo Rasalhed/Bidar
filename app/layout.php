@@ -184,7 +184,12 @@ foreach ($expertAssets as $style): ?>
 </div></header>
 <?= $bulletin ?>
 <main class="wrap" id="content">
-<?php foreach (flashes() as [$ty, $m]): ?><div class="flash <?= e($ty) ?>" role="status"><?= e($m) ?></div><?php endforeach; ?>
+<?php foreach (flashes() as [$ty, $m]): ?>
+<div class="flash <?= $ty==='joined'?'ok':e($ty) ?>" role="status"><?= e($ty==='joined' ? t('welcome_msg') : $m) ?>
+<?php if ($ty==='joined' && $u && !$expertSite): ?>
+<a class="link" href="<?= e(url('/account#applications')) ?>"><?= e(L('قدّم طلب خبير أو بائع','Apply for an expert or seller role')) ?> <?= icon('forward') ?></a>
+<?php endif; ?></div>
+<?php endforeach; ?>
 <?php if ($postReader) echo view('post_translation'); ?>
 <?= $html ?>
 <?php if (preg_match('~^/(crops|library|questions|market|guides)/[a-z0-9-]+$~D', $path)): ?>
