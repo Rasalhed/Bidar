@@ -88,20 +88,44 @@ function plant_art_names(): array
     return $names;
 }
 
-function plant_art(array $plant): string
+/** Only a display match. The selected crop, care rules and garden records stay unchanged. */
+function plant_display_crop(array $plant): string
 {
     $crop=$plant['crop']??'';
-    if (isset(page_crops()[$crop])) return crop_art($crop);
+    if (isset(page_crops()[$crop])) return $crop;
     $names=plant_art_names();
     foreach (['name_en','name_ar','name_bn'] as $field) {
         $key=farm_name_key($plant[$field]??'');
-        if (!empty($names[$key])) return botanical($names[$key]);
+        if (!empty($names[$key])) return $names[$key];
     }
     // Keep the importer's exact botanical aliases and variety handling. Only
     // use the match for display, never to assign a plant or change its care.
     $match=farm_match_plant($plant)[2]??'';
-    if ($match!=='') return crop_art($match);
-    return crop_art(in_array($crop,['veg','orn'],true)?$crop:'other');
+    if ($match!=='') return $match;
+    return in_array($crop,['veg','orn'],true)?$crop:'other';
+}
+
+function plant_art(array $plant): string { return crop_art(plant_display_crop($plant)); }
+
+/** Keep the underlying inventory in insertion order for imports and map operations.
+ *  Group cards by species even when individual varieties have different names. */
+function plants_by_type(array $plants): array
+{
+    $types = $refs = [];
+    foreach ($plants as $p) {
+        $crop = plant_display_crop($p);
+        $type = crop_name($crop) ?: $crop;
+        if (in_array($crop, ['other', 'veg', 'orn'], true)) {
+            $name = farm_first_name($p, [plant_name_field(), 'name_en', 'name_ar', 'name_bn']);
+            $type = farm_name_key($name) ?: $type;
+        }
+        $types[] = ascii_digits($type);
+        // Sort each numeric part of a reference (L2-T03, L2-T10, L10-T1).
+        $refs[] = preg_replace('/(?<![0-9])0+(?=[0-9])/', '', ascii_digits($p['plant_ref']));
+    }
+    $ids = array_column($plants, 'id');
+    array_multisort($types, SORT_NATURAL | SORT_FLAG_CASE, $refs, SORT_NATURAL | SORT_FLAG_CASE, $ids, SORT_NUMERIC, $plants);
+    return $plants;
 }
 
 /** The three existing editable name fields. Other languages use the general name. */
@@ -241,7 +265,8 @@ function plant_cards(array $plants, int $current = 0): string
     $h = '';
     foreach ($plants as $p) {
         $next = work_for((int)$p['user_id'], $p)['due'][0]['text'] ?? '';
-        $h .= '<a class="plantcard" href="' . e(url('/garden/plant/' . $p['id'])) . '"' . ((int)$p['id'] === $current ? ' aria-current="page"' : '') . '><span class="ico">' . plant_art($p) . '</span><span class="grow"><b dir="auto">' . e(plant_name($p)) . '</b><span class="sub">' . e(implode(' · ', array_filter([plants_text((int)$p['qty']), $p['place']]))) . '</span>'
+        $ref = $p['plant_ref'] !== plant_name($p) ? '<bdi>' . e($p['plant_ref']) . '</bdi> · ' : '';
+        $h .= '<a class="plantcard" href="' . e(url('/garden/plant/' . $p['id'])) . '"' . ((int)$p['id'] === $current ? ' aria-current="page"' : '') . '><span class="ico">' . plant_art($p) . '</span><span class="grow"><b dir="auto">' . e(plant_name($p)) . '</b><span class="sub">' . $ref . e(implode(' · ', array_filter([plants_text((int)$p['qty']), $p['place']]))) . '</span>'
             . ($next !== '' ? '<span class="next">' . e($next) . '</span>' : '') . '</span></a>';
     }
     return $h;
@@ -267,7 +292,7 @@ function garden_merge(int $uid): never
 
 function garden_plants_home(int $uid, ?array $profile): string
 {
-    $plants = plants_of($uid);
+    $plants = plants_by_type(plants_of($uid));
     return view('my_plants', ['uid' => $uid, 'plants' => $plants, 'profile' => $profile, 'merges' => pending_merges($uid), 'total' => array_sum(array_map(fn($p) => (int)$p['qty'], $plants)),
         'overdue' => (int)val('SELECT COUNT(*) FROM garden_tasks WHERE user_id=? AND completed_at=0 AND due_date<?', [$uid, date('Y-m-d')]),
         'open' => (int)val('SELECT COUNT(*) FROM garden_tasks WHERE user_id=? AND completed_at=0', [$uid]),
@@ -312,7 +337,7 @@ function h_plant(int $id): void
         redirect('/garden/plant/' . $id);
     }
     $lab = one('SELECT measured FROM garden_lab WHERE user_id = ? ORDER BY measured DESC LIMIT 1', [$uid]);
-    page(plant_name($p), view('plant', ['p' => $p, 'work' => work_for($uid, $p), 'history' => plant_history($uid, $p), 'plants' => plants_of($uid), 'lab' => $lab,
+    page(plant_name($p), view('plant', ['p' => $p, 'work' => work_for($uid, $p), 'history' => plant_history($uid, $p), 'plants' => plants_by_type(plants_of($uid)), 'lab' => $lab,
         'rhythm' => $p['irrigation'] !== '' ? water_rhythm($p['irrigation'], (int)date('n')) : null]), ['noindex' => true]);
 }
 

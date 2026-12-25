@@ -10,7 +10,7 @@ function h_heal(): void
     $u = current_user(); $err = []; $note = post('note');
     $canAssess = $u && heal_ai_available();
     $garden = $u ? garden_current((int)$u['id']) : 0;
-    $plants = $u ? plants_of($garden) : [];
+    $plants = $u ? plants_by_type(plants_of($garden)) : [];
     // "what" is one of the member's plants (p12) or a crop. Older links use ?crop=, forms may post crop.
     $draft = $_SESSION['heal_draft'] ?? [];
     $what = is_post() ? post('what', post('crop')) : (qs('plant') !== '' ? 'p' . (int)qs('plant') : (qs('crop') !== '' ? qs('crop') : ($draft['what'] ?? '')));

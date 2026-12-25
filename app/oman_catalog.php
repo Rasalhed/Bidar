@@ -14,6 +14,8 @@ function oman_references(): array
     $research = 'https://climateresilience.ea.gov.om/Uploadsall/Database/'
         .rawurlencode('البحوثالزراعية').'pdfb9769a85-3a75-4ae9-80f1-6d92b3b525a4.pdf#page=';
     $sources = [
+        'date-palm' => ['https://www.fao.org/4/y4360e/y4360e05.htm',
+            'الفاو · زراعة نخيل التمر، الفصل الأول', 'FAO · Date Palm Cultivation, Chapter I'],
         'mountain' => ['https://www.dg.gov.om/wilaya/aljabal-alakhdar',
             'محافظة الداخلية · ولاية الجبل الأخضر', 'Ad Dakhiliyah Governorate · Al Jabal Al Akhdar'],
         'terraces' => ['https://www.sqhccs.gov.om/wp-content/uploads/2023/12/32_optimize.pdf#page=58',
@@ -160,9 +162,9 @@ function oman_profiles(): array
             'درس برنامج عُماني سلالات البرسيم المحلية ومقاومتها للأمراض ومنها مكنسة الساحرة. سجّل مصدر البذور وتاريخ كل حشة لمقارنة النمو اللاحق.',
             'An Omani programme studied local alfalfa lines and disease resistance, including witches’ broom. Keep seed source and cutting dates to compare regrowth.',
             'برسيم','Alfalfa'],
-        'date' => ['moth',
-            'قد تبقى الثمار البنية الجافة معلّقة في العذق عند الإصابة بحشرة الحميرة. سجّل حالة الثمار وحالة السعف كلّاً على حدة، وصوّر العذق كاملاً قبل تصوير الثمار عن قرب.',
-            'With lesser date moth damage, brown, dry dates can remain attached to the bunch. Record fruit and frond symptoms separately and include a whole-bunch view with close-ups.'],
+        'date' => ['date-palm',
+            'نخلة التمر (Phoenix dactylifera) مألوفة في بساتين عُمان، ويمنح سعفها الطويل ظلّاً لمن تحتها. يُنتج الفحل حبوب اللقاح، وبعد التلقيح تحمل النخلة الأنثى عذوق التمر. دوّن صنف نخلتك وموعد الإزهار وموعد الحصاد لتقارن بين المواسم.',
+            'The date palm (Phoenix dactylifera) is a familiar sight in Omani gardens, where its long fronds provide shade. Male palms produce pollen. After pollination, female palms bear dates in bunches. Record your palm’s variety and its flowering and harvest dates to compare seasons.'],
         'mango' => ['mango',
             'جمع مشروع تطوير المانجو في شمال الباطنة وجنوبها بين العناية بالأشجار ومعاملات ما بعد الحصاد. دوّن ما إذا ظهر تلف الثمار على الشجرة أم بعد القطف.',
             'A North and South Al Batinah mango project covered orchard care and postharvest handling. Note whether fruit damage first appeared on the tree or after picking.'],

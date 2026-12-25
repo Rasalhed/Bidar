@@ -204,6 +204,49 @@
     x.send(data);
   }));
 
+  // Measure real rows so the same control works for tiles and variable-width
+  // crop names, including right-to-left layouts and the hidden photo step.
+  $$('.crop-next').forEach(control => {
+    const grid = control.parentElement;
+    const choices = () => $$(':scope > a, :scope > label', grid);
+    const button = $('button', control);
+    let limit = 3, width = 0, shown = 0;
+    // Keep saved choices in view when editing. Moving the existing labels
+    // retains checked inputs and leaves all other crops in catalogue order.
+    const first = choices()[0];
+    if (!first) return;
+    const selected = choices().filter(item => $('input:checked', item));
+    if (selected.length) first.before(...selected);
+    const filter = $('a.on', grid);
+    if (filter && filter !== first) first.after(filter);
+    const items = choices();
+    const render = () => {
+      width = grid.clientWidth;
+      if (!width) return;
+      items.forEach(item => { item.hidden = false; });
+      let top, row = 0;
+      shown = items.length;
+      for (let i = 0; i < items.length; i++) {
+        const y = items[i].offsetTop;
+        if (y !== top) { top = y; row++; }
+        if (row > limit) { shown = i; break; }
+      }
+      items.slice(shown).forEach(item => { item.hidden = true; });
+      control.hidden = shown === items.length;
+    };
+    button.addEventListener('click', event => {
+      const next = items[shown];
+      limit += 3;
+      render();
+      if (next && !event.detail) ($('input', next) || next).focus();
+    });
+    render();
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => { if (grid.clientWidth !== width) render(); }).observe(grid);
+    } else window.addEventListener('resize', render);
+    document.fonts?.ready.then(render);
+  });
+
   /* ---------- Diagnose: one step at a time ---------- */
   const steps = $('form[data-steps]');
   if (steps) {

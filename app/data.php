@@ -30,7 +30,17 @@ function crops(): array
 {
     static $catalogue = null;
     $catalogue ??= base_crops() + oman_crops();
-    return array_replace($catalogue,knowledge_species());
+    // Some priority crops are separate, editable knowledge entries. Put only
+    // published species first and keep the rest in their existing order.
+    static $priority = null;
+    $priority ??= array_flip([
+        'date', 'lemon', 'mango', 'banana', 'papaya', 'sidr', 'grape', 'pomegranate',
+        'guava', 'fig', 'bee', 'olive', 'rose', 'garlic', 'watermelon', 'onion',
+        'tomato', 'cauliflower', 'cucumber', 'pepper', 'eggplant', 'radish', 'coconut',
+        'carrot', 'lettuce', 'muskmelon',
+    ]);
+    $all = array_replace($catalogue, knowledge_species());
+    return array_replace(array_intersect_key($priority, $all), $all);
 }
 function base_crops(): array
 {

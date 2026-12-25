@@ -60,6 +60,14 @@ verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT nam
     && val('SELECT name_bn FROM garden_plants')==='লেবু' && (int)val('SELECT COUNT(*) FROM users')===1,'repeat migration preserves existing multilingual data');
 
 (function () {
+    $priority=explode(' ', 'date lemon mango banana papaya sidr grape pomegranate guava fig bee olive rose garlic watermelon onion tomato cauliflower cucumber pepper eggplant radish coconut carrot lettuce muskmelon');
+    verify(array_slice(array_keys(page_crops()),0,count($priority))===$priority
+        && array_slice(array_keys(crops()),0,count($priority))===$priority,
+        'Daleeluk and crop pickers follow the same priority across built-in and published crops');
+    $picker=crop_picker('crops[]',array_keys(page_crops()),['wheat'],'Crops','checkbox');
+    verify(str_contains($picker,'value="wheat" checked') && substr_count($picker,'type="checkbox"')===count(page_crops())
+        && str_contains($picker,crop_more()) && str_contains(view('crops'),crop_more()),
+        'Show more keeps every crop and saved selection in the page even without JavaScript');
     $keys=array_merge(...array_values(BOTANICAL_SHEETS));
     verify(!array_diff(array_keys(crops()),$keys) && count(array_unique(array_map('botanical',$keys)))===count($keys),
         'each built-in crop and picker category has distinct artwork');
@@ -72,6 +80,7 @@ verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT nam
 })();
 
 require __DIR__.'/plant_art.php';
+require __DIR__.'/plant_sort.php';
 require __DIR__.'/event_calendar.php';
 
 $date=one("SELECT * FROM garden_plants WHERE crop='date'");

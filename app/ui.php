@@ -131,6 +131,13 @@ function crop_subtitle(string $slug): string
     return isset($v[$slug]) ? L($v[$slug][0], $v[$slug][1]) : L('دليلك للعناية بالمحصول', 'Your crop care guide');
 }
 
+// Without JavaScript all choices remain available and the control stays hidden.
+function crop_more(): string
+{
+    return '<div class="crop-next" hidden><button type="button" class="btn ghost small">'
+        . e(L('عرض المزيد', 'Show more')) . '</button></div>';
+}
+
 /** Crop chooser with drawings. $type radio or checkbox. Nothing is selected unless $sel says so. */
 function crop_picker(string $name, array $keys, array $sel, string $legend, string $type = 'radio', bool $required = false): string
 {
@@ -139,7 +146,7 @@ function crop_picker(string $name, array $keys, array $sel, string $legend, stri
         if (!isset(crops()[$k])) continue;
         $h .= '<label><input type="' . $type . '" name="' . e($name) . '" value="' . e($k) . '"' . (in_array($k, $sel, true) ? ' checked' : '') . ($required && $type === 'radio' ? ' required' : '') . '><span class="tile">' . crop_art($k) . e(crop_name($k)) . '</span></label>';
     }
-    return $h . '</fieldset>';
+    return $h . crop_more() . '</fieldset>';
 }
 
 /** Messages at the top of a form, linked to the field when $err has a field name as its key. */

@@ -6,6 +6,31 @@ declare(strict_types=1);
     $papers=paper_index();
     $all=knowledge_records();
     $notes=research_notes();
+    $byRef=array_column($all,null,'ref');
+    $profile=$byRef['date-profile'];
+    verify(str_contains($profile['text_en'],'Phoenix dactylifera') && str_contains($profile['text_ar'],'نخلة التمر')
+        && !str_contains($profile['text_en'],'moth') && $profile['collection']==='fao'
+        && $byRef['lesser-date-moth']['type']==='problem' && $byRef['lesser-date-moth']['crop']==='date',
+        'the date palm profile introduces the palm and the lesser moth stays in the pest library');
+    $localized=array_map(fn($l)=>tr_text($profile['text_en'],$l),['en','bn','hi','ur']);
+    verify(count(array_unique($localized))===4,'the new palm profile is translated in each additional language');
+    db()->beginTransaction();
+    try {
+        $read=static fn()=>knowledge_entries('crop')['date-profile'];
+        q("UPDATE knowledge_items SET source_url=?,revision=1,editor_id=0 WHERE entry_type='crop' AND ref='date-profile'",
+            [oman_references()['moth'][0]]);
+        q("UPDATE crop_sections SET body_ar=?,body_en='Local introduction' WHERE crop='date' AND section='profile'",[DATE_PROFILE_V4[0]]);
+        upgrade_date_profile();
+        verify($read()['body_en']==='Local introduction','the palm upgrade leaves local edits intact');
+        q("UPDATE crop_sections SET body_en=?,reviewed_by=1 WHERE crop='date' AND section='profile'",[DATE_PROFILE_V4[1]]);
+        upgrade_date_profile();
+        $updated=$read();
+        verify($updated['body_en']===$profile['text_en'] && $updated['body_ar']===$profile['text_ar']
+            && $updated['source_url']===$profile['url'] && !$updated['reviewed_by'] && (int)$updated['revision']===2,
+            'the old moth profile upgrades with its new citation and requires fresh review');
+    } finally {
+        db()->rollBack();
+    }
     $counts=array_count_values(array_column($all,'type'));
     verify(count($papers)>=550 && count($papers)===count(array_unique(array_column($papers,4)))
         && count($notes)>=100 && $counts['research']>=65 && $counts['problem']>=95 && $counts['protocol']>=55

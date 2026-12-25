@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const KNOWLEDGE_VERSION = 4;
+const KNOWLEDGE_VERSION = 5;
 
 require_once __DIR__.'/research.php';
 
@@ -91,9 +91,33 @@ function knowledge_source_url(string $url): bool
         && !str_contains($url,'\\') && parse_url($url,PHP_URL_USER)===null;
 }
 
+// The original palm profile repeated a pest note. Match both seed texts and
+// the citation so even an unversioned local edit survives the upgrade.
+const DATE_PROFILE_V4 = [
+    'قد تبقى الثمار البنية الجافة معلّقة في العذق عند الإصابة بحشرة الحميرة. سجّل حالة الثمار وحالة السعف كلّاً على حدة، وصوّر العذق كاملاً قبل تصوير الثمار عن قرب.',
+    'With lesser date moth damage, brown, dry dates can remain attached to the bunch. Record fruit and frond symptoms separately and include a whole-bunch view with close-ups.'
+];
+
+function upgrade_date_profile(): void
+{
+    $profile=one("SELECT id,body_ar,body_en FROM crop_sections WHERE crop='date' AND section='profile'");
+    if (!$profile || [$profile['body_ar'],$profile['body_en']]!==DATE_PROFILE_V4) return;
+    $now=now();
+    $updated=q("UPDATE knowledge_items SET source_url=?,revision=revision+1,updated_at=?
+        WHERE entry_type='crop' AND ref='date-profile' AND state='published'
+        AND editor_id=0 AND revision=1 AND source_url=?",
+        [oman_source('crop','date')['url'],$now,oman_references()['moth'][0]]);
+    if ($updated->rowCount()) {
+        // Reviews apply to the previous text only.
+        q('UPDATE crop_sections SET body_ar=?,body_en=?,reviewed_by=0,updated_at=? WHERE id=?',
+            [...oman_crop_sections()['date']['profile'],$now,$profile['id']]);
+    }
+}
+
 // Run inside the schema migration lock and transaction. Never overwrite an existing local edition.
 function seed_knowledge(): void
 {
+    upgrade_date_profile();
     $register = static function ($type,$ref,$crop,$url,$ar='',$en='',$bodyAr='',$bodyEn='') {
         if (!knowledge_source_url($url)) throw new LogicException('Missing catalogue source for '.$ref);
         q("INSERT INTO knowledge_items (entry_type,ref,crop,title_ar,title_en,body_ar,body_en,source_url,state,ai_ok,updated_at)
@@ -201,7 +225,7 @@ function knowledge_source(array $meta): string
         $status .= '<p class="small muted">'.e(L('إرشاد من خارج عُمان. تحقّق محلياً من ملاءمته ومن وجود الآفة.','International guidance. Confirm local conditions and any suspected pest in Oman.')).'</p>';
     }
     return $status.'<p class="small"><a class="link" target="_blank" rel="noopener noreferrer" href="'.e($url).'">'
-        .e(L('المصدر','Source')).' · <bdi>'.e($label).'</bdi> ↗</a></p>';
+        .'<span class="source-label">'.e(L('المصدر','Source')).' · <bdi>'.e($label).'</bdi> ↗</span></a></p>';
 }
 
 // Public catalogue and administrator screens resolve the same content. The existing tables
