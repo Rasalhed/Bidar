@@ -107,6 +107,8 @@ s, h, _ = req(buyer, '/'); check('alert strip on home', 'Test pest alert' in h o
 s, h, _ = req(buyer, '/alerts'); check('alerts page', 'Test pest alert' in h or 'تنبيه تجريبي' in h)
 from forum_delete import run_forum_delete
 run_forum_delete(farmer, buyer, slug, db)
+from market_areas import run_market_areas
+run_market_areas(farmer, buyer, db)
 from signup_levels import run_signup_levels
 run_signup_levels(db, buyer)
 db.close()

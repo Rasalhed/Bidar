@@ -58,22 +58,49 @@ function user_crops(int $uid): array
 }
 function plant_of(int $uid, int $id): ?array { return $id > 0 ? one('SELECT * FROM garden_plants WHERE user_id = ? AND id = ?', [$uid, $id]) : null; }
 
-// Imported plants can have a name but no formal crop assignment. Use an
-// exact name match for artwork only, without modifying inventory or advice.
+/** Match the same names and pictures as Daleeluk, independently of care
+ * classifications. An ambiguous translation cannot choose a species. */
+function plant_art_names(): array
+{
+    static $names=null;
+    if ($names!==null) return $names;
+    $names=[];
+    $pictures=array_fill_keys(array_merge(...array_values(BOTANICAL_SHEETS)),true);
+    foreach (page_crops() as $slug=>[$ar,$en]) {
+        if (!isset($pictures[$slug])) continue;
+        foreach (array_keys(site_languages()) as $lang) {
+            $key=farm_name_key($lang==='ar'?$ar:tr_text($en,$lang));
+            if ($key==='') continue;
+            $names[$key]=isset($names[$key]) && $names[$key]!==$slug ? '' : $slug;
+        }
+    }
+    // Short names used on drawings, including illustrated spices without guides.
+    foreach ($pictures as $slug=>$_) $names[$slug] ??= $slug;
+    foreach ([
+        'cherry'=>'cherries|كرز', 'hazelnut'=>'hazelnuts|بندق', 'pecan'=>'pecans|بيكان',
+        'pistachio'=>'pistachios|فستق', 'loquat'=>'loquats|بشملة|اسكدنيا|eriobotrya japonica',
+        'kiwi'=>'kiwis|kiwi fruit', 'mulberry'=>'mulberries|توت', 'cinnamon'=>'قرفة', 'cardamom'=>'هيل|هال',
+        'bean'=>'beans', 'beet'=>'beets|بنجر', 'squash'=>'قرع|كوسا', 'watermelon'=>'بطيخ|جح',
+    ] as $slug=>$aliases) {
+        foreach (explode('|',$aliases) as $alias) $names[farm_name_key($alias)] ??= $slug;
+    }
+    return $names;
+}
+
 function plant_art(array $plant): string
 {
-    $crop=farm_crop_slug($plant);
-    if ($crop!=='') return crop_art($crop);
-    foreach (['name_en','name_ar'] as $field) {
-        $slug=match (farm_name_key($plant[$field]??'')) {
-            'cinnamon','قرفة'=>'cinnamon',
-            'cardamom','هيل','هال'=>'cardamom',
-            'mulberry','mulberries','توت'=>'mulberry',
-            default=>'',
-        };
-        if ($slug!=='') return botanical($slug);
+    $crop=$plant['crop']??'';
+    if (isset(page_crops()[$crop])) return crop_art($crop);
+    $names=plant_art_names();
+    foreach (['name_en','name_ar','name_bn'] as $field) {
+        $key=farm_name_key($plant[$field]??'');
+        if (!empty($names[$key])) return botanical($names[$key]);
     }
-    return crop_art('other');
+    // Keep the importer's exact botanical aliases and variety handling. Only
+    // use the match for display, never to assign a plant or change its care.
+    $match=farm_match_plant($plant)[2]??'';
+    if ($match!=='') return crop_art($match);
+    return crop_art(in_array($crop,['veg','orn'],true)?$crop:'other');
 }
 
 /** The three existing editable name fields. Other languages use the general name. */

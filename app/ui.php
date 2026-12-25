@@ -80,7 +80,7 @@ function product_card(array $r): string
     $thumb = first_photo('l', (int)$r['id']);
     return '<a class="pcard" href="' . e(url('/market/' . $r['id'])) . '">' . ($thumb ? '<img src="' . e($thumb) . '" alt="" loading="lazy">' : no_photo())
         . '<div class="pb"><h3 dir="auto">' . e($r['title']) . '</h3><span class="price">' . price_text($r) . '</span>'
-        . ($r['wilayat'] ? '<span class="muted small">' . e(wilayat_name((string)$r['wilayat'])) . '</span>' : '')
+        . ($r['wilayat'] ? '<span class="muted small">' . e(market_area_label($r,true)) . '</span>' : '')
         . (!empty($r['trusted']) ? '<span class="badge ok">' . e(L('بائع موثّق', 'Verified seller')) . '</span>' : '') . '</div></a>';
 }
 

@@ -113,6 +113,9 @@ function page(string $title, string $html, array $o = []): void
 <script src="<?= e(asset($localeScript)) ?>?v=<?= (int)filemtime(PUBLIC_DIR . '/assets/' . $localeScript) ?>" defer></script>
 <?php endif; ?>
 <?php
+if (in_array($path,['/sell','/my-listings','/market'],true)): ?>
+<link rel="stylesheet" href="<?= e(asset('market-areas.css')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/market-areas.css') ?>">
+<?php endif;
 $expertAssets=[];
 if ($expertSite || in_array($path,['/expert-advice','/expert/apply'],true)) $expertAssets[]='expert-advice';
 if (preg_match('~^/(?:expert-advice|experts|expert/[0-9]+|growers(?:/[0-9]+/request)?|quotes(?:/[0-9]+)?)$~D',$path)) $expertAssets[]='expert-booking';
@@ -201,6 +204,9 @@ foreach ($expertAssets as $style): ?>
 <script src="<?= e(asset('garden-inspect.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden-inspect.js') ?>" defer></script>
 <script src="<?= e(asset('garden.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/garden.js') ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('app.js')) ?>?v=<?= $js ?>" defer></script>
+<?php if ($path==='/sell' || ($path==='/my-listings' && qs('areas')!=='')): ?>
+<script src="<?= e(asset('market-areas.js')) ?>?v=<?= (int)filemtime(PUBLIC_DIR.'/assets/market-areas.js') ?>" defer></script>
+<?php endif; ?>
 </body>
 </html><?php
 }

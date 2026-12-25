@@ -138,10 +138,15 @@ function h_expert(int $id): void
 
 function h_static(string $which): void
 {
-    $key = $which; // terms | privacy | about
+    if ($which === 'about') {
+        $title = L('عن بيدار', 'About Bidar');
+        page($title, view('about', compact('title')));
+        return;
+    }
+    $key = $which; // terms | privacy
     ob_start(); ?>
 <article class="stack solo"><h1><?= e(t($key)) ?></h1>
-<?php if ($which !== 'about'): ?><p class="notice"><?= e(t('legal_draft')) ?></p><?php endif; ?>
+<p class="notice"><?= e(t('legal_draft')) ?></p>
 <div class="prose"><?= nl2p(t($key . '_body')) ?></div>
 <?php if (cfg('contact_email')): ?><p class="small"><?= e(t('contact')) ?>: <span dir="ltr"><?= e(cfg('contact_email')) ?></span></p><?php endif; ?></article>
 <?php page(t($key), ob_get_clean());

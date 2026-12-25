@@ -211,7 +211,7 @@ function garden_plant_view(int $uid): void
     if ($r || qs('add')==='1' || !$rows) { echo view('plant_form',['r'=>$r??['crop'=>qs('crop')]]); return; } ?>
 <div class="pagehead"><h1><?= e(garden_words('My plant inventory','سجل نباتاتي')) ?></h1><a class="btn" href="<?= e(url('/garden/plants?add=1')) ?>"><?= icon('plus') ?><?= e(L('أضف نبتة','Add a plant')) ?></a></div>
 <section class="card">
-<?php foreach ($rows as $p): ?><article class="garden-record"><h3 dir="auto"><a href="<?= e(url('/garden/plant/'.(int)$p['id'])) ?>"><?= e($p['plant_ref'].' · '.plant_name($p)) ?></a> <span class="badge">×<?= (int)$p['qty'] ?></span></h3>
+<?php foreach ($rows as $p): ?><article class="garden-record"><div class="inventory-heading"><span class="ico"><?= plant_art($p) ?></span><h3 dir="auto"><a href="<?= e(url('/garden/plant/'.(int)$p['id'])) ?>"><?= e($p['plant_ref'].' · '.plant_name($p)) ?></a> <span class="badge">×<?= (int)$p['qty'] ?></span></h3></div>
 <p class="small"><?= e(implode(' · ',array_filter([$p['name_en'],$p['name_ar'],$p['name_bn']],fn($v)=>$v!==''))) ?></p>
 <p class="muted small"><?= e(implode(' · ',array_filter([$p['age'] ?: (ages()[$p['age_band']]??''),farm_group_label($p),$p['place']]))) ?></p>
 <?php if ($p['notes']): ?><p dir="auto"><?= e($p['notes']) ?></p><?php endif; ?>

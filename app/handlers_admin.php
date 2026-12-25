@@ -69,9 +69,11 @@ function h_admin(): void
 <?php }
     } elseif ($tab === 'listings') {
         $rows = all("SELECT l.*, u.name AS uname, u.seller_verified, u.shop_name FROM listings l JOIN users u ON u.id = l.user_id WHERE l.status = 'pending' ORDER BY l.id");
+        $rows=market_with_areas($rows);
         if (!$rows) echo '<div class="card center"><p>' . e(t('none_yet')) . '</p></div>';
         foreach ($rows as $r) { ?>
 <div class="card"><a href="<?= e(url('/market/' . $r['id'])) ?>"><strong><?= e($r['title']) ?></strong></a> <span class="muted small"><?= e($r['uname']) ?> · <?= e($r['shop_name']) ?> <?= e($r['seller_verified'] ? L('بائع موثّق', 'verified seller') : L('غير موثّق', 'not verified')) ?></span>
+<p class="small"><?= icon('pin') ?> <?= e(market_area_label($r)) ?></p>
 <p dir="auto"><?= e(clip((string)$r['description'], 300)) ?></p><p class="small"><?= e(t('f_ministry_reg')) ?>: <span dir="ltr"><?= e($r['ministry_reg']) ?></span></p><?= gallery('l', (int)$r['id']) ?>
 <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn small" name="act" value="approve"><?= e(t('adm_approve')) ?></button> <button class="btn small danger" name="act" value="reject" data-confirm="<?= e(L('رفض هذا الإعلان؟', 'Reject this listing?')) ?>"><?= e(t('adm_reject')) ?></button></form></div>
 <?php }

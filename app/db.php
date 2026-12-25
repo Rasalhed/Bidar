@@ -60,6 +60,9 @@ function schema_sql(): array
       wilayat VARCHAR(30) NOT NULL DEFAULT '', description TEXT NOT NULL, pickup VARCHAR(40) NOT NULL DEFAULT '', ministry_reg VARCHAR(60) NOT NULL DEFAULT '',
       status VARCHAR(10) NOT NULL DEFAULT 'active', created_at INT NOT NULL
     )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS listing_wilayats (
+      listing_id INT NOT NULL, wilayat VARCHAR(30) NOT NULL, PRIMARY KEY (listing_id, wilayat)
+    )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS photos (
       id $pk, owner_type VARCHAR(2) NOT NULL, owner_id INT NOT NULL, path VARCHAR(190) NOT NULL, created_at INT NOT NULL
     )$tail";
@@ -346,6 +349,7 @@ function schema_current(): bool
         if ($version < SCHEMA_VERSION || ($flags['plants_joined'] ?? '') !== '1' || (int)($flags['knowledge_v']??0)<KNOWLEDGE_VERSION) return false;
         verify_schema6();
         db()->query('SELECT id,owner_id,created_at FROM garden_spaces WHERE 1=0');
+        db()->query('SELECT listing_id,wilayat FROM listing_wilayats WHERE 1=0');
         db()->query('SELECT entry_type,ref,revision,reviewer,reviewed_at,recorded_by FROM knowledge_reviews WHERE 1=0');
         return true;
     } catch (PDOException $e) {

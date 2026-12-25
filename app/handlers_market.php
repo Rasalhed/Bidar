@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/market_areas.php';
+
 function price_text(array $r): string
 {
     if ($r['price'] === null || $r['price'] === '') return e(t('price_ask'));
@@ -20,19 +22,20 @@ function h_market(): void
     $where = ["status = 'active'"];
     if ($verified) $where[] = "user_id IN (SELECT id FROM users WHERE seller_verified=1 AND banned=0)"; $args = [];
     if (isset(categories()[$cat])) { $where[] = 'category = ?'; $args[] = $cat; }
-    if (isset(wilayats()[$w])) { $where[] = 'wilayat = ?'; $args[] = $w; }
+    if (isset(wilayats()[$w])) { $where[] = MARKET_AREA_FILTER; array_push($args,$w,$w); }
     if ($s !== '') { $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($s, 0, 60)) . '%'; $where[] = "(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')"; $args[] = $like; $args[] = $like; }
     $W = implode(' AND ', $where);
     $total = (int)val("SELECT COUNT(*) FROM listings WHERE $W", $args);
     $rows = all("SELECT listings.*, (SELECT seller_verified FROM users WHERE users.id=listings.user_id AND banned=0) AS trusted FROM listings WHERE $W ORDER BY $order LIMIT $per OFFSET " . (($pg - 1) * $per), $args);
     $qsKeep = fn(array $x) => http_build_query(array_filter(array_merge(['cat' => $cat, 's' => $s, 'w' => $w, 'sort' => $sort, 'verified' => $verified], $x)));
-    page(L('السوق', 'Marketplace'), view('market', ['cat' => $cat, 'w' => $w, 's' => $s, 'sort' => $sort, 'verified' => $verified, 'rows' => $rows, 'keep' => $qsKeep, 'pager' => pager($total, $pg, $per, url('/market') . '?' . $qsKeep([]))]));
+    page(L('السوق', 'Marketplace'), view('market', ['cat' => $cat, 'w' => $w, 's' => $s, 'sort' => $sort, 'verified' => $verified, 'rows' => market_with_areas($rows), 'keep' => $qsKeep, 'pager' => pager($total, $pg, $per, url('/market') . '?' . $qsKeep([]))]));
 }
 
 function h_sell(): void
 {
     $u = require_login();
-    $err = []; $v = ['category' => '', 'title' => '', 'price' => '', 'unit' => 'piece', 'wilayat' => $u['wilayat'], 'description' => '', 'ministry_reg' => ''];
+    $err = []; $v = ['category' => '', 'title' => '', 'price' => '', 'unit' => 'piece', 'description' => '', 'ministry_reg' => ''];
+    $areas=['all'];
     $pk = [];
     if (is_post()) {
         csrf_check();
@@ -41,7 +44,8 @@ function h_sell(): void
         if (!isset(categories()[$v['category']])) $err['category'] = t('err_category');
         if (mb_strlen($v['title']) < 3 || mb_strlen($v['title']) > 160) $err['title'] = t('err_title_len');
         if (mb_strlen($v['description']) < 10 || mb_strlen($v['description']) > 5000) $err['description'] = t('err_body_len');
-        if (!isset(wilayats()[$v['wilayat']])) $err['wilayat'] = t('err_wilayat');
+        $areas=market_area_input($_POST);
+        if (!$areas) $err['wilayat']=market_area_error();
         if (!isset(units()[$v['unit']])) $v['unit'] = '';
         $price = null;
         if ($v['price'] !== '') {
@@ -59,14 +63,17 @@ function h_sell(): void
         if (!$err) {
             $photos = claim_photos('sell');
             throttle_hit('post:' . $u['id']);
-            $id = ins('INSERT INTO listings (user_id,category,title,price,unit,wilayat,description,pickup,ministry_reg,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                [$u['id'], $v['category'], $v['title'], $price, $v['unit'], $v['wilayat'], $v['description'], implode(',', $pk), $v['ministry_reg'], $status, now()]);
-            attach_photos('l', $id, $photos);
+            garden_tx(function () use (&$id,$u,$v,$areas,$pk,$price,$status,$photos) {
+                $id = ins('INSERT INTO listings (user_id,category,title,price,unit,wilayat,description,pickup,ministry_reg,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                    [$u['id'], $v['category'], $v['title'], $price, $v['unit'], $areas[0], $v['description'], implode(',', $pk), $v['ministry_reg'], $status, now()]);
+                market_store_extras($id,$areas);
+                attach_photos('l', $id, $photos);
+            });
             flash('ok', $status === 'pending' ? t('l_pending') : t('l_posted'));
             redirect($status === 'pending' ? '/account' : '/market/' . $id);
         }
     }
-    page(t('add_listing'), view('sell', ['u' => $u, 'err' => $err, 'v' => $v, 'pk' => $pk]), ['noindex' => true]);
+    page(t('add_listing'), view('sell', ['u' => $u, 'err' => $err, 'v' => $v, 'pk' => $pk, 'areas'=>$areas]), ['noindex' => true]);
 }
 
 function h_listing(int $id): void
@@ -75,6 +82,7 @@ function h_listing(int $id): void
     $me = current_user();
     $own = $me && $me['id'] == ($r['user_id'] ?? 0);
     if (!$r || (!in_array($r['status'], ['active', 'sold'], true) && !$own && !($me && $me['is_admin']))) { not_found(); return; }
+    $r=market_with_areas([$r])[0];
     $ph = photos_of('l', (int)$r['id']);
     $seller = $r['shop_name'] !== '' ? $r['shop_name'] : $r['uname'];
     $tap = $me && !$own && $r['phone'] !== '' && $r['status'] === 'active' && qs('tap') === '1';

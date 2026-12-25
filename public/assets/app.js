@@ -116,10 +116,18 @@
     const saved = store.get(key);
     if (saved && Date.now() - saved.at < 7 * 864e5 && !$('[data-errors]')) {
       let used = false;
+      // Drafts created before multi-wilayat selling had one local select.
+      if (form.dataset.draft === 'sell' && saved.v.wilayat && !saved.v.all_wilayats) {
+        saved.v.all_wilayats = '0';
+        saved.v['wilayats[]'] = [saved.v.wilayat];
+      }
       for (const f of fields()) {
         const v = saved.v[f.name];
         if (v === undefined) continue;
-        if (f.type === 'radio' || f.type === 'checkbox') { if (!form.querySelector(`[name="${f.name}"]:checked`) && [].concat(v).includes(f.value)) { f.checked = true; } }
+        if (f.name === 'all_wilayats' || f.name === 'wilayats[]') {
+          f.checked = [].concat(v).includes(f.value);
+          used = true;
+        } else if (f.type === 'radio' || f.type === 'checkbox') { if (!form.querySelector(`[name="${f.name}"]:checked`) && [].concat(v).includes(f.value)) { f.checked = true; } }
         else if (!f.value && v) { f.value = v; used = true; }
       }
       if (used) {

@@ -55,7 +55,7 @@ function admin_extra(string $tab, array $me): void
     if ($tab==='knowledge') { admin_knowledge($me); return; }
     if ($tab==='security') { admin_security($me); return; }
     if ($tab === 'dashboard' && ($x = qs('csv')) !== '') {
-        $map = ['users' => 'SELECT id,name,email,wilayat,kind,expert_level,seller_verified,banned,created_at FROM users', 'questions' => 'SELECT id,user_id,crop,tag,wilayat,answers_count,status,created_at FROM questions', 'listings' => 'SELECT id,user_id,category,title,price,wilayat,status,created_at FROM listings', 'orders' => 'SELECT id,listing_id,buyer_id,seller_id,status,created_at FROM orders'];
+        $map = ['users' => 'SELECT id,name,email,wilayat,kind,expert_level,seller_verified,banned,created_at FROM users', 'questions' => 'SELECT id,user_id,crop,tag,wilayat,answers_count,status,created_at FROM questions', 'listings' => 'SELECT id,user_id,category,title,price,wilayat,(SELECT GROUP_CONCAT(wilayat) FROM listing_wilayats WHERE listing_id=listings.id) AS additional_wilayats,status,created_at FROM listings', 'orders' => 'SELECT id,listing_id,buyer_id,seller_id,status,created_at FROM orders'];
         if (isset($map[$x])) { csv_out('bidar-' . $x, all($map[$x] . ' ORDER BY id DESC LIMIT 20000')); return; }
     }
     if (is_post()) {

@@ -113,7 +113,7 @@ function h_heal_view(int $id): void
         'plant' => $own ? plant_of(garden_current((int)$u['id']), (int)$d['plant_id']) : null,
         'shops' => array_slice(shop_list((string)$d['wilayat']), 0, 3), 'ph' => photos_of('DG', $id),
         'chem' => in_array('chemical', $r['treatment_types'] ?? [], true) && $d['confidence'] === 'high',
-        'buy' => $own ? all("SELECT * FROM listings WHERE status = 'active' AND category = 'supplies' AND (wilayat = ? OR ? = '') ORDER BY id DESC LIMIT 2", [(string)$d['wilayat'], (string)$d['wilayat']]) : []]),
+        'buy' => $own ? all("SELECT * FROM listings WHERE status = 'active' AND category = 'supplies' AND (? = '' OR ".MARKET_AREA_FILTER.") ORDER BY id DESC LIMIT 2", array_fill(0,3,(string)$d['wilayat'])) : []]),
         ['noindex' => true, 'back' => $own ? '/heal/mine' : '/heal/expert']);
 }
 

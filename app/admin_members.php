@@ -28,6 +28,7 @@ function erase_member_account(int $id): void
         q("UPDATE questions SET answers_count=(SELECT COUNT(*) FROM answers WHERE question_id=questions.id AND status='visible' AND user_id<>?)
             WHERE id IN (SELECT question_id FROM answers WHERE user_id=?)",[$id,$id]);
         q('DELETE FROM answers WHERE user_id=? OR question_id IN (SELECT id FROM questions WHERE user_id=?)',[$id,$id]);
+        q('DELETE FROM listing_wilayats WHERE listing_id IN (SELECT id FROM listings WHERE user_id=?)',[$id]);
         q('DELETE FROM taps WHERE listing_id IN (SELECT id FROM listings WHERE user_id=?)',[$id]);
         q('DELETE FROM messages WHERE from_id=? OR to_id=?',[$id,$id]);
         q('DELETE FROM orders WHERE buyer_id=? OR seller_id=?',[$id,$id]);

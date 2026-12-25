@@ -71,6 +71,8 @@ verify(val("SELECT v FROM settings WHERE k='schema_v'")==='6' && val('SELECT nam
         && plant_art(['crop'=>'apple','name_en'=>'Cinnamon'])===crop_art('apple'),'named imports use matching artwork and explicit crops take priority');
 })();
 
+require __DIR__.'/plant_art.php';
+
 $date=one("SELECT * FROM garden_plants WHERE crop='date'");
 verify((int)val('SELECT COUNT(*) FROM garden_plants')===3 && (int)$date['qty']===12 && $date['irrigation']==='drip' && $date['age_band']==='mid','care calendar entry copied into the plant list once');
 verify((int)val("SELECT qty FROM garden_plants WHERE crop='mango'")===0,'crop from My crops joins without an invented quantity');
@@ -236,3 +238,4 @@ require __DIR__.'/first_name.php';
 require __DIR__.'/locales.php';
 require __DIR__.'/community_levels.php';
 require __DIR__.'/grower_help.php';
+require __DIR__.'/market_coverage.php';

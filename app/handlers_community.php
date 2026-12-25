@@ -387,24 +387,33 @@ function h_order(int $id): void
 function h_my_listings(): void
 {
     $u = require_login();
+    if (qs('areas')!=='') { market_edit_areas((int)qs('areas'),(int)$u['id']); return; }
     if (is_post()) {
         csrf_check(); $l = one('SELECT * FROM listings WHERE id = ? AND user_id = ?', [(int)post('id'), $u['id']]);
         if ($l) {
             $act = post('act');
             if ($act === 'sold') q("UPDATE listings SET status='sold', sold_at=? WHERE id=?", [now(), $l['id']]);
             if ($act === 'renew' && in_array($l['status'], ['expired', 'active'], true)) q("UPDATE listings SET status='active', created_at=? WHERE id=?", [now(), $l['id']]);
-            if ($act === 'delete') { delete_photos('l', (int)$l['id']); q('DELETE FROM listings WHERE id = ?', [$l['id']]); }
+            if ($act === 'delete') {
+                delete_photos('l', (int)$l['id']);
+                garden_tx(function () use ($l) {
+                    q('DELETE FROM listings WHERE id=?',[$l['id']]);
+                    q('DELETE FROM listing_wilayats WHERE listing_id=?',[$l['id']]);
+                });
+            }
         }
         redirect('/my-listings');
     }
-    $rows = all('SELECT * FROM listings WHERE user_id = ? ORDER BY id DESC', [$u['id']]);
+    $rows = market_with_areas(all('SELECT * FROM listings WHERE user_id = ? ORDER BY id DESC', [$u['id']]));
     $ord = all('SELECT o.*, l.title FROM orders o JOIN listings l ON l.id = o.listing_id WHERE o.buyer_id = ? OR o.seller_id = ? ORDER BY o.id DESC LIMIT 30', [$u['id'], $u['id']]);
     $sn = ['active' => t('st_active'), 'sold' => t('st_sold'), 'pending' => t('st_pending'), 'expired' => L('منتهٍ', 'Expired'), 'removed' => L('محذوف', 'Removed')];
     ob_start(); ?>
 <div class="head"><h1><?= e(L('إعلاناتي', 'My listings')) ?></h1><a class="btn" href="<?= e(url('/sell')) ?>"><?= e(t('add_listing')) ?></a></div>
 <?php if (!$rows): ?><div class="card center"><p><?= e(t('none_yet')) ?></p></div><?php endif; ?>
 <?php foreach ($rows as $l): ?><div class="card"><a href="<?= e(url('/market/' . $l['id'])) ?>"><strong><?= e($l['title']) ?></strong></a> <span class="badge sand"><?= e($sn[$l['status']] ?? $l['status']) ?></span> <span class="muted small"><?= e(plural((int)val('SELECT COUNT(DISTINCT user_id) FROM taps WHERE listing_id = ?', [$l['id']]), ['طلب رقمك عضو واحد', 'طلب رقمك عضوان', 'طلب رقمك %d أعضاء', 'طلب رقمك %d عضواً'], ['%d member asked for your number', '%d members asked for your number'])) ?></span>
+<p class="small muted"><?= icon('pin') ?> <?= e(market_area_label($l)) ?></p>
 <form method="post" class="actions"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$l['id'] ?>">
+<a class="btn ghost small" href="<?= e(url('/my-listings?areas='.$l['id'])) ?>"><?= e(L('تعديل الولايات','Edit wilayats')) ?></a>
 <?php if ($l['status'] === 'active'): ?><button class="btn small" name="act" value="sold"><?= e(L('تم البيع', 'Mark sold')) ?></button><?php endif; ?>
 <?php if (in_array($l['status'], ['active', 'expired'], true)): ?><button class="btn ghost small" name="act" value="renew"><?= e(L('تجديد 30 يوماً', 'Renew 30 days')) ?></button><?php endif; ?>
 <button class="btn ghost small" name="act" value="delete" data-confirm="<?= e(t('confirm_delete')) ?>"><?= e(t('delete')) ?></button></form></div><?php endforeach; ?>
